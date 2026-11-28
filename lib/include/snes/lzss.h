@@ -49,6 +49,14 @@
  * duration; it does NOT mask NMI — `sei` cannot — so call it under forced
  * blank, where the NMI handler's own VRAM traffic is not a concern.
  *
+ * Cost, measured with luna profile on the streams of examples/memory/lzss_ram
+ * (master cycles per output byte, SlowROM / FastROM): 530 / 446 for literals
+ * only, 665 / 564 for long references, 686 / 581 for a 2 bpp tile block
+ * (32768 bytes from 17856): about four times lzssDecodeRam, because every
+ * byte sets the VRAM address and every reference byte is read back from VRAM.
+ * When a RAM buffer is free, decode with lzssDecodeRam and send the block
+ * with dmaCopyVram; keep this function for the case with no buffer.
+ *
  * @param source Pointer to LZ77-compressed data (tag byte 0x10)
  * @param address VRAM word address to write decompressed data
  *
