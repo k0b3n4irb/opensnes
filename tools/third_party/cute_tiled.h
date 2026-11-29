@@ -1939,7 +1939,9 @@ int cute_tiled_read_properties_internal(cute_tiled_map_internal_t* m, cute_tiled
 						break;
 
 					case '\\':
-						++s;
+						// OpenSNES: an escape at the very end of the buffer
+						// must not step over the terminator.
+						if (s < m->end) ++s;
 						break;
 
 					default:
