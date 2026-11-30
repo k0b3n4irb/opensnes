@@ -305,7 +305,8 @@ cannot span ROM banks: an object is at most a bank, **32 KB in LoROM**,
 The link stops naming the object, its size and the bank's:
 `No room for section ".rodata.1" (object "table.main") (43008 bytes) in ROM
 bank 7: it is larger than a ROM bank (32768 bytes), and a section cannot
-span banks; split it.` (A `static` is named `name.file`.)
+span banks; split it.` (A `static` is named `name.file`, `name.tu_file` when
+the file's name starts with a digit.)
 
 **Mitigation:** split the table, along a seam the code already has (one
 table per level, per variant, per screen). The compiler itself has no limit
@@ -334,7 +335,9 @@ and the assembler keeps a label that starts with _ inside its own section …;
 rename it`. The same holds for a source file whose name starts with `_` (or
 with a character a label cannot hold): the labels of its string literals and
 block-scope statics would start with `_`, and the compiler says to rename
-the file. C reserves file-scope names that start with `_` for the
+the file. (A file whose name starts with a digit is not refused: its labels
+are written `tu_<stem>_…` and `name.tu_<stem>`.) C reserves
+file-scope names that start with `_` for the
 implementation, so a portable program never writes one.
 
 Not refused, because they give the assembler no label of that shape:

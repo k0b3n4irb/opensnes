@@ -282,6 +282,17 @@ def run_driver() -> int:
         check("-D NAME, -o", r.returncode == 0 and out.is_file() and "f:" in out.read_text(), r.stderr)
         check("says what it wrote", r.stdout == f"Generated: {out}\n", r.stdout)
         check("anonymous labels carry the unit's stem", out.is_file() and "my_unit_string" in out.read_text())
+        # a stem that starts with a digit is prefixed `tu_` (WLA-DX reads
+        # `1unit_string.1` as a number); the runtime proof is the fixture
+        # testing/fixtures/compiler/digit_stem
+        dig = tmp / "1unit.c"
+        dig.write_text('static int k = 1;\nint g(void) { return k; }\n'
+                       'const char *f(void) { return "hi"; }\n')
+        dout = tmp / "1unit.asm"
+        r = cc(str(dig), "-o", str(dout))
+        dtext = dout.read_text() if dout.is_file() else ""
+        check("a digit-led stem is prefixed tu_", r.returncode == 0 and "tu_1unit_string" in dtext
+              and "k.tu_1unit" in dtext and not re.search(r"(?m)^1unit_", dtext), r.stderr)
         r2 = cc(str(src), '-DWANT="x"')
         check("assembly on stdout without -o", r2.returncode == 0 and out.is_file() and r2.stdout == out.read_text())
         r = cc(str(src))

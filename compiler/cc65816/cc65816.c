@@ -493,12 +493,20 @@ int main(int argc, char *argv[])
      * QBE's ".L" local marker, so two .c files would ship the same label
      * (string.15) and wlalink would reject the duplicate. The file's stem
      * namespaces them (<tu>_string.15); exported symbols are untouched.
+     *
+     * A stem that starts with a digit (1unit.c, 0FFh.c, 9.c) is written
+     * tu_<stem>: WLA-DX reads a reference that starts with a digit as a
+     * number, and `1unit_string.1` failed to assemble (2026-11-30). Every
+     * other stem is unchanged. A stem that starts with `_` stays as it is;
+     * the back end refuses its labels and says to rename the file.
      */
     {
         char tu[PATH_LEN];
         char *p, *dot;
+        const char *base = base_name(input);
 
-        snprintf(tu, sizeof tu, "%s", base_name(input));
+        snprintf(tu, sizeof tu, "%s%s",
+                 isdigit((unsigned char)base[0]) ? "tu_" : "", base);
         dot = strrchr(tu, '.');
         if (dot)
             *dot = '\0';
