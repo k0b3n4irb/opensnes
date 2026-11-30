@@ -38,3 +38,6 @@ in levelF_stress: present and\.w #1\n\tsta \d+,s\n\tbne \+\n\tlda (\d+),s\n\tsta
 # no longer keep their words of frame.
 in levelE_many_acc: present sbc\.w #36\n
 in levelF_stress: present sbc\.w #44\n
+# lot A (i) tests a mask with `bit #k` and computes no `and` result: the
+# phi moves pinned here sit after `and.w #K / sta S / bne`
+env QBE_NO_AND_BIT=1

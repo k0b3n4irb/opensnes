@@ -93,6 +93,11 @@ struct PinC { unsigned int a : 3; unsigned int b : 11; };
 struct PinC pin_c = { 4, 140 };
 static const u16 pin_k[9] = { 0xFF00, 0x1234, 0x0F0F, 0xF0F0, 0x5555, 0x00FF, 0x0FF0, 0xAAAA, 0x1111 };
 FAR u16 pin_far[16] = { 0, 40503, 15470, 55973, 30940, 5907, 46410, 21377, 61880, 36847, 11814, 52317, 27284, 2251, 42754, 17721 };
+u8 pin_q[8] = { 3, 13, 140, 9, 129, 255, 12, 1 };
+FAR u8 pin_fq[8] = { 7, 136, 10, 133, 2, 255, 128, 11 };
+FAR u16 pin_s[8] = { 5, 3, 9, 1, 7, 2, 8, 6 };
+FAR u16 pin_m[4] = { 0x1235, 0x0F0F, 0x8000, 0x0101 };
+volatile u16 pin_vol = 0x00C8;
 """
 PINNED = [
     # phi moves were emitted one after the other: `prev` read the new `cur`
@@ -193,6 +198,37 @@ PINNED = [
     ("a 32-bit mask of a 32-bit 0 / 1 chosen by a one-bit test",
      "u32 p17(u16 a) { return ((a & 1) ? 1UL : 0UL) & 0x10001UL; }",
      "p17(pin_g | 1)", 1),
+    # lot A (2026-11-30): a mask test as a condition is `bit #k` and leaves
+    # the value in A (i); what A holds is known across `sep` / `rep` (ii) and
+    # an instruction on a `+` line (iv); N and Z are followed through `jmp`,
+    # anonymous labels, `bit` and a branch that reads no N (iii). Each pin
+    # below was written to reach its rule, and is idempotent (run again, the
+    # same value); the expected values are a host compiler's (no operation
+    # here depends on the width of int)
+    ("a word tested by two masks, read on both ways out (i, iii)",
+     "u32 p18(u16 k) { u16 v = pin_m[k & 3] | 0x81, w = 0; u32 h = 0; if (v & 1) { v &= ~1; w = v; } "
+     "if (v & 128) h += v; if (v & 1) h += 1000; return h + v + w; }",
+     "p18(2)", 0x18180),
+    ("a 32-bit mask test and a 16-bit mask whose result is used again (not taken by i)",
+     "u32 p19(u32 x) { u32 m = x & 0x10001UL; u16 q = (u16)x & 6; if (x & 0x10000UL) m += 3; "
+     "if (q) m += q; if (m & 1) m <<= 1; return m; }",
+     "p19(0x00030007UL)", 0x1000A),
+    ("bytes tested and stored back under sep / rep (a constant byte too), a volatile tested by a mask (i, ii)",
+     "u32 p20(u16 k) { u16 z = pin_vol; u16 f = pin_q[k & 7], g = pin_fq[(k - 1) & 7]; "
+     "if (f & 1) { f &= ~1; pin_q[k & 7] = f; } "
+     "if (g & 1) { g &= ~1; pin_fq[(k - 1) & 7] = g; pin_q[6] = 5; } if (g & 128) f += 3; "
+     "if (z & 8) { f += 100; g += 100; } "
+     "return f + pin_q[k & 7] + g + pin_fq[(k - 1) & 7] + ((u32)(z & 0x40) << 8); }",
+     "p20(4)", 0x42D3),
+    ("an insertion sort of a far array (iii: the key kept in A across ldx and a jmp)",
+     "u32 p21(void) { u16 i, j, r; u32 h = 0; for (i = 1; i < 8; i++) { r = pin_s[i]; "
+     "for (j = i; j && pin_s[j - 1] > r; j--) pin_s[j] = pin_s[j - 1]; pin_s[j] = r; } "
+     "for (i = 0; i < 8; i++) h = h * 31 + pin_s[i]; return h; }",
+     "p21()", 0xD7157845),
+    ("a 0 / 1 made by a compare beside a mask test (iv: a `+` line read)",
+     "u32 p22(u16 a) { u16 v = pin_m[a & 3]; u16 c = v > 0x1000; if (v & 1) { v &= ~1; } "
+     "return ((u32)c << 16) | v; }",
+     "p22(0)", 0x11234),
 ]
 
 PROGS_PER_ROM = 10

@@ -13,12 +13,12 @@
       "peak": 22982
     },
     "audio/sample_swap": {
-      "sha256": "0cf5ce420bf5267e8631b64d049537207eb94af5685e77c79058781329f7ea15",
+      "sha256": "8cfe0e5ef9d4e90dc3f2d2352bfa3be13c397fe8112e571957a95beb57a11944",
       "samples": 159936,
       "peak": 6546
     },
     "audio/sfx_voices": {
-      "sha256": "13ff2897f930bb19790f4dc00476773021539f605a0742b578074ac432d96d6d",
+      "sha256": "aebd63722e65fe1e7183f693d8a87047609832f811b76bc7643299f56d63c765",
       "samples": 159936,
       "peak": 27017
     },
@@ -28,9 +28,9 @@
       "peak": 8269
     },
     "chips/superfx_game_skeleton": {
-      "sha256": "b812da4821bf43ca0be68466bedb3464232c6ac0f6eb756fce01d7fe7223918e",
+      "sha256": "3dd3f1f3490fc18c81dd02c01dbfebe26e5304003738f350b96d54b9ccb9afaa",
       "samples": 160006,
-      "peak": 8321
+      "peak": 8325
     },
     "audio/soundboard": {
       "sha256": "fb117a5ae64f75f0f3e8ca1cefff8829cb209ac664f4739162950d163307afa4",

@@ -22,3 +22,6 @@ in test_continue: present @if_true\.\d+:\n\tlda(?: \d+,s|\.b tcc__lf\+\d+)\n\tst
 # while (1): no condition at the top; the only exit is counter >= 20.
 in test_infinite_with_break: present @while_cond\.\d+:\n@while_body\.\d+:
 in test_infinite_with_break: present cmp\.w #20\n\tbcs @if_true\.\d+\n[\s\S]*jmp @while_cond\.\d+\n@if_true\.\d+:\n@while_join
+# lot A (ii): xflow keeps A across the byte store's sep / rep, and the
+# step's `lda S` before `inc a` goes; the shape pinned here is the load
+env QBE_NO_XFLOW_WIDTH=1

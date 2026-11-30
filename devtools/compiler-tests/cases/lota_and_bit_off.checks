@@ -1,0 +1,6 @@
+# lota_and_bit with rule (i) off: `and #k` destroys the value, the reloads stay
+env QBE_NO_XY_COLOUR=1
+env QBE_NO_AND_BIT=1
+absent bit\.w
+in word_flags: present and\.w #1\n\tbeq @if_false\.\d+\n@if_true\.\d+:\n\tlda\.b tcc__lf\+\d+\n\tand\.w #65534
+in vol_test: present lda\.w vreg\n\tsta\.b tcc__lf\+\d+\n\tand\.w #4

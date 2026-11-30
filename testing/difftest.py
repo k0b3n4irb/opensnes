@@ -297,6 +297,22 @@ def pinned_tests() -> list:
         return ternary(binary(">>", cast("s16", x), binary(">", y, y)), L("s16", 1), L("s16", 2))
 
     return [
+        # lot A (2026-11-30): a mask test as a branch condition is `bit #k`,
+        # which leaves the tested value in A for both ways out; a 32-bit
+        # test (two halves) and a mask whose result is used again are not
+        # taken (the provoked faults are seen by difftest_stmt's p18-p22)
+        pin("a mask test as a condition, the value read on both ways",
+            lambda L: (lambda x: ternary(binary("&", x, L("u16", 128)), binary("+", x, L("u16", 1)),
+                                         binary("^", x, L("u16", 3))))(L("u16", 0x8181))),
+        pin("a byte's mask test, the byte read on both ways",
+            lambda L: (lambda x: ternary(binary("&", x, L("u8", 1)), binary("-", x, L("u8", 1)),
+                                         binary("+", x, L("u8", 2))))(L("u8", 0x81))),
+        pin("a 32-bit mask test of the high half, the value read after",
+            lambda L: (lambda x: ternary(binary("&", x, L("u32", 0x10000)), binary("+", x, L("u32", 7)),
+                                         x))(L("u32", 0x00030000))),
+        pin("a mask whose result is used again",
+            lambda L: (lambda x: (lambda m: ternary(m, binary("+", m, x), L("u16", 9)))(
+                binary("&", x, L("u16", 6))))(L("u16", 0x0F0E))),
         # QBE folded Kl at 64 bits: the negation is -4294967291 there, 5 in 32 bits
         pin("a folded 32-bit negation, compared",
             lambda L: binary("==", unary("-", L("u32", 4294967291)), L("s16", 5))),

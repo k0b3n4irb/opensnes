@@ -1,0 +1,6 @@
+# lota_and_bit with rule (iv) off: xflow leaves a function with a `+<tab>`
+# instruction alone, the reload in with_bool stays
+env QBE_NO_XY_COLOUR=1
+env QBE_NO_XFLOW_PLUS=1
+in with_bool: present @if_true\.\d+:\n\tlda\.b tcc__lf\+\d+\n\tand\.w #65534
+in word_flags: present sta\.w g,x\n@if_false\.\d+:\n\tbit\.w #128

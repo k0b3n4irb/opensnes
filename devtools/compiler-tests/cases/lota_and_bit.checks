@@ -1,0 +1,26 @@
+# Lot A (2026-11-30): a mask test as a branch is `bit #k` (i), what A holds
+# is known across sep / rep (ii) and an instruction on a `+` line (iv), and N
+# and Z are followed through jmp, `+` labels, `bit` and a branch reading no N
+# (iii). Twins with each rule off: lota_and_bit_off, lota_xflow_width_off,
+# lota_nz_follow_off, lota_xflow_plus_off.
+# the X/Y colour would hold v in X itself (its shapes: xy_colour.checks)
+env QBE_NO_XY_COLOUR=1
+# (i): the fall into the if loses its reload; (i)+(iii): the join's too
+in word_flags: present sta\.b tcc__lf\+\d+\n\tbit\.w #1\n\tbeq @if_false\.\d+\n@if_true\.\d+:\n\tand\.w #65534
+in word_flags: present sta\.w g,x\n@if_false\.\d+:\n\tbit\.w #128
+# (ii): the join after `sep / sta.l / rep` loses its reload
+in byte_flags: present bit\.w #1\n\tbeq @if_false\.\d+\n@if_true\.\d+:\n\tand\.w #65534
+in byte_flags: present rep #\$20\n@if_false\.\d+:\n\tbit\.w #128
+# not taken: a 32-bit test, a result used again, a value read only by the test
+in long_test: absent bit\.w
+in reused: absent bit\.w
+in reused: present and\.w #6
+in once: absent bit\.w
+in once: present and\.w #2
+# a volatile is read once, tested, then used
+in vol_test: present lda\.w vreg\n\tsta\.b tcc__lf\+\d+\n\tbit\.w #4
+count 1 lda\.w vreg
+# (iii): the key stays in A across ldx (the reload's flags die after the jmp)
+in isort: present lda\.l key,x\n\tldx\.b tcc__lf\+\d+\n\tsta\.l key,x
+# (iv): a function with `+<tab>lda.w #1` is read by xflow
+in with_bool: present @if_true\.\d+:\n\tand\.w #65534

@@ -32,3 +32,6 @@ in complex_loop: present lda \d+,s\n\tdec a\n\tsep #\$20\n\tsta\.w state_b\n
 in complex_loop: present lda\.w state_d\n\tand\.w #\$00FF\n\tinc a\n\tsta (\d+),s\n\tsep #\$20\n\tsta\.w state_d\n\trep #\$20\n\tlda \1,s\n\tand\.w #\$00FF\n\tsec\n\tsbc\.w #112
 # The masks of `pressed` all test the value read_input returned.
 in complex_loop: present jsl read_input\n\tsta (\d+),s\n\tand\.w #128\n[\s\S]*lda \1,s\n\tand\.w #256\n[\s\S]*lda \1,s\n\tand\.w #512\n[\s\S]*lda \1,s\n\tand\.w #2048\n[\s\S]*lda \1,s\n\tand\.w #1024\n
+# lot A (i) tests a mask with `bit #k` and computes no `and` result: the
+# phi moves pinned here sit after `and.w #K / sta S / bne`
+env QBE_NO_AND_BIT=1

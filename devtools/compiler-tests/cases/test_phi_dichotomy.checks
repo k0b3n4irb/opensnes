@@ -40,3 +40,6 @@ in level5_cond_acc: present and\.w #128\n\tsta \d+,s\n\tbne \+\n\tlda (\d+),s\n\
 in level6_multi_cond: present and\.w #1\n\tsta \d+,s\n\tbne \+\n\tlda (\d+),s\n\tsta (\d+),s\n\tjmp @if_false\.\d+\n\+\n@if_true\.\d+:\n\tlda \1,s\n\tinc a\n\tsta \d+,s\n\tsta \2,s\n[\s\S]*?lda \2,s\n\tsta \1,s\n[\s\S]*?jmp @for_cond
 in level6_multi_cond: present and\.w #2\n\tsta \d+,s\n\tbne \+\n\tlda (\d+),s\n\tsta (\d+),s\n\tjmp @if_false\.\d+\n\+\n@if_true\.\d+:\n\tlda \d+,s\n\tora \1,s\n\tsta \d+,s\n\tsta \2,s\n[\s\S]*?lda \2,s\n\tsta \1,s\n[\s\S]*?jmp @for_cond
 in level6_multi_cond: present and\.w #4\n\tsta \d+,s\n\tbne \+\n\tlda (\d+),s\n\tsta (\d+),s\n\tjmp @if_false\.\d+\n\+\n@if_true\.\d+:\n\tlda \d+,s\n\tclc\n\tadc \1,s\n\tsta \d+,s\n\tsta \2,s\n[\s\S]*?lda \2,s\n\tsta \1,s\n[\s\S]*?jmp @for_cond
+# lot A (i) tests a mask with `bit #k` and computes no `and` result: the
+# phi moves pinned here sit after `and.w #K / sta S / bne`
+env QBE_NO_AND_BIT=1

@@ -1,0 +1,5 @@
+# lota_and_bit with rule (ii) off: the join after `sep / sta.l / rep` reloads
+env QBE_NO_XY_COLOUR=1
+env QBE_NO_XFLOW_WIDTH=1
+in byte_flags: present rep #\$20\n@if_false\.\d+:\n\tlda\.b tcc__lf\+\d+\n\tbit\.w #128
+in word_flags: present sta\.w g,x\n@if_false\.\d+:\n\tbit\.w #128

@@ -30,7 +30,7 @@ reformat without updating the script.
 | path | sha | source |
 |------|-----|--------|
 | compiler/cproc | 18eecca664b0f348f7f06c467bd11ea9328aeb31 | github.com/k0b3n4irb/cproc:feat/b2-far-qualifier |
-| compiler/qbe | 9c97bbc74daced9535e2488de0439e5b319b95e3 | github.com/k0b3n4irb/qbe:feat/b2-far-qualifier |
+| compiler/qbe | a42bcf8fa5635bbcdf83f1725eaf62e7c72e4258 | github.com/k0b3n4irb/qbe:feat/b2-far-qualifier |
 | compiler/wla-dx | 96e7860d2590d54469748b6dad01091c91430255 | github.com/k0b3n4irb/wla-dx:opensnes/ram-labels-ignore-base (v10.7 + 6) |
 <!-- END PINS -->
 
@@ -103,7 +103,7 @@ own structural defect is tracked as A6 in the structural-defects catalogue;
 reducing pointer storage cascades through QBE w65816's indirect-call emit
 pass). Empirically validated against the full quick test suite.
 
-### compiler/qbe — 171 patches since the fork's squash root 77fe846 (the bulk of the SDK's compiler magic)
+### compiler/qbe — 172 patches since the fork's squash root 77fe846 (the bulk of the SDK's compiler magic)
 
 Upstream base: QBE `120f316` (2025-05-30, "skip deleted phis in use width
 scan"), located by blob matching on 2026-09-13 — the fork's root commit is
@@ -115,6 +115,7 @@ ratchets in `devtools/toolchain-suites/`); QBE's `tools/test.sh` is
 Selected highlights (full list via `git -C compiler/qbe log HEAD --not upstream/master --oneline`):
 
 ```
+a42bcf8 perf(w65816): a value tested by a mask stays in A, and what A and the flags hold is known in more places — (i) `and x, K` used only by its jnz is `bit.w #K`, A keeps x; (ii) xflow keeps A across `sep` / `rep` of the widths; (iii) pp_nz_dead_after walks through `jmp`, `+` labels, `bit #imm` and a branch that reads no N; (iv) xflow reads a function with an instruction on a `+` line; `QBE_NO_AND_BIT` / `QBE_NO_XFLOW_WIDTH` / `QBE_NO_NZ_FOLLOW` / `QBE_NO_XFLOW_PLUS` byte-identical, `QBE_LOTA_COUNT=1` the candidates, `QBE_LOTA_FAULT=i|ii|iii|iv` the provoked faults (check `lota_and_bit`, lot A, 2026-11-30)
 9c97bbc fix(gvn): assoccon leaves a pair whose inner operation is narrower alone — a `w` operand of an `l` instruction is legal IR on w65816 (usecheck, read zero-extended) and phicopyref makes one when it puts the `w` jnz argument for an `l` 0/1 phi; assoccon asserted upstream's typing (`KWIDE(i2->cls) >= KWIDE(i1->cls)`) and qbe stopped on `((a & 1) ? 1UL : 0UL) & 63`; merging the constants across the widening is wrong for add, sub and mul, so the pair is left alone (difftest_stmt --batch idiom seed 62339485, pinned as `p17`, fixture `assoc_widen`); the corpus byte-identical (2026-11-22)
 8591689 perf(w65816): the byte swap of a 16-bit word is one `xba` — `mark_bswap` rewrites `or (shl x, 8), (shr x, 8)` (either order, all `w`) into the emitter's own `bswap` op before every analysis; `sar`, `l` and a count other than 8 refused; `QBE_NO_BSWAP=1` byte-identical, `QBE_BSWAP_FAULT=1` the provoked fault (fixture `bswap`)
 71b528d perf(w65816): an equality is compared from the operand A already holds — `eq_swap` for `ceqw`/`cnew` only, when A holds the second operand and not the first, `cmp` the first (Z is the same either way); refused if an operand lives in X/Y or the second is a 16-bit load; `QBE_NO_EQ_SWAP=1` byte-identical, `QBE_EQ_SWAP_FAULT=1` the provoked fault (fixture `eq_swap`)
