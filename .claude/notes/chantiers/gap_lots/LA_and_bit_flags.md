@@ -127,3 +127,19 @@ The WRAM drift of `map_scroll` includes 3 bytes of the metatile buffer: `mapLoad
 the linker put after it (code here, which got shorter) and, past `$87:FFFF`, the WRAM mirror at `$87:0000`. A
 library defect older than the lot, harmless on screen, to be fixed in the map engine (a size argument, or the
 table's end).
+
+### Review before closing (2026-11-30)
+
+The diff of `emit.c` was contested by a second reader (reading and a comparison of the assembly with each switch on
+95 C files; nothing run on luna): no fault found. Two latent doubts, both without effect today, to close in the next
+compiler lot that touches these functions:
+
+1. `nz_branch_target` knows only the bare `+` as a target, while `peephole_xflow` also counts `+<tab>instruction`. A
+   `bxx +` whose real target is such a line is checked against a later `+`. Harmless because every such line sets N
+   and Z; to align before a `+` line ever carries anything but a load.
+2. The `setsnz` list of `peephole_entry` still counts `bit` as setting N and Z; rule (i) emits an immediate `bit`,
+   which sets Z only. `lda S / bit.w #K / bxx` could lose its `lda` with N stale; no reader of N follows one today.
+
+Replayed before the push, on the commit rebased onto the develop of that day: `make clean && make`, `make lint`,
+`make tests`, `diff_corpus` 66/66, both differential tests on seeds 1-2000. The rows of `gapbench` that went down
+(`probe`, `sprites`) are not yet written into `baseline.json`.
