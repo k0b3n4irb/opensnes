@@ -12,28 +12,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-int sym_rom_bank(int bank)
-{
-    /* HiROM units carry .BASE $C0 and FastROM units .BASE $80: fold the
-     * CPU-visible window back to the linker bank (symmap.rom_bank). */
-    if (bank >= 0xC0) return bank - 0xC0;
-    if (bank >= 0x80 && bank <= 0xBF) return bank - 0x80;
-    return bank;
-}
-
-/* A [sections] row's linker bank. The $80/$C0 fold alone is wrong on a ROM
- * past 64 banks: a FastROM LoROM image puts linker bank 64 at $C0, which the
- * fold takes for bank 0. The ROM offset settles it: the fold stands when it
- * agrees with the offset read as LoROM (32 KB banks) or HiROM (64 KB banks);
- * otherwise a LoROM bank >= 64 is the 32 KB reading. */
-static int section_bank(int cpu_bank, unsigned romoff)
-{
-    int f = sym_rom_bank(cpu_bank), lo = (int)(romoff >> 15), hi = (int)(romoff >> 16);
-    if (f == lo || f == hi) return f;
-    if (lo >= 64 && (lo & 0x3F) == f) return lo;
-    return f;
-}
-
 static int hex(const char *s, int n, unsigned *out)
 {
     unsigned v = 0;
@@ -47,6 +25,42 @@ static int hex(const char *s, int n, unsigned *out)
     }
     *out = v;
     return 1;
+}
+
+/* The cartridge mapping, read from [sections]: a LoROM row's CPU address is
+ * its slot offset plus $8000, a HiROM row's is the offset itself (slot at
+ * $0000). Unknown when the file has no such row. */
+typedef enum { MAP_UNKNOWN, MAP_LOROM, MAP_HIROM } sym_mapping;
+
+static sym_mapping detect_mapping(FILE *f)
+{
+    sym_mapping m = MAP_UNKNOWN;
+    int in = 0;
+    char line[1024];
+    while (m != MAP_LOROM && fgets(line, sizeof line, f)) {
+        const char *p = line;
+        while (isspace((unsigned char)*p)) p++;
+        if (*p == '[') { in = !strncmp(p, "[sections]", 10); continue; }
+        unsigned a, cpua;
+        if (!in || strlen(p) < 22 || p[11] != ':' || !hex(p + 12, 4, &a) || !hex(p + 17, 4, &cpua)) continue;
+        if (cpua == a + 0x8000) m = MAP_LOROM;
+        else if (cpua == a) m = MAP_HIROM;
+    }
+    rewind(f);
+    return m;
+}
+
+/* The linker bank behind a CPU-visible bank byte: FastROM units carry
+ * .BASE $80 and HiROM units .BASE $C0 (symmap.rom_bank). On a LoROM image
+ * past 64 banks linker bank 64 sits at $C0, so only $80 comes off; its
+ * linker banks $7E / $7F sit at $FE / $FF and stay so, or they would read as
+ * WRAM. WRAM ($7E / $7F) carries no base. */
+static int rom_bank(int bank, sym_mapping m)
+{
+    if (m == MAP_LOROM) return bank >= 0x80 && bank <= 0xFD ? bank - 0x80 : bank;
+    if (bank >= 0xC0) return bank - 0xC0;
+    if (bank >= 0x80) return bank - 0x80;
+    return bank;
 }
 
 static char *dup_token(const char *s)
@@ -95,6 +109,7 @@ int sym_read(const char *path, sym_file *s, char *why, size_t why_len)
     if (!f) { snprintf(why, why_len, "cannot open"); return -1; }
     size_t cl = 0, cd = 0, cs = 0, cr = 0;
     enum { NONE, LABELS, DEFS, SECTIONS, RAMSECTIONS } block = NONE;
+    const sym_mapping mapping = detect_mapping(f);
     char line[1024];
     int ok = 1;
     while (ok && fgets(line, sizeof line, f)) {
@@ -115,7 +130,7 @@ int sym_read(const char *path, sym_file *s, char *why, size_t why_len)
             if (hex(p, 2, &b) && p[2] == ':' && hex(p + 3, 4, &a) && isspace((unsigned char)p[7])) {
                 const char *name = p + 7;
                 while (isspace((unsigned char)*name)) name++;
-                sym_label l = { dup_token(name), sym_rom_bank((int)b), (int)a, (b << 16) | a };
+                sym_label l = { dup_token(name), rom_bank((int)b, mapping), (int)a, (b << 16) | a };
                 if (!l.name || !push_label(&s->labels, &s->nlabels, &cl, l)) ok = 0;
             }
             break;
@@ -134,7 +149,7 @@ int sym_read(const char *path, sym_file *s, char *why, size_t why_len)
                 && isspace((unsigned char)p[30])) {
                 const char *name = p + 30;
                 while (isspace((unsigned char)*name)) name++;
-                sym_section sec = { dup_token(name), section_bank((int)b, v), (int)cpua, sz, v };
+                sym_section sec = { dup_token(name), rom_bank((int)b, mapping), (int)cpua, sz, v };
                 if (!sec.name || !push_section(&s->sections, &s->nsections, &cs, sec)) ok = 0;
             }
             break;
@@ -144,7 +159,7 @@ int sym_read(const char *path, sym_file *s, char *why, size_t why_len)
                 && p[12] == ' ' && hex(p + 13, 8, &sz) && isspace((unsigned char)p[21])) {
                 const char *name = p + 21;
                 while (isspace((unsigned char)*name)) name++;
-                sym_section sec = { dup_token(name), sym_rom_bank((int)b), (int)cpua, sz, 0 };
+                sym_section sec = { dup_token(name), rom_bank((int)b, mapping), (int)cpua, sz, 0 };
                 if (!sec.name || !push_section(&s->ramsections, &s->nramsections, &cr, sec)) ok = 0;
             }
             break;

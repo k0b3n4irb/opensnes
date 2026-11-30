@@ -103,13 +103,42 @@ class Overlap:
         return self.overlap_end - self.overlap_start + 1
 
 
-def rom_bank(bank: int) -> int:
+def sym_mapping(text: str) -> Optional[str]:
+    """'lorom' or 'hirom', read from the [sections] block of a .sym: a LoROM
+    row's CPU address is its slot offset plus $8000, a HiROM row's is the
+    offset itself (slot at $0000). None when the file has no such row."""
+    block, found = None, None
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith('['):
+            block = line
+            continue
+        if block != '[sections]':
+            continue
+        m = re.match(r'^[0-9a-fA-F]{8}\s+[0-9a-fA-F]{2}:([0-9a-fA-F]{4})'
+                     r'\s+([0-9a-fA-F]{4})\s', line)
+        if not m:
+            continue
+        rel, cpu = int(m.group(1), 16), int(m.group(2), 16)
+        if cpu == rel + 0x8000:
+            return 'lorom'
+        if cpu == rel:
+            found = 'hirom'
+    return found
+
+
+def rom_bank(bank: int, mapping: Optional[str]) -> int:
     """Fold a CPU-visible ROM bank byte back to the linker bank.
 
     Since #127.3 the HiROM units carry `.BASE $C0` (and FastROM builds
     `.BASE $80`), so the .sym prints ROM labels/sections as c0:8644 /
-    80:8644 while the linker bank is 0. WRAM banks ($7E/$7F, and the
-    bank-0 mirror) never carry a base and pass through unchanged."""
+    80:8644 while the linker bank is 0. On a LoROM image past 64 banks
+    linker bank 64 sits at $C0, so only $80 comes off there; its linker
+    banks $7E / $7F sit at $FE / $FF and stay so, or they would read as
+    WRAM. WRAM banks ($7E/$7F, and the bank-0 mirror) never carry a base
+    and pass through unchanged."""
+    if mapping == 'lorom':
+        return bank - 0x80 if 0x80 <= bank <= 0xFD else bank
     if 0xC0 <= bank <= 0xFF:
         return bank - 0xC0
     if 0x80 <= bank <= 0xBF:
@@ -137,7 +166,9 @@ class SymbolTable:
         """Parse a WLA-DX .sym file"""
         block = None
         with open(sym_path, 'r') as f:
-            for line in f:
+            text = f.read()
+            mapping = sym_mapping(text)
+            for line in text.splitlines():
                 line = line.strip()
 
                 # Skip comments and empty lines
@@ -157,7 +188,7 @@ class SymbolTable:
                     if m:
                         self.sections.append(SectionRec(
                             name=m.group(4),
-                            bank=rom_bank(int(m.group(1), 16)),
+                            bank=rom_bank(int(m.group(1), 16), mapping),
                             address=int(m.group(2), 16),
                             size=int(m.group(3), 16)))
                     continue
@@ -173,7 +204,7 @@ class SymbolTable:
                     if m:
                         self.ramsections.append(SectionRec(
                             name=m.group(5),
-                            bank=rom_bank(int(m.group(1), 16)),
+                            bank=rom_bank(int(m.group(1), 16), mapping),
                             address=int(m.group(3), 16),
                             size=int(m.group(4), 16)))
                     continue
@@ -183,7 +214,7 @@ class SymbolTable:
                 match = re.match(r'^([0-9a-fA-F]{2}):([0-9a-fA-F]{4})\s+(\S+)$', line)
                 if match:
                     bank_str, addr_str, name = match.groups()
-                    bank = rom_bank(int(bank_str, 16))
+                    bank = rom_bank(int(bank_str, 16), mapping)
                     address = int(addr_str, 16)
                     full_addr = (bank << 16) | address
                 else:

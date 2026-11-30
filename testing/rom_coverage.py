@@ -63,7 +63,7 @@ from lib import REPO_ROOT, LUNA_VERSION, TMP_ROOT, discover_example_roms, exampl
 from luna_runner import capture_frames, load_manifest, missing_firmware  # noqa: E402
 from luna_runner import HERE  # noqa: E402
 sys.path.insert(0, str(REPO_ROOT / "devtools" / "symmap"))
-from symmap import SymbolTable, rom_bank  # noqa: E402  (mirror folding, one source of truth)
+from symmap import SymbolTable, rom_bank, sym_mapping  # noqa: E402  (mirror folding, one source of truth)
 
 HEADERS = REPO_ROOT / "lib" / "include" / "snes"
 RATCHET = HERE / "baselines" / "never_executed.txt"
@@ -211,11 +211,13 @@ def public_functions() -> dict[str, str]:
     return out
 
 
-def load_labels(sym: Path) -> dict[int, tuple[list[int], list[str]]]:
-    """bank -> (sorted addresses, names) from the .sym [labels] section."""
+def load_labels(sym: Path) -> tuple[str | None, dict[int, tuple[list[int], list[str]]]]:
+    """(mapping, bank -> (sorted addresses, names)) from the .sym [labels] section."""
     per: dict[int, list[tuple[int, str]]] = {}
     in_labels = False
-    for line in sym.read_text(errors="replace").splitlines():
+    text = sym.read_text(errors="replace")
+    mapping = sym_mapping(text)
+    for line in text.splitlines():
         if line.startswith("["):
             in_labels = line.strip() == "[labels]"
             continue
@@ -224,19 +226,20 @@ def load_labels(sym: Path) -> dict[int, tuple[list[int], list[str]]]:
         m = re.match(r"^([0-9a-f]{2}):([0-9a-f]{4}) (\S+)$", line.strip(), flags=re.I)
         if not m:
             continue
-        per.setdefault(rom_bank(int(m.group(1), 16)), []).append((int(m.group(2), 16), m.group(3)))
+        per.setdefault(rom_bank(int(m.group(1), 16), mapping), []).append((int(m.group(2), 16), m.group(3)))
     folded: dict[int, tuple[list[int], list[str]]] = {}
     for bank, items in per.items():
         items.sort()
         folded[bank] = ([a for a, _ in items], [n for _, n in items])
-    return folded
+    return mapping, folded
 
 
-def executed_labels(pc_set: Path, labels: dict) -> set[str]:
+def executed_labels(pc_set: Path, loaded: tuple) -> set[str]:
+    mapping, labels = loaded
     data = pc_set.read_bytes()
     hit: set[str] = set()
     for (pc,) in struct.iter_unpack("<I", data):
-        bank, addr = rom_bank((pc >> 16) & 0xFF), pc & 0xFFFF
+        bank, addr = rom_bank((pc >> 16) & 0xFF, mapping), pc & 0xFFFF
         table = labels.get(bank)
         if not table:
             continue

@@ -31,7 +31,6 @@ int  sym_read(const char *path, sym_file *s, char *why, size_t why_len);
 void sym_free(sym_file *s);
 const sym_label *sym_find(const sym_file *s, const char *name);       /* a label */
 const sym_label *sym_find_def(const sym_file *s, const char *name);   /* a definition */
-int  sym_rom_bank(int bank);                                          /* the folding */
 
 /* Rewrite the file without wlalink's RAM_USAGE_SLOT_* rows of [labels]: the
  * linker's RAM-usage markers, printed as bank-$00 labels whatever their bank

@@ -22,6 +22,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "symmap"))
+from symmap import rom_bank, sym_mapping  # noqa: E402  (mirror folding, one source of truth)
+
 # Two reference classes with DIFFERENT rules (gap closed 2026-07-20:
 # a TU that builds a far pointer — `lda.w #sym` + `lda.w #:sym` — used
 # to exempt the whole symbol, hiding a constant-folded DIRECT read
@@ -44,16 +47,12 @@ PEA_BANK_RE = re.compile(r'\bpea\.w\s+:([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+
 
 def sym_table(sym_path: Path) -> dict[str, tuple[int, int]]:
     out: dict[str, tuple[int, int]] = {}
-    for line in sym_path.read_text().splitlines():
+    text = sym_path.read_text()
+    mapping = sym_mapping(text)
+    for line in text.splitlines():
         m = re.match(r'^([0-9a-fA-F]{2}):([0-9a-fA-F]{4})\s+(\S+)$', line.strip())
         if m:
-            bank = int(m.group(1), 16)
-            # HiROM units carry .BASE $C0 (FastROM .BASE $80): fold the
-            # CPU-visible ROM window back to the linker bank (#127.3)
-            if 0xC0 <= bank <= 0xFF:
-                bank -= 0xC0
-            elif 0x80 <= bank <= 0xBF:
-                bank -= 0x80
+            bank = rom_bank(int(m.group(1), 16), mapping)
             out[m.group(3)] = (bank, int(m.group(2), 16))
     return out
 
@@ -107,6 +106,14 @@ def selftest() -> int:
         (d / "good.c.asm").write_text("\tpea.w :mapdata\n\tpea.w mapdata\n\tjsl mapLoad\n\tlda.w ramvar\n")
         if main() != 0:
             print("SELFTEST FAIL: safe far-pointer pattern flagged"); return 1
+        # LoROM past 64 banks: linker bank 64 prints as c0:, which a fold
+        # blind to the mapping took for bank $00 -> must FAIL
+        (d / "good.c.asm").unlink()
+        (d / "rom.sym").write_text("[labels]\nc0:8000 mapdata\n[sections]\n"
+                                   "00200000 c0:0000 8000 00000010 .rodata.1\n")
+        (d / "bad.c.asm").write_text("\tlda.w mapdata\n")
+        if main() != 1:
+            print("SELFTEST FAIL: bank-blind read in linker bank 64 not detected"); return 1
     print("selftest: OK (violation detected, safe pattern accepted)")
     return 0
 

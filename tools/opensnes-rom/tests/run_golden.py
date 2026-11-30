@@ -250,6 +250,20 @@ def big_rom():
                 errs.append(f"bank {b}: {banks.get(b)!r} bytes, {u} expected")
         if "asset data are in bank $00" in proc.stderr:
             errs.append("a false asset warning for bank $00")
+        # check reads the labels: a label of linker bank 64 (c0:) is not in
+        # bank $00, and a bank-blind read of it is refused
+        (work / "big.sym").write_text(sym.replace("[definitions]", "c0:fff0 far_end\n[definitions]"))
+        proc = g.run(["check", "--json", "--no-nmi-race", "big.sym"], work, [])
+        text = proc.stdout + proc.stderr
+        if "asset data are in bank $00" in text:
+            errs.append("check: a false asset warning for bank $00")
+        free = json.loads(proc.stdout)["bank0"]["free"] if proc.returncode == 0 else None
+        if free is None or free < 0x1000:
+            errs.append(f"check: bank $00 free read as {free!r} (a label of bank 64 counted)")
+        proc = g.run(["check", "--no-nmi-race", "big.sym"], work, [],
+                     {"big.c.asm": "main:\n\tlda.w mapdata\n\trts\n"})
+        if proc.returncode == 0 or "$40:8000" not in proc.stderr:
+            errs.append("check: a bank-blind read of data in linker bank 64 was not refused")
     return errs
 
 
