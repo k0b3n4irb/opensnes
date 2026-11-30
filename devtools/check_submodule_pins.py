@@ -15,11 +15,15 @@ submodule and whose later commit updates PINS.md leaves a commit that
 `make verify-toolchain` refuses: a bisect or a clone built at it fails (2026-11-14,
 three commits of the X/Y lot).
 """
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+# the names of `git rev-parse --local-env-vars` that point git at a repository
+LOCAL_GIT_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+                  "GIT_NAMESPACE", "GIT_PREFIX")
 
 # --coherent judges only the commits written after the check existed: b42286eb created it
 # (2026-11-14) while three commits of the X/Y lot (a00aa1ff, 71e02510, 362db7fc) were already on
@@ -29,8 +33,12 @@ REPO = Path(__file__).resolve().parent.parent
 COHERENT_SINCE = "b42286eb75e461ccd9f9424603c4e89c8df81254"
 
 
+# A hook run from a linked worktree gets GIT_DIR (and friends) from git: they win over `cwd`, so
+# every question about a submodule was answered by the superproject and a pushed pin read as "on no
+# branch of its remote" (2026-11-30). `cwd` alone says which repository is asked.
 def git(*args, cwd=REPO):
-    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+    env = {k: v for k, v in os.environ.items() if k not in LOCAL_GIT_VARS}
+    return subprocess.run(["git", *args], cwd=cwd, env=env, capture_output=True, text=True)
 
 
 def pins(commit, cwd=REPO):

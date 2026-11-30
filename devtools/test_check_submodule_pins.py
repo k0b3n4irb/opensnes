@@ -1,9 +1,11 @@
 """Unit test of check_submodule_pins.py --coherent: the bound exempts what predates the check, nothing after."""
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parent))
 import check_submodule_pins as c  # noqa: E402
@@ -50,6 +52,14 @@ class Coherent(unittest.TestCase):
     def test_faulty_commit_after_the_bound_fails(self):
         commit(self.repo, A, C, "after, disagreeing")
         self.assertEqual(self.judge(self.bound), 1)
+
+    def test_cwd_wins_over_a_hooks_git_dir(self):
+        with tempfile.TemporaryDirectory() as other:
+            run(Path(other), "init", "-q")
+            elsewhere = str(Path(other) / ".git")
+            with mock.patch.dict(os.environ, {"GIT_DIR": elsewhere}):
+                asked = c.git("rev-parse", "--absolute-git-dir", cwd=self.repo).stdout.strip()
+        self.assertEqual(Path(asked), (self.repo / ".git").resolve())
 
 
 if __name__ == "__main__":
