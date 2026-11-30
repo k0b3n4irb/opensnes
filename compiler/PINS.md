@@ -31,7 +31,7 @@ reformat without updating the script.
 |------|-----|--------|
 | compiler/cproc | 18eecca664b0f348f7f06c467bd11ea9328aeb31 | github.com/k0b3n4irb/cproc:feat/b2-far-qualifier |
 | compiler/qbe | 53cc0550ecf16f54ab0a2e04f4aa015b859ea34d | github.com/k0b3n4irb/qbe:feat/b2-far-qualifier |
-| compiler/wla-dx | f8ce89fe5325bac0d9ff54e365a8fe79fdff6d21 | github.com/k0b3n4irb/wla-dx:opensnes/discard-semisuperfree (v10.7 + 8) |
+| compiler/wla-dx | b9a358979b6d56107f130a2dc7915b64fed8e6a8 | github.com/k0b3n4irb/wla-dx:opensnes/discard-semisuperfree (v10.7 + 9) |
 <!-- END PINS -->
 
 ## Local patches carried on top of upstream
@@ -235,9 +235,10 @@ These commits implement the cycle reductions documented in
 `~/.claude/.../memory/compiler_optimizations.md` (Phases 1 through 7a, total
 −22% vs PVSnesLib baseline). Lose them and benchmarks regress.
 
-### compiler/wla-dx — 8 patches since the v10.7 release (namespace fallback only for a known namespace, 2026-11-30; -d discards SEMISUPERFREE, 2026-11-30; stable section sort, 2026-11-10; chantier #127.3, 2026-09-07; sanitizer job H3, 2026-09-12; HiROM RAM pointers, 2026-09-20; HiROM .sym RAM listing, 2026-09-29; no-room message, 2026-10-14)
+### compiler/wla-dx — 9 patches since the v10.7 release (-d keeps what a .DEFINE inside a section names, 2026-11-30; namespace fallback only for a known namespace, 2026-11-30; -d discards SEMISUPERFREE, 2026-11-30; stable section sort, 2026-11-10; chantier #127.3, 2026-09-07; sanitizer job H3, 2026-09-12; HiROM RAM pointers, 2026-09-20; HiROM .sym RAM listing, 2026-09-29; no-room message, 2026-10-14)
 
 ```
+b9a3589 wlalink: -d keeps the section of a label named by a .DEFINE written inside a section, and refuses a live value read from a discarded label
 f8ce89f wlalink: a dotted name falls back to its suffix only for a namespace the link knows, and -d resolves it the same way
 f6f3ba7 wlalink: -d discards an unreferenced SEMISUPERFREE section too, counts _sizeof_label and :label for label, and the discard line gives the section's size
 96e7860 wlalink: sort_sections is a stable sort, so the ROM bytes do not depend on the system's qsort
@@ -247,6 +248,23 @@ f6f3ba7 wlalink: -d discards an unreferenced SEMISUPERFREE section too, counts _
 9c784dc Fix two sanitizer findings: a one-byte read before g_tmp on short macro labels, and a signed shift overflow in wlalink's READ_T
 86df331 wlalink: .BASE does not apply to RAMSECTION labels on the 65816
 ```
+
+`b9a3589` (2026-11-30): `discard_iteration` counted the labels of a calculation only when the section the calculation
+is written in was alive. A definition (`.DEFINE X label+1`, a plain alias `.DEFINE X label`, a chain `.DEF Y label+1` /
+`.DEF X Y+1`) is not part of its section's bytes: written inside a section nothing names and used by live code of another
+object, `-d` dropped the label's section too and the user got the label's unplaced address (`$0001` for `label+1`), exit
+code 0, no message; the same `.DEFINE` at file scope was right. A calculation whose position is
+`STACK_POSITION_DEFINITION` now keeps the sections of the labels it names wherever it is written. The same loop read the
+alive flag of the NULL `find_section()` returns for a `BANKHEADER` section: a calculation there naming another section's
+label crashed `-d` (segfault, measured); bank header sections are looked up first, as the reference loop did. Net under
+both: `fix_references` (the `:label` branch and the normal one) and `parse_stack` fail, naming the file, the line, the
+name, the label and its section, when a live reference or calculation resolves to a label whose section was discarded.
+It cannot fire without `-d` (no section is discarded; an `APPENDTO` source has `alive == NO`, but its labels are moved to
+the target before they are given a section) and no known input reaches it with the fix: provoked with the fix reverted
+(`PARSE_STACK` on the `.DEFINE` line) and with the reference loop's count switched off (`FIX_REFERENCES`); the `:label`
+branch was not reached by any 65816 source tried (`.db :x`, `.dw :x`, `.dl :x`, `pea.w :x`, `lda #:x` are calculations).
+A wlalink instrumented for the measurement had found zero live references to a discarded section in the 66 examples:
+the 66 ROMs are byte-identical. Fixture `testing/fixtures/compiler/discard_define`.
 
 `f8ce89f` (2026-11-30): upstream's namespace fallback (issue #672, commit `609134b9`) stripped the first dotted part of
 ANY name the linker could not find, so `.dw typo.bar, nothing.bar+1` linked both to `bar` without a word (and a C
