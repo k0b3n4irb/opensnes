@@ -102,6 +102,8 @@ and the CHANGELOG.
 - Measured for the author: a linked module keeps its SEMISUPERFREE const data uncalled (wlalink -d never discards it):
   math/fixed32 +577 B, sprite +512, math_ease/mode7 +256, hdma +64, text+dma +38; all in asset banks, none in bank $00.
   Fixing it for all = compiler emits discardable const (Class A, ~1.7 KB): not started, waits for the author.
+  **Settled 2026-11-30** by the linker instead (wla-dx `f6f3ba7`: `-d` drops an unreferenced SEMISUPERFREE section;
+  branch `fix/discard-semisuperfree`, CHANGELOG Unreleased).
 
 ## Audit of 2026-11-08: OpenSNES lots (the audit's synthesis and its report A3)
 

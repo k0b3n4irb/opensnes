@@ -271,6 +271,33 @@ them whatever the object order. **Test:** every link runs
 close the `.data_init` section; a wlalink change to that sort would stop
 there, not in a game.
 
+### 🟢 An asset nothing names is left out of the ROM (named at the link)
+The link keeps only the sections something refers to (`wlalink -d`,
+`LD_DISCARD ?= 1`): an `ASSET_SECTION`, an asset tool's blob or a C `const`
+object whose label no kept code or data uses is not in the ROM. A use is any
+mention of a label of the section — C, assembly, a `.dw` / `.dl` table,
+another asset, `_sizeof_label`, the bank byte `:label` — so what you load by
+name is always there. The link names the dropped sections whose name starts
+with `asset.`, which is what `ASSET_SECTION`, `ASSET_SECTION_KEEP`,
+`GSU_SECTION` and the asset tools write:
+`[LD] assets nothing refers to, left out of the ROM: town_map (2048 bytes), …`
+It does **not** name a dropped C `const` object, nor a section you wrote by
+hand under another name (`.SECTION "tables" SEMISUPERFREE …`, `SUPERFREE`,
+`FREE`): those leave the ROM without a line.
+
+What it cannot see is a read by **computed address only**: the bank after
+the one a label names, a `label + offset` that runs past the end of its
+section into another, an address written as a number. Such a section is
+dropped, and the code reads whatever the linker put there instead.
+
+**Mitigation:** declare it `ASSET_SECTION_KEEP "name"` (same placement as
+`ASSET_SECTION`, always linked; `templates/assets.inc`), or `KEEP` at the end
+of a hand-written `.SECTION` line — a hand-written section read only by
+computed address needs `KEEP` all the more, since its loss is not printed. Two sections are never placed next to
+each other on purpose, so code that walks from one into the next is wrong
+with or without the discard: give each bank-sized part a label, as the
+asset tools do. `LD_DISCARD=0` links every section.
+
 ### 🟡 A const object fits in one ROM bank
 A C `const` table, string or struct is one linker section, and a section
 cannot span ROM banks: an object is at most a bank, **32 KB in LoROM**,

@@ -74,6 +74,36 @@
 .SECTION "asset.\1" SEMISUPERFREE BANKS ASSET_BANKS
 .ENDM
 
+; An asset nothing names is left out of the ROM (since 2026-11-30): the link
+; runs `wlalink -d`, which drops every section no kept section refers to, and
+; prints the dropped sections whose name starts with "asset." (the macros of
+; this file and the asset tools' output):
+;
+;   [LD] assets nothing refers to, left out of the ROM: townmap (11520 bytes)
+;
+; A section you open by hand under another name (`.SECTION "x" SEMISUPERFREE`,
+; SUPERFREE, FREE) and a C const object are dropped the same way, with no
+; line. A label counts wherever it is used — C code, assembly, a `.dw`/`.dl`
+; table, another asset, `_sizeof_label`, the bank byte `:label` — so what you
+; load by name is always kept. What is not is a
+; section whose bytes you reach only through a computed address: the bank
+; after the one a label names, a `label + offset` that runs past the end of
+; its section into the next, an address written as a number. Declare that
+; one with ASSET_SECTION_KEEP: same placement, always linked (a hand-written
+; section: KEEP at the end of its .SECTION line).
+;
+;     ASSET_SECTION_KEEP "song_part2"    ; read by the bank number of part 1 + 1
+;     song_part2:  .incbin "res/song.bin" skip 32768
+;     .ENDS
+;
+; (Two sections are never placed next to each other on purpose: if your code
+; walks from one into the next, give it one section per bank and a label in
+; each, which is what the asset tools write.) LD_DISCARD=0 in the Makefile
+; links every section, as before 2026-10-08.
+.MACRO ASSET_SECTION_KEEP ARGS name
+.SECTION "asset.\1" SEMISUPERFREE BANKS ASSET_BANKS KEEP
+.ENDM
+
 ; Code run from WRAM (since 2026-09-29, RAM_CODE_SIZE > 0 in the Makefile):
 ;
 ;   RAM_CODE_SECTION "my_loop"

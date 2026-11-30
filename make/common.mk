@@ -770,11 +770,22 @@ link_hint = for l in $$(sed -n 's/.*unknown label "\([A-Za-z_][A-Za-z0-9_]*\)".*
 		else echo "  $$l is in the library module $$m, which $$t brings in: add $$t to LIB_MODULES" >&2; fi; \
 	done; true
 
+# The assets -d left out (2026-11-30): wlalink -v1 writes one DISCARD line per
+# dropped section, with its size; the link names the project's asset.*
+# sections among them (ASSET_SECTION, GSU_SECTION, the asset tools' output)
+# and keeps the library's to itself. An asset nothing names is not in the
+# ROM; one read only through a computed address is declared with
+# ASSET_SECTION_KEEP (templates/assets.inc). A C const and a hand-written
+# section of another name are dropped without a line. [[:space:]]* before the
+# end: a Windows wlalink ends its lines with CR LF.
+dropped_assets = d=$$(sed -n 's/^DISCARD: .*Section "asset\.\([^"]*\)" (\([0-9]*\) bytes) was discarded\.[[:space:]]*$$/\1 (\2 bytes)/p' $(1) | paste -sd ';' - | sed 's/;/, /g'); \
+	[ -z "$$d" ] || echo "[LD] assets nothing refers to, left out of the ROM: $$d (ASSET_SECTION_KEEP keeps one read by address only)"
+
 $(TARGET): linkfile
 	@echo "[LD] $@"
-	@$(LD) $(if $(filter 1,$(LD_DISCARD)),-d) -S linkfile $@ > $@.ldlog 2>&1 \
-		|| { cat $@.ldlog >&2; $(call link_hint,$@.ldlog); rm -f $@.ldlog; exit 1; }
-	@cat $@.ldlog; rm -f $@.ldlog
+	@$(LD) $(if $(filter 1,$(LD_DISCARD)),-d -v1) -S linkfile $@ > $@.ldlog 2>&1 \
+		|| { grep -v '^DISCARD: ' $@.ldlog >&2; $(call link_hint,$@.ldlog); rm -f $@.ldlog; exit 1; }
+	@grep -v '^DISCARD: ' $@.ldlog; $(call dropped_assets,$@.ldlog); rm -f $@.ldlog
 ifeq ($(USE_SA1),1)
 	@# SA-1: patch map mode byte at ROM offset $7FD5 from $20 (LoROM) to $23 (SA-1)
 	@# or from $30 (FastROM+LoROM) to $33 (FastROM+SA-1). Adds $03 to the byte.

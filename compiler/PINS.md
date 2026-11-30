@@ -31,7 +31,7 @@ reformat without updating the script.
 |------|-----|--------|
 | compiler/cproc | 18eecca664b0f348f7f06c467bd11ea9328aeb31 | github.com/k0b3n4irb/cproc:feat/b2-far-qualifier |
 | compiler/qbe | a42bcf8fa5635bbcdf83f1725eaf62e7c72e4258 | github.com/k0b3n4irb/qbe:feat/b2-far-qualifier |
-| compiler/wla-dx | 96e7860d2590d54469748b6dad01091c91430255 | github.com/k0b3n4irb/wla-dx:opensnes/ram-labels-ignore-base (v10.7 + 6) |
+| compiler/wla-dx | f6f3ba703c8015fad5e6b660564e2d140af8f511 | github.com/k0b3n4irb/wla-dx:opensnes/discard-semisuperfree (v10.7 + 7) |
 <!-- END PINS -->
 
 ## Local patches carried on top of upstream
@@ -234,9 +234,10 @@ These commits implement the cycle reductions documented in
 `~/.claude/.../memory/compiler_optimizations.md` (Phases 1 through 7a, total
 −22% vs PVSnesLib baseline). Lose them and benchmarks regress.
 
-### compiler/wla-dx — 6 patches since the v10.7 release (stable section sort, 2026-11-10; chantier #127.3, 2026-09-07; sanitizer job H3, 2026-09-12; HiROM RAM pointers, 2026-09-20; HiROM .sym RAM listing, 2026-09-29; no-room message, 2026-10-14)
+### compiler/wla-dx — 7 patches since the v10.7 release (-d discards SEMISUPERFREE, 2026-11-30; stable section sort, 2026-11-10; chantier #127.3, 2026-09-07; sanitizer job H3, 2026-09-12; HiROM RAM pointers, 2026-09-20; HiROM .sym RAM listing, 2026-09-29; no-room message, 2026-10-14)
 
 ```
+f6f3ba7 wlalink: -d discards an unreferenced SEMISUPERFREE section too, counts _sizeof_label and :label for label, and the discard line gives the section's size
 96e7860 wlalink: sort_sections is a stable sort, so the ROM bytes do not depend on the system's qsort
 7382e4c wlalink: a section with no room names its first label, and says when it is larger than a bank
 8077133 wlalink: the [ramsections] listing of the .sym ignores .BASE too

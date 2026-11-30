@@ -541,9 +541,8 @@ _ohr_done:
     .ACCU 16
     rtl
 
-; The masks of the two edge words, in this section (read long): a table in a
-; section of its own (SEMISUPERFREE) is kept by `wlalink -d` in every ROM
-; that links this file, called or not.
+; The masks of the two edge words, in this section (read long): they go
+; with the code that reads them, kept or dropped by `wlalink -d` together.
 oam_hide_head:                  ; the x bits of sprites first & 7 to 7 of a word
     .dw $5555, $5554, $5550, $5540, $5500, $5400, $5000, $4000
 oam_hide_tail:                  ; the x bits of sprites 0 to (end - 1) & 7

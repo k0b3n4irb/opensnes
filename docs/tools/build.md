@@ -103,7 +103,7 @@ write down, raising it is almost always wrong.
 | `BANK0_FAIL_THRESHOLD` | `0` | `0`: never. Bank $00 holds code only, and code that does not fit goes to the next banks by itself (the link report says how much). A value fails the link when bank $00 has fewer free bytes: for a project that wants its code bank watched |
 | `RAM_FAIL_THRESHOLD` | `512` | Fail the link when the plain C RAM band (`$0000-$1FFF`) has fewer free bytes than this |
 | `RAM_WARN_THRESHOLD` | `1024` | Warn below this many free bytes in that band |
-| `LD_DISCARD` | `1` | Link only the sections something refers to (`wlalink -d`): the library functions and RAM your program does not use are left out of the ROM. `0` links every section of every listed module |
+| `LD_DISCARD` | `1` | Link only the sections something refers to (`wlalink -d`): the library functions and RAM your program does not use, and the assets and C `const` data nothing names, are left out of the ROM. The link names the dropped sections whose name starts with `asset.` (`ASSET_SECTION`, the asset tools); a dropped C `const` or a hand-written section of another name gets no line. A section read only through a computed address is declared `ASSET_SECTION_KEEP` (`templates/assets.inc`), or `KEEP` on its `.SECTION` line. `0` links every section of every listed module |
 
 Each check has a bypass for debugging, never for a commit: `SKIP_LINT=1`
 (the clang syntax pass over your C), `SKIP_BANK0_CHECK=1`,

@@ -124,6 +124,24 @@ declared `KEEP`. Everything in the corpus is reached by symbol today;
 `make test-link-modules` links with `LD_DISCARD := 0` so that it still sees
 every cross-module reference.
 
+Until 2026-11-30 `-d` never dropped a `SEMISUPERFREE` section: wlalink's
+`discard.c` listed every status whose address it chooses but that one, so
+every `ASSET_SECTION`, every C `.rodata.N` and the library's
+`SEMISUPERFREE` tables and `.mul32` / `.div32` stayed in every ROM, used or
+not (a user's asset of 116 KB in one real case). The wla-dx fork drops them
+now (`f6f3ba7`). Measured on the clean corpus of that day: 66 examples drop
+1 145 to 29 746 bytes each (`.mul32` 400, `.div32` 755 and the 53 bytes of
+`rt32_nmi_save` they alone called, unused DECLARE_*_ASSET structs and the
+blobs only those named, unused library const tables), and the before ROM of
+every example and fixture, run 600 frames on luna, never read nor executed
+a byte of a dropped section by CPU or by VRAM DMA (only the masked high byte
+of a 16-bit byte load at the end of a neighbour). The link prints the
+dropped sections named `asset.*` (`[LD] assets nothing refers to, left out of
+the ROM: …`, from `wlalink -v1`); a dropped C const or a hand-written section
+of another name gets no line. `ASSET_SECTION_KEEP` (or `KEEP` on a
+`.SECTION` line) keeps one read by address only. `_sizeof_label` and
+`:label` keep the section of `label`.
+
 ## Keeping assets out of bank $00 in the first place (since 2026-07-22)
 
 Most bank-$00 pressure is not code — it is payload that never needed to

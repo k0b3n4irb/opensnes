@@ -13,12 +13,13 @@
 ; window, color math, mosaic, Mode 7 and HDMA modules, which console cannot
 ; name without making every ROM link them (make/common.mk, _DEP_ppu_reset).
 ;
-; Assembly, and the table in the function's own section, for the cost: a
-; ROM that lists the module and never calls ppuReset() drops both (wlalink -d
-; discards an unreferenced SUPERFREE section). A C `static const` table would
-; go to a SEMISUPERFREE .rodata section, which wlalink -d never discards
-; (wlalink/discard.c leaves SEMISUPERFREE out of the discardable statuses):
-; measured, 140 bytes kept in a ROM that never called the C version.
+; Assembly, and the table in the function's own section: a ROM that lists
+; the module and never calls ppuReset() drops both (wlalink -d discards an
+; unreferenced section). The table is read only by the function around it,
+; so it never needs a section of its own. (Before the linker fix of
+; 2026-11-30 a C `static const` table, a SEMISUPERFREE .rodata section, was
+; kept by -d whether called or not: 140 bytes measured, the reason this was
+; written in assembly.)
 ;
 ; The register values are templates/crt0.asm's (InitHardware). The manifest
 ; testing/manifests/basics_ppu_reset.toml holds the two equal: it reads the

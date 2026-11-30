@@ -294,7 +294,10 @@ the pointers are computed rather than linked.
 > is the way to declare asset data: `SEMISUPERFREE BANKS` from the last bank
 > down to 1 (`ASSET_BANKS`, `ROM_BANKS - 1` to 1), so bank $00 is never a
 > candidate. A bare `superfree` section lets the linker pick the first bank
-> that fits — bank $00 — and fills the code bank with data.
+> that fits — bank $00 — and fills the code bank with data. An asset that
+> nothing names is left out of the ROM, and the link names it (sections
+> named `asset.*` only); `ASSET_SECTION_KEEP` keeps one your code reaches
+> only by computed address.
 
 ## Side by side with the hand-written equivalent
 
