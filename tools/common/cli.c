@@ -231,11 +231,14 @@ void cli_ident(const char *path, char *out, size_t n)
         unsigned char c = (unsigned char)*p;
         out[j++] = isalnum(c) ? (char)c : '_';
     }
-    if (j == 0 || isdigit((unsigned char)out[0])) {
-        /* an identifier cannot start with a digit: prefix it */
-        if (j + 1 < n) { memmove(out + 1, out, j); out[0] = '_'; j++; }
-    }
     out[j] = '\0';
+    if (j == 0 || !isalpha((unsigned char)out[0])) {
+        /* C takes no leading digit, and the compiler refuses a leading '_'
+         * (the assembler keeps such a label inside its section) */
+        char tail[sizeof stem];
+        snprintf(tail, sizeof tail, "%s", out);
+        snprintf(out, n, "asset_%s", tail);
+    }
 }
 
 int cli_output_path(const cli_ctx *ctx, const char *input, const char *ext, char *out, size_t n)

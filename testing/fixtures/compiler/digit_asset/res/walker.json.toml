@@ -1,0 +1,4 @@
+# the last stem in sorted order, and no _data.as: assets_gen.asm still builds
+tool = "opensnes-sprite"
+
+[anim]

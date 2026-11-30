@@ -1,0 +1,7 @@
+# a sheet whose name starts with a digit (test_digit_asset.py)
+tool = "opensnes-sprite"
+
+[sheet]
+size = 16
+colors = 16
+metasprite = [32, 48]

@@ -187,6 +187,8 @@ static int sheet_one(cli_ctx *ctx, const char *in)
 
     unsigned short *map = NULL;
     int nmeta = 0;
+    char meta_ident[256];
+    cli_ident(in, meta_ident, sizeof meta_ident);
     if (meta && compact) {
         /* the map of the SHEET, with each block's index and flips replaced by
          * where it went: the metasprite names then follow the compacted .pic */
@@ -195,14 +197,14 @@ static int sheet_one(cli_ctx *ctx, const char *in)
         map = map_convertsnes(mt, &nbt, size, size, sheet_blksx, sby, ncolors, entry, 0, 1, 0, 0, 0, true, NULL);
         for (int b = 0; b < sheet_blocks; b++)
             map[b] = (unsigned short)((map[b] & ~(TILEIDX_MASK | BLOCK_FLIPX | BLOCK_FLIPY)) | where[b]);
-        metasprite_save(outbase, map, sheet_blksx, sby, size, metaw, metah, prio, sheet_w, sheet_h, true);
+        metasprite_save(outbase, map, sheet_blksx, sby, size, metaw, metah, prio, sheet_w, sheet_h, meta_ident, true);
         nmeta = sheet_blocks / ((metaw / size) * (metah / size));
         free(mt);
     } else if (meta) {
         int bx = blksx, by = blksy, nbtiles = by;
         unsigned char *mt = tiles_convertsnes(snesimage.buffer, w, h, size, size, &bx, &nbtiles, size, true);
         map = map_convertsnes(mt, &nbtiles, size, size, blksx, blksy, ncolors, entry, 0, 1, 0, 0, flip, true, NULL);
-        metasprite_save(outbase, map, blksx, blksy, size, metaw, metah, prio, w, h, true);
+        metasprite_save(outbase, map, blksx, blksy, size, metaw, metah, prio, w, h, meta_ident, true);
         nmeta = (blksx * blksy) / ((metaw / size) * (metah / size));
         free(mt);
     }

@@ -136,6 +136,10 @@ back to a default.
   every symbol with its end, and `hero_data.as` (the fragment the build
   assembles); `opensnes-sprite anim` adds `hero_anim.h`. The game includes
   the `.inc`; it never hard-codes a size.
+- **Symbols** take the file's name, every character that is not a letter or
+  a digit becoming `_`: `my-jump.wav` gives `my_jump`. A name that would not
+  start with a letter is prefixed `asset_` (`1up.png` gives
+  `asset_1up_tiles`); the files keep the asset's own name (`1up.pic`).
 - **Listed in `--json`** so a build can depend on exactly what was
   produced.
 

@@ -141,6 +141,7 @@ soundbank.h
 # otherwise force the generated one in; this later, more specific rule wins.
 examples/sprites/aseprite_pipeline/res/hero_meta.inc
 examples/sprites/aseprite_pipeline/res/hero_anim.h
+testing/fixtures/compiler/digit_asset/res/*_anim.h
 
 .mcp.json
 lib/source/audio_driver.spc700.bin

@@ -86,7 +86,7 @@ void anim_prefix_from_path(const char *path, char *out, size_t cap)
     for (const char *c = base; *c && *c != '.' && j + 1 < sizeof(stem); c++)
         stem[j++] = *c;
     stem[j] = '\0';
-    sanitize(stem, out, cap, 0);
+    snprintf(out, cap, "%s", stem);     /* emit_header() makes it an identifier */
 }
 
 /*----------------------------------------------------------------------------
@@ -285,7 +285,12 @@ static const char *mode_of(const Tag *t)
 static void emit_header(FILE *o, const char *src, const char *prefix, const char *generator,
                         int stride, int fps, Tag *tags, int ntags)
 {
-    char sp[64], mp[64];
+    char sp[64], mp[64], named[64];
+    /* the prefix starts every symbol: a letter first, as cli_ident() names assets */
+    if (!isalpha((unsigned char)prefix[0])) {
+        snprintf(named, sizeof(named), "asset_%.56s", prefix);
+        prefix = named;
+    }
     sanitize(prefix, sp, sizeof(sp), 0);
     sanitize(prefix, mp, sizeof(mp), 1);
 

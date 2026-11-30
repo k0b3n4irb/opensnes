@@ -111,7 +111,7 @@ void cli_note (const cli_ctx *ctx, const char *fmt, ...);
 
 /* Paths. */
 void cli_stem(const char *path, char *out, size_t n);              /* "res/jump.wav" → "jump" */
-void cli_ident(const char *path, char *out, size_t n);             /* "res/my-jump.wav" → "my_jump" */
+void cli_ident(const char *path, char *out, size_t n);             /* "res/my-jump.wav" → "my_jump", "res/1up.png" → "asset_1up" */
 int  cli_output_path(const cli_ctx *ctx, const char *input, const char *ext, char *out, size_t n);
 int  cli_write_file(const cli_ctx *ctx, const char *path, const void *data, size_t len); /* CLI_OK / CLI_IO */
 unsigned char *cli_read_file(const cli_ctx *ctx, const char *path, size_t *len);  /* NULL on error (said) */

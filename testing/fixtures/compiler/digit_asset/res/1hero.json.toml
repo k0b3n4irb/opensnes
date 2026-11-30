@@ -1,0 +1,4 @@
+# no prefix: the default one comes from the file name
+tool = "opensnes-sprite"
+
+[anim]

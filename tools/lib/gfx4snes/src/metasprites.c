@@ -38,7 +38,7 @@
 // c = map contening id of each sprite tile
 // nbtilex,nbtiley = number of tiles to save (width and height)
 // isquiet = 0 if we want some messages in console
-void metasprite_save (const char *filename, unsigned short *sprites, int nbtilex, int nbtiley, int blocksize, int metasizex, int metasizey, int metaprio, int imgwidth, int imgheight, bool isquiet) {
+void metasprite_save (const char *filename, unsigned short *sprites, int nbtilex, int nbtiley, int blocksize, int metasizex, int metasizey, int metaprio, int imgwidth, int imgheight, const char *ident, bool isquiet) {
 	char *outputname;
 	const char *incname;
 	FILE *fp;
@@ -88,13 +88,8 @@ void metasprite_save (const char *filename, unsigned short *sprites, int nbtilex
 
     if (imgwidth<imgheight) nbincrspr=(nbsprx*nbspry); // if it is a vert. image, do not divide
 
-   	// get special case where folder is in name
-	incname = strrchr (filename, '/');
-	if (incname==NULL) {
-		incname = filename;
-	}
-	else  // go after the /
-		incname++;
+	// the C names are the caller's identifier, not the file's name
+	incname = ident;
 
     // MetaspriteItem.tile is an 8x8 OAM CHARACTER NAME, not a block index
     // (issue #100). The saved .pic (gfx4snes.c re-converts the source into a

@@ -73,6 +73,29 @@ def compact16():
 
 
 compact16()
+
+
+# The symbols of a file whose name is not a C identifier (2026-12-01): they
+# were `_1spr_tiles` (refused by the compiler) and `1spr_metasprite0`.
+def names_case(source, argv, copied, out, ident):
+    def run():
+        with tempfile.TemporaryDirectory() as td:
+            work = Path(td)
+            proc = g.run([*argv, copied], work, write={copied: (g.fixtures / source).read_bytes()})
+            if g.failure(proc):
+                return [g.failure(proc)]
+            text = (work / out).read_text()
+            return [] if ident in text else [f"{out}: no {ident!r}"]
+    g.check(f"{argv[0]} {copied}: the symbols are {ident}*", f"{out} names {ident}", run)
+
+
+import tempfile
+names_case("spr.png", ["sheet", "-q", *META, "--size", "16"], "1spr.png", "1spr_meta.inc", "t_metasprite asset_1spr_metasprite")
+names_case("spr.png", ["sheet", "-q", "--size", "16"], "1spr.png", "1spr_data.as", "\nasset_1spr_tiles:")
+names_case("spr.png", ["sheet", "-q", *META, "--size", "16"], "my-spr.png", "my-spr_meta.inc", "t_metasprite my_spr_metasprite")
+names_case("hero.json", ["anim", "-q"], "1hero.json", "1hero_anim.h", "AnimClip asset_1hero_")
+names_case("hero.json", ["anim", "-q", "--prefix", "_boss"], "hero.json", "hero_anim.h", "AnimClip asset__boss_")
+
 grid_case("sheet grid.png --size 32 --metasprite 32 32: two rows of metasprites", "32", "grid32_meta.inc")
 grid_case("sheet grid.png --size 16 --metasprite 32 32: two rows, four blocks each", "16", "grid16_meta.inc")
 
