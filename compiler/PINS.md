@@ -31,7 +31,7 @@ reformat without updating the script.
 |------|-----|--------|
 | compiler/cproc | 18eecca664b0f348f7f06c467bd11ea9328aeb31 | github.com/k0b3n4irb/cproc:feat/b2-far-qualifier |
 | compiler/qbe | 53cc0550ecf16f54ab0a2e04f4aa015b859ea34d | github.com/k0b3n4irb/qbe:feat/b2-far-qualifier |
-| compiler/wla-dx | f6f3ba703c8015fad5e6b660564e2d140af8f511 | github.com/k0b3n4irb/wla-dx:opensnes/discard-semisuperfree (v10.7 + 7) |
+| compiler/wla-dx | f8ce89fe5325bac0d9ff54e365a8fe79fdff6d21 | github.com/k0b3n4irb/wla-dx:opensnes/discard-semisuperfree (v10.7 + 8) |
 <!-- END PINS -->
 
 ## Local patches carried on top of upstream
@@ -235,9 +235,10 @@ These commits implement the cycle reductions documented in
 `~/.claude/.../memory/compiler_optimizations.md` (Phases 1 through 7a, total
 −22% vs PVSnesLib baseline). Lose them and benchmarks regress.
 
-### compiler/wla-dx — 7 patches since the v10.7 release (-d discards SEMISUPERFREE, 2026-11-30; stable section sort, 2026-11-10; chantier #127.3, 2026-09-07; sanitizer job H3, 2026-09-12; HiROM RAM pointers, 2026-09-20; HiROM .sym RAM listing, 2026-09-29; no-room message, 2026-10-14)
+### compiler/wla-dx — 8 patches since the v10.7 release (namespace fallback only for a known namespace, 2026-11-30; -d discards SEMISUPERFREE, 2026-11-30; stable section sort, 2026-11-10; chantier #127.3, 2026-09-07; sanitizer job H3, 2026-09-12; HiROM RAM pointers, 2026-09-20; HiROM .sym RAM listing, 2026-09-29; no-room message, 2026-10-14)
 
 ```
+f8ce89f wlalink: a dotted name falls back to its suffix only for a namespace the link knows, and -d resolves it the same way
 f6f3ba7 wlalink: -d discards an unreferenced SEMISUPERFREE section too, counts _sizeof_label and :label for label, and the discard line gives the section's size
 96e7860 wlalink: sort_sections is a stable sort, so the ROM bytes do not depend on the system's qsort
 7382e4c wlalink: a section with no room names its first label, and says when it is larger than a bank
@@ -246,6 +247,28 @@ f6f3ba7 wlalink: -d discards an unreferenced SEMISUPERFREE section too, counts _
 9c784dc Fix two sanitizer findings: a one-byte read before g_tmp on short macro labels, and a signed shift overflow in wlalink's READ_T
 86df331 wlalink: .BASE does not apply to RAMSECTION labels on the 65816
 ```
+
+`f8ce89f` (2026-11-30): upstream's namespace fallback (issue #672, commit `609134b9`) stripped the first dotted part of
+ANY name the linker could not find, so `.dw typo.bar, nothing.bar+1` linked both to `bar` without a word (and a C
+`static` named `_t` read the function `main` through `_t.main`, which qbe now refuses on its side). The prefix is now
+stripped only when it is a namespace the link knows: a section of that namespace (`.SECTION … NAMESPACE`, `.INCLUDE …
+NAMESPACE`), or at least one label named `prefix.something`. Otherwise the link fails with upstream's own message
+(`Reference to an unknown label "typo.bar"` / `Unresolved reference to "typo.bar"`, the text `make/common.mk`'s
+`link_hint` reads), followed, when the suffix exists, by one line: `"typo" is not a namespace of this link …, so
+"typo.bar" is not read as "bar"`. One function, `find_label_or_namespace_fallback()` (`analyze.c`), serves the plain
+references and the calculations of `write.c` and both loops of `discard.c`, which looked labels up without the
+fallback: under `-d` a label reached only through `namespace.label` lost its section and the reference was written as
+`$0000`, silently (measured with the `f6f3ba7` linker on a 65816 source and on `testing/fixtures/compiler/link_namespace`).
+A wlalink instrumented to log the fallback relinked the 66 example ROMs and four games built on the SDK: 0 hits; the
+corpus has no `NAMESPACE` directive, and the 66 ROMs are byte-identical.
+**Divergence from upstream, given up on purpose**: an `ISOLATED` namespaced include whose namespace has neither a
+section nor a label of its own no longer falls back. Upstream's `tests/gb-z80/namespace_test_6` relies on it (`yum.foo
+-> foo`, `yum.nam -> nam`) and now fails to link with the line above; nothing in the objects tells such a namespace
+from a typo, and no command-line switch brings the old rule back. Write one label in the include (it then is
+`ns.label`, and `ns` is known) or name the global label as it is. `namespace_test_1` to `_5`, `8080/linker_test`,
+`8080/makefile_generation` and `65816/linker_test` pass unchanged (`wla-gb` and `wla-8080` built out of tree for the
+check; the SDK builds neither, so the toolchain-suite ratchet does not run the gb-z80 tests). Fixture
+`testing/fixtures/compiler/link_namespace`.
 
 `96e7860` (2026-11-10): `_sections_sort` returned -1 for two sections of the same priority and size in both
 directions, which is not an order, and `qsort()` placed them as its implementation pleased (glibc keeps the original
