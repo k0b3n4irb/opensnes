@@ -1,0 +1,1 @@
+name `_handler` starts with `_`, and the assembler keeps a label that starts with `_` inside its own section

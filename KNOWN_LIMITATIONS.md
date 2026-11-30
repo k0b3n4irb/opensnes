@@ -322,6 +322,29 @@ rename the file`.
 **Mitigation:** give the source a longer name (`board.c`, `bank.c`); a file
 of that name with only global functions and variables compiles.
 
+### 🟢 A function, file-scope object or `extern` named `_…` cannot be used (refused)
+The assembler keeps a label that starts with `_` inside the section that
+defines it, and every C function and object has a section of its own: no
+other code can reach such a label. Reading a `static const u8 _t[]` of
+`main.c` would read the function `main` (the linker retries the unknown
+`_t.main` as `main`), another name fails the link, and an `extern` named
+`_sizeof_x` links to the size of a label `x`. The compiler stops instead,
+naming the source file and the identifier: `static object _t starts with _,
+and the assembler keeps a label that starts with _ inside its own section …;
+rename it`. The same holds for a source file whose name starts with `_` (or
+with a character a label cannot hold): the labels of its string literals and
+block-scope statics would start with `_`, and the compiler says to rename
+the file. C reserves file-scope names that start with `_` for the
+implementation, so a portable program never writes one.
+
+Not refused, because they give the assembler no label of that shape:
+members, parameters, locals, block-scope `static`s, `goto` labels, typedefs,
+enum constants and macros. Nor is a definition that nothing in its file uses
+(nothing tries to reach its label); a use in another file is refused there.
+
+**Mitigation:** drop the leading underscore (`t`, `tbl_`); for a symbol
+written in assembly, give its label a name without one.
+
 ### 🟠 cc65816 pushes function args **LEFT-TO-RIGHT**
 PVSnesLib (tcc816) pushes args right-to-left, the C convention. cc65816 pushes
 **left-to-right**. ASM functions ported from PVSnesLib without changing the stack

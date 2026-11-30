@@ -48,3 +48,19 @@ file-scope `static` of a source with one of those names is emitted `g.b`, and
 the assembler reads `jsl g.b` as `jsl g` with an operand size. It failed the
 link, or called a global `g` of another file without a word. The name of the
 fixture is the test: the source's stem is what ends the label.
+
+`underscore_*` and `_stem` (2026-11-30) pin another refusal of the back end:
+WLA-DX keeps a label that starts with `_` inside its own section, and every C
+function and object has one of its own. A `static const` table `_t` of
+`main.c` (`_t.main`) was read at the address of the function `main`, wlalink
+retrying the unknown reference without its first dotted part; other names
+failed the link, and an `extern` `_sizeof_x` linked to the size of `x`. The
+fixtures cover a static const table, a global, a `__far` object, a static and
+a global function, an `extern` read and an `extern` address held by an
+object, and `_sizeof_`; `_stem` is a source whose name starts with `_` (the
+label of its block-scope static is `_stem_tbl.N`). `cases/underscore_names`
+pins the names that keep compiling: members, parameters, locals, block-scope
+statics, a `goto` label, a typedef, an enum constant, and a `__` object that
+nothing names (the shape of the library's `__opensnes_force_emit_*` anchors:
+the guard judges the names a unit uses, so a definition nothing reaches is
+left alone).

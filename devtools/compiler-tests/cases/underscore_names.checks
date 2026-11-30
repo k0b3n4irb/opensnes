@@ -1,0 +1,12 @@
+# the block-scope statics are labelled after the source's stem, not after `_`
+raw present \nunderscore_names__tbl\.\d+:
+raw present \nunderscore_names__calls\.\d+:
+in pick: present lda\.l underscore_names__tbl\.\d+,x
+# the goto label is a child label of the function
+in pick: present \n@_out\.\d+:
+# the back end's own helper is untouched by the guard
+in pick: present jsl __mul16
+# an object nothing names keeps its `__` name
+raw present \n__keep_msg:
+# no other label of the unit starts with `_`
+raw absent \n_(?!_keep_msg:)\S*:
