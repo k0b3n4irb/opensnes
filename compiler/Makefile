@@ -156,15 +156,19 @@ cc65816-install: cc65816
 # WLA-DX (assembler/linker)
 #------------------------------------------------------------------------------
 
-# Marker file to track if WLA-DX has been built
+# The marker says CMake has configured the tree; it spares a reconfiguration on
+# every incremental build.
 WLA_BUILT_MARKER := $(WLA_DIR)/.wla-built
+WLA_PROGRAMS := wla-65816 wla-spc700 wla-superfx wlalink
 
 wla: $(WLA_BUILT_MARKER)
 
-# Only run CMake and build if binaries don't exist
-# The marker file prevents unnecessary CMake reconfiguration on incremental builds
-$(WLA_BUILT_MARKER):
-	cd $(WLA_DIR) && cmake -G "$(CMAKE_TYPE)" -DCMAKE_C_COMPILER=clang $(CMAKE_STATIC_FLAGS) . && $(MAKE) wla-65816 wla-spc700 wla-superfx wlalink
+# FORCE: always hand over to the generated Makefile, which knows the sources.
+# Without it, once the marker existed a moved wla-dx pin rebuilt nothing and
+# `make compiler` reinstalled the old linker, rc=0 (found 2026-11-30).
+$(WLA_BUILT_MARKER): FORCE
+	@[ -f $@ ] && [ -f $(WLA_DIR)/Makefile ] || ( cd $(WLA_DIR) && cmake -G "$(CMAKE_TYPE)" -DCMAKE_C_COMPILER=clang $(CMAKE_STATIC_FLAGS) . )
+	$(MAKE) -C $(WLA_DIR) $(WLA_PROGRAMS)
 	@touch $@
 
 # CMake builds in the source tree, and its make clean left 43 MB behind
