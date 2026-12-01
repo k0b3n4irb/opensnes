@@ -49,7 +49,9 @@ from lib import find_luna  # noqa: E402
 import run as sdkbench  # noqa: E402  (wla_sym, git_head)
 
 WORK = REPO / "build" / "libbench"
-ROWS = ["idle", "pad", "scroll", "oamset", "oamxy", "oamsize", "dma", "text", "frame", "worldc", "world", "vramc", "vramq", "worldo", "hideeach", "hiderange", "mapcol", "maprow", "hide1", "hide128", "oamfast", "oamattr", "oambatch"]
+ROWS = ["idle", "pad", "scroll", "oamset", "oamxy", "oamsize", "dma", "text", "frame", "worldc", "world", "vramc", "vramq", "worldo", "hideeach", "hiderange", "mapcol", "maprow", "hide1", "hide128", "oamfast", "oamattr", "oambatch", "dmasmall"]
+# rows PVSnesLib has no call for: never built with it, shown as "—" beside it
+OSN_ONLY = {"dmasmall"}
 # what one repetition asks for, and how many calls that is
 WHAT = {"pad": ("held, pressed, released of pad 0, ten times", 30),
         "scroll": ("`bgSetScroll` on three backgrounds, ten times", 30),
@@ -72,6 +74,7 @@ WHAT = {"pad": ("held, pressed, released of pad 0, ten times", 30),
         "oamfast": ("the 32 sprites of oamset through the `oamSetFast` macro", 32),
         "oamattr": ("the 32 sprites, attribute byte composed by the game: `oamSetAttr`", 32),
         "oambatch": ("the 32 sprites from arrays of x, y, tile and attr: one `oamSetBatch` here", 32),
+        "dmasmall": ("eight 16-byte copies from ROM to the WRAM port, eight `dmaTransfer` calls (PVSnesLib has no generic DMA call)", 8),
         "worldo": ("the 19 sprites sorted by depth (an order array): `oamPlaceWorld` here, the C loop there", 19)}
 REPS = 20
 FRAMES = 300
@@ -166,6 +169,8 @@ def one(job):
 
 
 def run_sdk(sdk: str, rows: list, pvs, luna: str, jobs: int) -> dict:
+    if sdk == "pvsneslib":
+        rows = [r for r in rows if ROWS[r] not in OSN_ONLY]
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
         return dict(pool.map(one, [(sdk, r, pvs, luna) for r in rows]))
 
@@ -184,7 +189,7 @@ def write_doc() -> None:
     for n in ROWS:
         o = b[n]["cycles"]
         what = LABEL.get(n) or WHAT[n][0]
-        if n not in t:     # a row added after the reference was measured
+        if n not in t:     # a row PVSnesLib has no call for, or added after the reference
             out.append(f"| `{n}` | {what} | — | {o:,} | |")
             continue
         p = t[n]["cycles"]
@@ -242,6 +247,8 @@ def main() -> int:
         o = ours[n]["cycles"]
         if n not in theirs:
             print(f"{n:8} {'—':>10} {o:>10,} {'':>9}   {'—':>8} / {o / calls:,.0f}")
+            if args.detail:
+                print("           OSN: " + ", ".join(f"{s} {m // REPS:,}" for s, m in ours[n]["detail"].items()))
             continue
         p = theirs[n]["cycles"]
         print(f"{n:8} {p:>10,} {o:>10,} {100 * (o - p) / p:>+8.1f} %   {p / calls:>8,.0f} / {o / calls:,.0f}")

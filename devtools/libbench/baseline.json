@@ -201,6 +201,15 @@
         "opensnes_font_2bpp_end": 43000,
         "oamSetBatch@done": 5760
       }
+    },
+    "dmasmall": {
+      "cycles": 12753,
+      "detail": {
+        "dmaTransfer": 148672,
+        "row_dmasmall@for_body": 95262,
+        "dmaTransfer@refused": 7280,
+        "row_dmasmall@for_cont": 3520
+      }
     }
   }
 }

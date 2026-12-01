@@ -129,6 +129,7 @@ compilers.
 | `oamfast` | the 32 sprites of oamset through the `oamSetFast` macro | — | 82,825 | |
 | `oamattr` | the 32 sprites, attribute byte composed by the game: `oamSetAttr` | — | 50,629 | |
 | `oambatch` | the 32 sprites from arrays of x, y, tile and attr: one `oamSetBatch` here | — | 36,686 | |
+| `dmasmall` | eight 16-byte copies from ROM to the WRAM port, eight `dmaTransfer` calls (PVSnesLib has no generic DMA call) | — | 12,753 | |
 
 OpenSNES costs no more than PVSnesLib on **14 of the 16 rows** both were measured on. PVSnesLib at `1fab4b2a 2026-07-28`.
 <!-- libbench:end -->

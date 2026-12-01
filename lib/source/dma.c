@@ -63,31 +63,4 @@ void dmaClearVRAM(void) {
     dmaFillVRAM(0, 0, 0);  /* Size 0 = 65536 bytes (full wraparound) */
 }
 
-/*============================================================================
- * CGRAM (Palette) Transfers
- *============================================================================*/
-
-/*============================================================================
- * Generic DMA
- *============================================================================*/
-
-void dmaTransfer(u8 channel, u8 mode, const u8 *src, u8 destReg, u16 size) {
-    u32 far = (u32)src;     /* 24-bit far pointer: bank in bits 16-23 */
-
-    /* Validate channel */
-    if (channel > 7) return;
-
-    /* Set up DMA channel */
-    REG_DMAP(channel) = mode;
-    REG_BBAD(channel) = destReg;
-
-    REG_A1TL(channel) = (u8)far;
-    REG_A1TH(channel) = (u8)(far >> 8);
-    REG_A1B(channel) = (u8)(far >> 16);
-
-    REG_DASL(channel) = size & 0xFF;
-    REG_DASH(channel) = (size >> 8) & 0xFF;
-
-    /* Start DMA on specified channel */
-    REG_MDMAEN = (1 << channel);
-}
+/* dmaTransfer(), the generic call, is in dma.asm. */

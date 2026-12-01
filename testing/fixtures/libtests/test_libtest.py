@@ -321,6 +321,9 @@ CASES = [
     # two left moved to the head in order with their costs, then both
     ("r_vqu", 16, sum(w << (16 * i) for i, w in enumerate([3, 2, 0x6610, 0x6600, 0x8000, 0x8058, 0, 0]))),
     ("r_mapwalk",  2, 49),       # the map walk ran its 49 steps (VRAM checked by map_window_fails)
+    # dmaTransfer: channel 7, a ROM source outside bank $00, 300 bytes to the WRAM port; channel 3 in
+    # fixed-source mode (4 x byte 5); channel 8 refused (16 sentinels left); the channels' own registers
+    ("r_dmat", 16, _words([0, 0x43FC, 0x2670, 0xEE26, 16, 1, 0x8008, 300])),
     ("r_done",     2, 0xBEEF),
 ]
 

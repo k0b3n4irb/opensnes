@@ -217,13 +217,25 @@ void dmaCopyOam(const u8 *source, u16 size);
  * from the far pointer, like every other `dmaCopy*` call — until 0.48 this
  * function took the bank and the 16-bit address as two arguments (the 1.0
  * API since 2026-10-05; a six-argument call no longer compiles, see
- * docs/UPGRADING.md). A channel above 7 is refused.
+ * docs/UPGRADING.md). A channel above 7 is refused. No screen check is
+ * made: it writes any B-bus register, at any time.
  *
  * @warning To the WRAM data port (`destReg` 0x80, `$2180`) the source must
  *          not be in WRAM (plain C RAM, `FAR` RAM, bank $7F): the console
  *          cannot DMA from WRAM to that port, and nothing is written, with
  *          no error. Copy RAM to RAM with the CPU (memcpy() of
  *          snes/string.h).
+ *
+ * @note **Cost**: about 1 600 master cycles a call for 16 bytes, measured on
+ *       luna (libbench row `dmasmall`: the call, its five arguments and the
+ *       transfer). The transfer is 8 master cycles a byte; the rest, about
+ *       1 470, is paid on every call however small: 30 such calls cost about
+ *       48 000 of the 357 000 of an NTSC frame. When the calls are many and
+ *       tiny, make fewer and larger ones: send pieces that are contiguous in
+ *       the source and at the destination in one call (for the WRAM port,
+ *       set its address once and send the pieces back to back from one
+ *       table); for VRAM, note the pieces in the VRAM queue
+ *       (snes/vramqueue.h) and flush them together.
  *
  * @param channel DMA channel (0-7)
  * @param mode DMA mode byte (DMAP: transfer pattern, direction, fixed source)

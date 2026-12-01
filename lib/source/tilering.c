@@ -16,7 +16,8 @@
 #include <snes/vramqueue.h>
 
 /* DMA channel 0 and the WRAM port, written directly: dmaTransfer() is a
- * C call with five arguments, for transfers of 32 bytes. */
+ * call with five arguments (about 1 470 master cycles before the first
+ * byte, snes/dma.h), for transfers of 32 bytes. */
 #define TR_DMAP0    (*(vu8 *)0x4300)
 #define TR_BBAD0    (*(vu8 *)0x4301)
 #define TR_A1T0     (*(vu16 *)0x4302)

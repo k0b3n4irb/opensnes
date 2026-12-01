@@ -527,6 +527,30 @@ void row_hide128(void) {
     }
 }
 
+/* Eight 16-byte copies from ROM to the WRAM data port ($2180), eight
+ * dmaTransfer() calls: the generic call, where a game sends many small
+ * pieces (a decompressor's output, sprite frames staged in RAM). The WRAM
+ * address is set before the copies, in both ROMs. PVSnesLib has no generic
+ * DMA call: the row is OpenSNES's alone (run.py, OSN_ONLY). */
+#if !PVS
+static const u8 small_src[128] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 };
+
+void row_dmasmall(void) {
+    u16 r, i;
+    for (r = 0; r < REPS; r++) {
+        bench_nop();
+        *(vu16 *)0x2181 = 0x8000;      /* WMADD = $7F:8000 */
+        *(vu8 *)0x2183 = 0x01;
+        for (i = 0; i < 8; i++) {
+            bench_nop();
+#if CALLS
+            dmaTransfer(1, 0x00, small_src + (i << 4), 0x80, 16);
+#endif
+        }
+    }
+}
+#endif
+
 /* All of it in one frame, REPS frames in a row: the pad, three scrolls, 32
  * sprites placed, 20 characters, then the frame boundary — where each SDK's
  * handler sends what the calls left for it (PVSnesLib uploads the sprite
@@ -618,6 +642,10 @@ int main(void) {
     row_oamattr();
 #elif ROW == 22
     row_oambatch();
+#elif ROW == 23 && !PVS
+    row_dmasmall();
+#elif ROW == 23
+#error "dmasmall: PVSnesLib has no generic DMA call"
 #endif
     done = 0x600D;
     while (1) {

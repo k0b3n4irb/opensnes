@@ -401,3 +401,69 @@ unmaskIrq:
     rtl
 
 .ENDS
+
+;------------------------------------------------------------------------------
+; void dmaTransfer(u8 channel, u8 mode, const u8 *src, u8 destReg, u16 size)
+;
+; Programs one channel and starts it. Written in assembly (it was C until
+; 0.57): the C computed every register address from the channel at run time
+; and shifted the far pointer as a u32. libbench row `dmasmall` (16 bytes to
+; the WRAM port, call and arguments included): 5 696 master cycles a call in
+; C, 1 594 here, of which about 930 inside the function. No screen check:
+; it writes any B-bus register, the WRAM port ($2180) included, as the C
+; version did. Its own section, so a ROM that never calls it does not link it.
+;
+; Stack layout (no PHP), cc65816 left-to-right push:
+;   1-3,s   = return address (3 bytes from JSL)
+;   4-5,s   = size                   (rightmost arg, pushed last; 0 = 65536)
+;   6-7,s   = destReg                (low byte)
+;   8-9,s   = src LOW (16-bit offset within bank)
+;   10,s    = src bank byte          (low byte of Kl high half)
+;   11,s    = pad
+;   12-13,s = mode                   (low byte)
+;   14-15,s = channel                (low byte; above 7: nothing is done)
+;
+; Leaves A 16-bit; the index width is not touched (X and Y hold values below
+; 256 in either width). Clobbers A, X, Y.
+;------------------------------------------------------------------------------
+.SECTION ".text.dmaTransfer" SUPERFREE
+
+dmaTransfer:
+    rep #$20
+    .ACCU 16
+    lda 14,s                ; channel
+    and.w #$00FF
+    cmp.w #$0008
+    bcs @refused            ; channel > 7: nothing is written
+    tax
+    lda.l dma_channel_bit,x ; low byte: 1 << channel
+    tay
+    txa
+    asl a
+    asl a
+    asl a
+    asl a
+    tax                     ; X = channel * 16: the $43x0 registers
+    lda 8,s                 ; src LOW (16-bit offset within bank)
+    sta.l $004302,x         ; A1TxL/H
+    lda 4,s                 ; size
+    sta.l $004305,x         ; DASxL/H
+    sep #$20
+    .ACCU 8
+    lda 10,s                ; src bank byte (Kl high half low byte)
+    sta.l $004304,x         ; A1Bx
+    lda 12,s                ; mode
+    sta.l $004300,x         ; DMAPx
+    lda 6,s                 ; destReg
+    sta.l $004301,x         ; BBADx
+    tya                     ; 1 << channel (8-bit transfer: B untouched)
+    sta.l $00420B           ; MDMAEN: the CPU waits here until the DMA is over
+    rep #$20
+    .ACCU 16
+@refused:
+    rtl
+
+dma_channel_bit:
+    .db $01, $02, $04, $08, $10, $20, $40, $80, $00   ; the pad: the 16-bit read of entry 7
+
+.ENDS
