@@ -806,6 +806,10 @@ void oamDynamicSetSize(u16 id, u8 size);
  * 64x64 dynamic streaming is not currently supported; calls that would
  * resolve to 64x64 are silently skipped.
  *
+ * @warning At most sixteen 32x32 sprites per frame (the slot count is not
+ * checked), and refresh at most five of them in one frame: the NMI hook has
+ * no VBlank budget (KNOWN_LIMITATIONS.md).
+ *
  * @param id Index into oambuffer array (0-127)
  * @see @ref perf "Measured frame costs" — what this call costs per frame in five real scenes.
  */

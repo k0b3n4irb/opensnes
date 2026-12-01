@@ -161,11 +161,14 @@ every per-scanline palette stream: an H-timer IRQ fires at H = HTIME + 3.5
 dots (fullsnes), the handler's prologue then costs dots, and the DMA must
 start after H = 274 (hblank flag) and finish before dot 22 of the next
 line. In `examples/color/hicolor_1792`, whose handler saves registers and
-latches the V counter, the clean window is HTIME 80..175 (measured on
-luna); it runs at 128.
+latches the V counter, it runs at HTIME 128. Where its window of clean
+values lies is **open until measured on a console**: Mesen2 and ares contradict
+the pinned luna, which judges the bytes of a DMA burst at its first byte. The
+pictures of the three agree at HTIME 100 and 110; at 80, 150 and 175 Mesen2
+and ares differ from luna, and at 128 Mesen2 does too.
 
-**Mitigation:** put the CGRAM DMA in H-blank and measure the window on
-luna after any change to the handler — a lenient emulator does not show
+**Mitigation:** put the CGRAM DMA in H-blank, and check any change to the
+handler on more than one accurate emulator — a lenient emulator does not show
 the corruption. `dmaCopyCGram()` / `setColor()` from
 the main loop are safe: they run in VBlank or forced blank.
 
@@ -254,6 +257,29 @@ and the next two inside it.
 "free of" figure of the module) and load only the effects that fit, as
 `examples/audio/snesmod_music` does; a shorter echo delay in the tracker
 gives more room. `snesmodLoadModule()` frees every effect: load them after it.
+
+### 🔴 The dynamic sprite engine has no VBlank budget: refresh at most five 32×32 frames
+The engine's NMI hook sends up to seven queued sprite frames (512 bytes each
+at 32×32) before the OAM DMA, whatever time is left in the blank. Measured on
+luna (`make bench-slots`: 16 sprites 32×32, one tilemap row and column queued
+each frame, NTSC): of 140 VBlanks that sent seven frames, all lost VRAM bytes
+and 127 lost OAM bytes (the transfer ran past the blank); all 32 VBlanks that
+sent six lost part of the queued VRAM data; the 46 that sent five lost
+nothing. The PPU drops those writes and nothing reports it.
+
+**Mitigation:** set the refresh flag of at most five 32×32 sprites in one
+frame, and measure on your own scene: the other work of your NMI shares the
+same blank. For sheets that change often, `vramQueuePushSprite()` with fixed
+VRAM slots and a per-VBlank budget lost nothing in the same bench.
+
+### 🔴 The dynamic sprite engine has sixteen 32×32 slots and does not check them
+`oamDynamicDraw()` on a 32×32 sprite takes one slot per call from two
+sixteen-entry tables, with no bound. A seventeenth
+32×32 sprite in the same frame reads past them: it shows the wrong tiles, with
+no diagnostic (measured on luna, `make bench-slots`, 18 sprites).
+
+**Mitigation:** draw at most sixteen 32×32 dynamic sprites per frame; draw the
+rest with `oamSet()` on tiles you place yourself.
 
 ## Build-time / linker traps
 

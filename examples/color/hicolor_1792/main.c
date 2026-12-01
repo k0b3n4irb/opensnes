@@ -129,10 +129,11 @@ int main(void) {
      * write the data to the wrong CGRAM address"). krom's demo uses 190
      * with a minimal handler; ours saves registers and latches the V
      * counter first, so 190 pushes the 16-byte DMA past the blank into
-     * the next line's picture. Measured on luna v1.23.0 (which models the
-     * quirk): clean for HTIME 80..175, corrupt at 70 and below (DMA starts
-     * before H-blank) and at 180 and above (spills past it). 128 sits in
-     * the middle with ~45 dots of margin each way. */
+     * the next line's picture. How wide the clean window around 128 is
+     * stays open until a console measures it: the pinned luna judges the
+     * bytes of a DMA burst at its first byte, and Mesen2 and ares contradict
+     * it (they agree with it at HTIME 100 and 110, differ at 80, 150 and
+     * 175, and Mesen2 differs at 128 too). */
     irqSetHTimer(128);
     irqEnable(IRQ_HTIMER);
 

@@ -37,12 +37,18 @@ screen caps at 128, and the same canal in Mode 3 (`backgrounds/mode3`), one
 | BG2VOFS | 31 | same (`bgSetScroll`, NMI-synced) | aligns rows with reset cadence |
 | TM | `%00000010` | same (`setMainScreen(LAYER_BG2)`) | BG2 only |
 | DMAP0/BBAD0 | `$00`/`$22` | same | 1 byte → CGDATA, inc source |
-| HTIME | 190 | **128** (`irqSetHTimer(128)`) | our handler saves registers and latches the V counter before the DMA, which krom's does not; with 190 the DMA spills past H-blank into the next line (a CGRAM write during the picture lands on the wrong entry). Measured clean window on luna v1.23.0: 80..175 |
+| HTIME | 190 | **128** (`irqSetHTimer(128)`) | our handler saves registers and latches the V counter before the DMA, which krom's does not; with 190 the DMA spills past H-blank into the next line (a CGRAM write during the picture lands on the wrong entry). How wide the clean window around 128 is stays open until a console measures it (see below) |
 | NMITIMEN | `%10010000` | `%10010001` | we keep auto-joypad (SDK default) |
 | IRQ handler | HTIMERIRQ verbatim | + save/restore, `$213F` reset | ours interrupts arbitrary C |
 | VBlank rewind | VBLANKIRQ verbatim | C callback via `nmiSet` | CGADD=0, 128 B, source reset |
 
 ## Measured parity (luna v1.9.0 + Mesen2 cross-check)
+
+**Open until measured on a console.** luna judges the bytes of a CGRAM DMA
+burst at its first byte; Mesen2 and ares judge each byte at its own time and
+contradict it. The three agree at HTIME 100 and 110, differ at 80, 150 and
+175, and at the 128 this port uses Mesen2 differs from luna on 3,438 of
+114,688 pixels. The figures below do not settle the window.
 
 - **Stream cadence is cycle-exact in both emulators**: DMA source at
   scanline 100 = `pal + 128 + 100×16` = `$86C0` in luna AND Mesen2

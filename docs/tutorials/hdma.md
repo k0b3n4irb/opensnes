@@ -340,8 +340,8 @@ enabled, and `hdmaDisableAll()` switches them all off.
 
 HDMA's widest mode moves 4 bytes per scanline. Some techniques need more —
 HiColor reloads 16 bytes (8 colours) of CGRAM every line. The tool for
-that is the **H-timer IRQ**: `irqSet()` a raw ASM handler, `irqSetHTimer(190)`
-so it fires near the end of the visible line, `irqEnable(IRQ_HTIMER)` —
+that is the **H-timer IRQ**: `irqSet()` a raw ASM handler, `irqSetHTimer()`
+at a dot that puts the transfer in H-blank, `irqEnable(IRQ_HTIMER)` —
 the handler fires a general DMA whose source auto-advances across
 transfers. See `examples/color/hicolor_1792` (1792 colours
 from a 4bpp BG) and the loud contract in `<snes/interrupt.h>`: handlers

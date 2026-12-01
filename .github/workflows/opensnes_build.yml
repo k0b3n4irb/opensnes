@@ -12,6 +12,11 @@ on:
       - "maint/**"
     tags-ignore:
       - "v*"  # Release tags are handled by release.yml
+    # A push of working notes alone builds nothing (80 of 146 develop runs in
+    # nine days were such pushes, 2026-11-19). Lint still runs on it. Pull
+    # requests are not filtered.
+    paths-ignore:
+      - ".claude/**"
   pull_request:
     branches:
       - "main"
