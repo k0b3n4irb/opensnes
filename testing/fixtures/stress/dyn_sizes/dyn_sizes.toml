@@ -1,0 +1,61 @@
+# The dynamic sprite engine under the size pairs that have a 16x16 or a
+# 32x32 half (main.c): the half that is small must be drawn small (size bit
+# 0, N bit set, tiles of the second name table, uploads at vramSmall =
+# $1000), the half that is large large (size bit 1, no N bit, vramLarge =
+# $0000), whatever the pair. Two sub-sprites a case: entry 0 and 1.
+# c3s/c3l/c0l are the controls (OBJ_SIZE16_L32 small and large, OBJ_SIZE8_L16
+# large); c4s (OBJ_SIZE16_L64, 16x16 small) and c5s (OBJ_SIZE32_L64, 32x32
+# small) were drawn as large halves.
+rom = "dyn_sizes.sfc"
+frames = 30
+
+[asserts]
+wdm_empty = true
+
+[asserts.values]                 # u16, little-endian
+"r_done" = 0xC0DE
+
+# small 16x16 in OBJ_SIZE16_L32: tiles $100,$102 (N bit), uploads at $1000, $1020
+"c3s_hi" = 0x00
+"c3s_a0" = 0x31
+"c3s_t0" = 0x00
+"c3s_t1" = 0x02
+"c3s_d0" = 0x1000
+"c3s_d1" = 0x1020
+"c3s_q"  = 12
+
+# large 32x32 in OBJ_SIZE16_L32: tiles $000,$004, uploads at $0000, $0040
+"c3l_hi" = 0x0A
+"c3l_a0" = 0x30
+"c3l_t0" = 0x00
+"c3l_t1" = 0x04
+"c3l_d0" = 0x0000
+"c3l_d1" = 0x0040
+"c3l_q"  = 12
+
+# large 16x16 in OBJ_SIZE8_L16: tiles $000,$002, uploads at $0000, $0020
+"c0l_hi" = 0x0A
+"c0l_a0" = 0x30
+"c0l_t0" = 0x00
+"c0l_t1" = 0x02
+"c0l_d0" = 0x0000
+"c0l_d1" = 0x0020
+"c0l_q"  = 12
+
+# small 16x16 in OBJ_SIZE16_L64: the same as c3s
+"c4s_hi" = 0x00
+"c4s_a0" = 0x31
+"c4s_t0" = 0x00
+"c4s_t1" = 0x02
+"c4s_d0" = 0x1000
+"c4s_d1" = 0x1020
+"c4s_q"  = 12
+
+# small 32x32 in OBJ_SIZE32_L64: tiles $100,$104 (N bit), uploads at $1000, $1040
+"c5s_hi" = 0x00
+"c5s_a0" = 0x31
+"c5s_t0" = 0x00
+"c5s_t1" = 0x04
+"c5s_d0" = 0x1000
+"c5s_d1" = 0x1040
+"c5s_q"  = 12

@@ -1,0 +1,86 @@
+/*
+ * The dynamic sprite engine under every size pair that has a 16x16 or a
+ * 32x32 half (stress fixture).
+ *
+ * oamMetaDrawDyn() draws two sub-sprites (ids 0 and 1) of the small or the
+ * large half of a size pair, in force blank, with no NMI work, and the
+ * fixture reads what the engine left: the high-table bits of the two OAM
+ * entries (size bit = bit 1 of each pair), the tile and attribute bytes, and
+ * the VRAM destination of the two queued uploads.
+ *
+ * The rule (sprite.h, "small" lives in the second name table, uploaded at
+ * vramSmall, large at vramLarge): a half that is small has size bit 0, the
+ * N bit in its attribute, tiles from the second name table, VRAM dest in
+ * vramSmall; a large half the opposite. Whatever the pair.
+ *
+ *   case  pair                 half   draws     expected
+ *   c3s   OBJ_SIZE16_L32       small  16x16     small   (control)
+ *   c3l   OBJ_SIZE16_L32       large  32x32     large   (control)
+ *   c0l   OBJ_SIZE8_L16        large  16x16     large   (control)
+ *   c4s   OBJ_SIZE16_L64       small  16x16     small   (was drawn large)
+ *   c5s   OBJ_SIZE32_L64       small  32x32     small   (was drawn large)
+ */
+#include <snes.h>
+
+extern u8 oamQueueEntry[768];
+
+#define VRAM_LARGE 0x0000
+#define VRAM_SMALL 0x1000
+
+static const u8 sheet[64] = { 0 };
+
+static const MetaspriteItem two[] = {
+    METASPR_ITEM(0,  0, 0, OBJ_PRIO(3)),
+    METASPR_ITEM(40, 0, 1, OBJ_PRIO(3)),
+    METASPR_TERM
+};
+
+/* One case's results: read by the manifest. */
+#define CASE_VARS(n) \
+    u16 n##_hi;   /* high table byte 0, bits 0-3: size and X bit of entries 0, 1 */ \
+    u16 n##_a0;   /* attribute byte of entry 0 */ \
+    u16 n##_t0;   /* tile byte of entry 0 */ \
+    u16 n##_t1;   /* tile byte of entry 1 */ \
+    u16 n##_d0;   /* VRAM dest of the first queued upload */ \
+    u16 n##_d1;   /* VRAM dest of the second */ \
+    u16 n##_q     /* bytes queued: 12 = two entries */
+
+CASE_VARS(c3s);
+CASE_VARS(c3l);
+CASE_VARS(c0l);
+CASE_VARS(c4s);
+CASE_VARS(c5s);
+u16 r_done;
+
+#define RUN(n, mode, cls) do { \
+    static const OamDynamicConfig cfg = { \
+        .vramLarge = VRAM_LARGE, .vramSmall = VRAM_SMALL, \
+        .slotLargeInit = 0, .slotSmallInit = 0, .sizeMode = (mode), \
+    }; \
+    oamDynamicInit(&cfg); \
+    oambuffer[0].oamrefresh = 1; \
+    oamMetaDrawDyn(0, 8, 100, two, sheet, (cls)); \
+    n##_hi = oamMemory[512] & 0x0F; \
+    n##_a0 = oamMemory[3]; \
+    n##_t0 = oamMemory[2]; \
+    n##_t1 = oamMemory[6]; \
+    n##_d0 = (u16)oamQueueEntry[3] | ((u16)oamQueueEntry[4] << 8); \
+    n##_d1 = (u16)oamQueueEntry[9] | ((u16)oamQueueEntry[10] << 8); \
+    n##_q = oamqueuenumber; \
+} while (0)
+
+extern volatile u16 oamqueuenumber;
+
+int main(void)
+{
+    consoleInit();
+    setScreenOff();
+    RUN(c3s, OBJ_SIZE16_L32, OBJ_SMALL);
+    RUN(c3l, OBJ_SIZE16_L32, OBJ_LARGE);
+    RUN(c0l, OBJ_SIZE8_L16,  OBJ_LARGE);
+    RUN(c4s, OBJ_SIZE16_L64, OBJ_SMALL);
+    RUN(c5s, OBJ_SIZE32_L64, OBJ_SMALL);
+    r_done = 0xC0DE;
+    while (1) { }
+    return 0;
+}
