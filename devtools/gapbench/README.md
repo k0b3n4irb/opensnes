@@ -48,10 +48,10 @@ The eight rows from `slots` on are written on patterns read in shipped
 games (`.claude/notes/tech/commercial_yardsticks.md`): new code on a generic
 shape each, nothing of a game. What they are there for:
 
-- `slots`: what an empty slot costs. 465 master cycles a slot in C, 97 in
+- `slots`: what an empty slot costs. 281 master cycles a slot in C, 97 in
   assembly (FastROM): a game pays it for every slot of every pass.
 - `state` and `fptr`: the two ways a game dispatches an object. In C the
-  second costs 2.5 times the first (45 111 against 17 854, FastROM, the `switch` a jump table since lot L2): each
+  second costs 2.9 times the first (44 555 against 15 554, FastROM, the `switch` a jump table since lot L2): each
   handler is a far call with its argument on the stack. In assembly they
   are within 8 % of each other.
 - `chain`: the weight of calls. The C version makes 28.9 calls for 1 000
@@ -68,43 +68,46 @@ shape each, nothing of a game. What they are there for:
 The byte count of an assembly twin is its entry routine only: the handlers
 of `fptr` and the callees of `chain` (and of `call`) are not in it.
 
-## The table (2026-11-14, after lot E1, far pointers read in their slot)
+## The table (2026-12-01, develop at 103dca05, luna 1.44.0)
 
-Master cycles a call (the lots between L2 and E1 are in it too; E1 alone moved `unpack`, `slots`, `ents` and `col`). `C/asm` is the factor to bring down. At the start
-(2026-11-11) the weighted mean was 2.24, every row equal 2.74, the first
-twelve rows 2.55; `baseline.json` in the history holds every figure of that day.
+Master cycles a call; `C/asm` is the factor to bring down. Since the table of
+2026-11-14 (after lot E1) the C of `ents`, `entsi`, `soa`, `glide`, `probe`,
+`mul`, `sprites`, `fptr`, `state` and `oam` is faster, the weighted mean going
+from 1.85 / 1.86 to 1.82 / 1.83. At the start (2026-11-11) the weighted mean was
+2.24, every row equal 2.74, the first twelve rows 2.55; `baseline.json` in the
+history holds every figure of that day.
 
 | routine | C | asm | C/asm | C fast | asm fast | C/asm fast | C bytes | asm bytes |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|
 | copy | 22236 | 13842 | 1.61 | 18522 | 12236 | 1.51 | 25 | 15 |
 | fill | 32380 | 16177 | 2.00 | 26536 | 13445 | 1.97 | 32 | 56 |
 | fillu * | 17678 | 16177 | 1.09 | 14660 | 13442 | 1.09 | 70 | 56 |
-| oam | 41486 | 22893 | 1.81 | 34334 | 18937 | 1.81 | 336 | 169 |
-| col | 13178 | 6452 | 2.04 | 11206 | 5412 | 2.07 | 89 | 505 |
-| coli * | 13674 | 6452 | 2.12 | 11481 | 5414 | 2.12 | 72 | 505 |
-| row | 12848 | 6454 | 1.99 | 11008 | 5412 | 2.03 | 87 | 505 |
-| rowi * | 14768 | 6452 | 2.29 | 12512 | 5414 | 2.31 | 74 | 505 |
-| box | 17992 | 12408 | 1.45 | 15146 | 10298 | 1.47 | 207 | 127 |
-| fixed | 93277 | 10474 | 8.91 | 78994 | 8772 | 9.01 | 223 | 83 |
-| mul | 26234 | 7772 | 3.38 | 24035 | 6398 | 3.76 | 78 | 52 |
-| ents | 25320 | 14740 | 1.72 | 20976 | 12344 | 1.70 | 169 | 85 |
-| entsi * | 18095 | 14738 | 1.23 | 15079 | 12342 | 1.22 | 119 | 85 |
+| oam | 41420 | 22893 | 1.81 | 34275 | 18937 | 1.81 | 332 | 169 |
+| col | 13178 | 6452 | 2.04 | 11208 | 5412 | 2.07 | 89 | 505 |
+| coli * | 13674 | 6452 | 2.12 | 11481 | 5412 | 2.12 | 72 | 505 |
+| row | 12848 | 6452 | 1.99 | 11008 | 5412 | 2.03 | 87 | 505 |
+| rowi * | 14771 | 6452 | 2.29 | 12509 | 5412 | 2.31 | 74 | 505 |
+| box | 17990 | 12408 | 1.45 | 15144 | 10296 | 1.47 | 207 | 127 |
+| fixed | 93280 | 10476 | 8.90 | 78994 | 8772 | 9.01 | 223 | 83 |
+| mul | 25180 | 7770 | 3.24 | 23112 | 6398 | 3.61 | 74 | 52 |
+| ents | 23680 | 14738 | 1.61 | 19542 | 12344 | 1.58 | 163 | 85 |
+| entsi * | 17003 | 14740 | 1.15 | 14122 | 12344 | 1.14 | 115 | 85 |
 | call | 64494 | 32642 | 1.98 | 56115 | 27880 | 2.01 | 74 | 30 |
 | callst * | 63043 | 32642 | 1.93 | 54928 | 27880 | 1.97 | 74 | 30 |
-| soa | 36377 | 24865 | 1.46 | 30624 | 20809 | 1.47 | 286 | 171 |
-| glide | 93704 | 67682 | 1.38 | 78638 | 56049 | 1.40 | 242 | 163 |
-| slots | 21928 | 7486 | 2.93 | 17990 | 6194 | 2.90 | 75 | 85 |
-| state | 19568 | 16161 | 1.21 | 15876 | 13185 | 1.20 | 297 | 209 |
-| fptr | 52486 | 16631 | 3.16 | 45111 | 14130 | 3.19 | 98 | 26 |
-| blocks | 24409 | 10673 | 2.29 | 20816 | 8967 | 2.32 | 200 | 829 |
-| probe | 29955 | 21351 | 1.40 | 25358 | 17932 | 1.41 | 135 | 96 |
-| chain | 83208 | 37106 | 2.24 | 71775 | 31857 | 2.25 | 65 | 18 |
-| chainst * | 81380 | 37103 | 2.19 | 70280 | 31860 | 2.21 | 65 | 18 |
-| sprites | 93263 | 51216 | 1.82 | 77892 | 42647 | 1.83 | 545 | 323 |
-| unpack | 281068 | 51736 | 5.43 | 246234 | 44475 | 5.54 | 225 | 67 |
-| mean, weighted by real games' profiles |  |  | 1.85 |  |  | 1.86 |  |  |
-| geometric mean, every row equal |  |  | 2.18 |  |  | 2.19 |  |  |
-| geometric mean of the first twelve rows |  |  | 2.09 |  |  | 2.11 |  |  |
+| soa | 34644 | 24865 | 1.39 | 29111 | 20809 | 1.40 | 278 | 171 |
+| glide | 92121 | 67682 | 1.36 | 77254 | 56049 | 1.38 | 240 | 163 |
+| slots | 21931 | 7486 | 2.93 | 17990 | 6194 | 2.90 | 75 | 85 |
+| state | 19202 | 16161 | 1.19 | 15554 | 13187 | 1.18 | 293 | 209 |
+| fptr | 51851 | 16628 | 3.12 | 44555 | 14132 | 3.15 | 98 | 26 |
+| blocks | 24412 | 10673 | 2.29 | 20816 | 8964 | 2.32 | 200 | 829 |
+| probe | 27998 | 21351 | 1.31 | 23642 | 17930 | 1.32 | 129 | 96 |
+| chain | 83210 | 37103 | 2.24 | 71777 | 31860 | 2.25 | 65 | 18 |
+| chainst * | 81380 | 37103 | 2.19 | 70282 | 31860 | 2.21 | 65 | 18 |
+| sprites | 92375 | 51216 | 1.80 | 77124 | 42647 | 1.81 | 532 | 323 |
+| unpack | 281071 | 51738 | 5.43 | 246234 | 44475 | 5.54 | 225 | 67 |
+| mean, weighted by real games' profiles |  |  | 1.82 |  |  | 1.83 |  |  |
+| geometric mean, every row equal |  |  | 2.15 |  |  | 2.16 |  |  |
+| geometric mean of the first twelve rows |  |  | 2.06 |  |  | 2.08 |  |  |
 
 A row marked `*` is the same routine written another way in C (`fillu` unrolled by
 hand, `coli` / `rowi` / `entsi` with an index instead of a walked pointer, `callst` /
