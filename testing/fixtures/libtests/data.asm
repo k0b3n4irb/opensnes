@@ -101,7 +101,10 @@ mapgen_tiles:
 .dw (((MT * 11) & $3FF) | ((MT & 7) << 10) | (((MT >> 3) & 3) << 14))
 .ENDR
 
-mapgen_props:
-.dsw 1024, 0
-
 .ends
+
+; mapLoad from WRAM (2026-12-01): the walk's property table in bank $7F, the
+; other WRAM bank (main.c fills it; its map and tile table are FAR in $7E).
+.RAMSECTION "mr_f7" BANK $7F SLOT 3
+    mr_f7_props dsw 1024
+.ENDS

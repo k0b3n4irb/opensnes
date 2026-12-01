@@ -42,6 +42,26 @@ ROM = HERE / "libtest.sfc"
 STEPS = 6_000_000   # 3 M until 2026-10-12: the glyph reference on far pointers needs the fourth;
                     # 5 M until 2026-11-07: the DMA end check's frames reach r_done at ~5.3 M under PAL
 
+
+# The map walk of main.c (2026-11-11): the formulas of data.asm's mapgen and
+# mapgen_tiles, and the camera where the walk ends (in tiles).
+MAPGEN_W, MAPGEN_H = 80, 40
+MAPWALK_END = (35, 6)
+
+
+def mapgen_entry(i: int) -> int:
+    return ((i * 37) & 0x3FF) | (((i * 5) & 15) << 10) | (((i >> 3) & 3) << 14)
+
+
+def mapgen_tile(k: int) -> int:
+    return ((k * 11) & 0x3FF) | ((k & 7) << 10) | (((k >> 3) & 3) << 14)
+
+
+def _words(ws: list[int]) -> int:
+    """16-bit words, little-endian, packed as one integer (an array global)."""
+    return sum(w << (16 * i) for i, w in enumerate(ws))
+
+
 # (global, width-bytes, expected-value)
 CASES = [
     ("r_div_a",    2, 14),
@@ -78,6 +98,16 @@ CASES = [
     ("r_map_tile",  2, 518),
     ("r_map_prop",  2, 0xFF00),
     ("r_map_prop0", 2, 0),
+    # mapLoad with WRAM sources (2026-12-01), main.c (P) (L) (F): before the
+    # fix the tables were DMAed from WRAM to $2180, which writes nothing
+    # (r_mram_p read $8080 or 0, r_mram_f the previous load's tables)
+    ("r_mram_p", 10, _words([0xA5A0, 0xA5A1, 0xA5A2, 0x2D41, 0])),
+    # (L) also pins the map bank kept for a map in the low mirror: $7E, so
+    # that the engine's reads past the map never reach the I/O at $2100+
+    ("r_mram_l", 12, _words([518, 0xFF00, 3, mapgen_tile(518) | 0x8000,
+                             mapgen_tile(3) | 0x4000, 0x7E])),
+    ("r_mram_f", 8, _words([0xC3A5, 0xC3A4, mapgen_entry(1) & 0x3FF,
+                            (mapgen_entry(6 * MAPGEN_W + 35) & 0x3FF) ^ 0xC3A5])),
     ("s_map_width", 1, 32),
     ("s_cursor_y",  1, 8),
     # audio v2 phase 1: full boot chain (IPL, driver upload, PING) +
@@ -394,20 +424,6 @@ VRAM_CASES = [
     (0xCC00, bytes([0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90])),
     (0xCC20, bytes([0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x10])),
 ]
-
-
-# The map walk of main.c (2026-11-11): the formulas of data.asm's mapgen and
-# mapgen_tiles, and the camera where the walk ends (in tiles).
-MAPGEN_W, MAPGEN_H = 80, 40
-MAPWALK_END = (35, 6)
-
-
-def mapgen_entry(i: int) -> int:
-    return ((i * 37) & 0x3FF) | (((i * 5) & 15) << 10) | (((i >> 3) & 3) << 14)
-
-
-def mapgen_tile(k: int) -> int:
-    return ((k * 11) & 0x3FF) | ((k & 7) << 10) | (((k >> 3) & 3) << 14)
 
 
 def map_window_fails(vram: bytes) -> int:

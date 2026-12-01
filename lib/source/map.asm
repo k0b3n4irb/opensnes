@@ -281,10 +281,23 @@ mapLoad:
 
     ; Set DB to layer1map's bank so subsequent `lda 0,x` (X = layer1map low
     ; 16) reads from the correct bank. Also store the bank byte into
-    ; maptile_L1b for later use.
+    ; maptile_L1b for later use. A map in the low WRAM mirror (bank
+    ; $00-$3F / $80-$BF, address below $2000: plain C RAM) is kept as bank
+    ; $7E, the same bytes: the engine reads whole rows and one row past the
+    ; screen, and through bank $00 a read past $1FFF would reach the I/O
+    ; registers at $2100+ (reading some of them has side effects).
+    rep #$20
+    .ACCU 16
+    lda 18,s                                ; layer1map low 16 (param 1)
+    cmp.w #$2000                            ; carry set: not in the low mirror
     sep #$20
     .ACCU 8
     lda 20,s                                ; layer1map bank byte
+    bcs _mlmapbank
+    bit #$40
+    bne _mlmapbank                          ; banks $40-$7F / $C0-$FF: no mirror
+    lda #$7E
+_mlmapbank:
     pha
     plb
     sta.l maptile_L1b
@@ -307,57 +320,32 @@ mapLoad:
     adc.w #0006                             ; add width, height and size
     sta.l maptile_L1d
 
+    ; The two tables, each copied whole (4096 and 2048 bytes) by
+    ; _mapLoadTable: by DMA from ROM, by the CPU from WRAM.
     lda 14,s                                ; layertiles low 16 (param 2)
-    sta.l $4302
+    sta.b tcc__r0
+    lda 16,s                                ; layertiles bank byte (+ pad)
+    sta.b tcc__r0+2
+    ldx.w #MAP_MAXMTILES*4*2                ; metatile max are 4 x 8x8
+    ldy.w #metatiles
+    jsr _mapLoadTable
 
-    lda #MAP_MAXMTILES*4*2                  ; metatile max are 4 x 8x8
-    sta.l $4305
-
-    lda #metatiles.w
-    sta.l $2181
+    rep #$30
+    .ACCU 16
+    .INDEX 16
+    lda 10,s                                ; tilesprop low 16 (param 3)
+    sta.b tcc__r0
+    lda 12,s                                ; tilesprop bank byte (+ pad)
+    sta.b tcc__r0+2
+    ldx.w #MAP_MAXMTILES*2*2
+    ldy.w #metatilesprop
+    jsr _mapLoadTable
 
     sep #$20
     .ACCU 8
-    lda #$7e
-    sta.l $2183
-
     lda #$0
     pha
     plb
-
-    lda 16,s                                ; layertiles bank byte
-    sta.l $4304
-
-    ldx #$8000                              ; type of DMA
-    stx $4300
-
-    lda #$01
-    sta $420B                               ; do dma for transfer
-
-    rep	#$20
-    .ACCU 16
-    lda	10,s	                            ; tilesprop low 16 (param 3)
-	sta.l	$4302
-
-    lda.w #MAP_MAXMTILES*2*2
-    sta.l $4305
-
-    ldy #metatilesprop.w
-    sty $2181
-
-    sep	#$20
-    .ACCU 8
-    lda #$7e
-    sta.l $2183
-
-    lda 12,s                                ; tilesprop bank byte
-    sta.l $4304
-
-    ldx	#$8000
-	stx	$4300
-
-    lda #$01
-    sta $420B
 
     stz.w dispxofs_L1
     stz.w dispyofs_L1
@@ -488,6 +476,83 @@ _mini2:
 
     plp
     rtl
+
+;------------------------------------------------------------------------------
+; _mapLoadTable (internal, mapLoad): copy one table into bank $7E
+; In: tcc__r0 = source address (low 16), tcc__r0+2 = its bank byte,
+;     X = byte count, Y = destination address in bank $7E; A/X/Y 16-bit.
+; Out: A/X/Y clobbered, A 8- or 16-bit; DB kept; DMA channel 0 used.
+;
+; The console cannot DMA from WRAM into the WRAM data port ($2180): with a
+; source in WRAM nothing is written. So a source in WRAM is copied by the
+; CPU with MVN, whose banks are immediates: $7E and $7F each have theirs, and
+; the low mirror (bank $00-$3F / $80-$BF, address below $2000, plain C RAM)
+; is read through $7E, the same bytes, so that the fixed-size read past a
+; short array stays in WRAM instead of reaching the I/O registers at $2100+.
+; Any other source (ROM, SRAM) keeps the DMA. Measured on luna (profile of
+; testing/fixtures/libtests): MVN costs 53.6 master clocks a byte against the
+; DMA's 8, so both tables from WRAM (6144 bytes) take 329 000 master clocks
+; instead of 49 000: 280 000 more, 0.78 of an NTSC frame, at load time only
+; (the screen is off).
+;------------------------------------------------------------------------------
+_mapLoadTable:
+    .ACCU 16
+    .INDEX 16
+    phb
+    lda.b tcc__r0
+    cmp.w #$2000                            ; carry set: not in the low mirror
+    sep #$20
+    .ACCU 8
+    lda.b tcc__r0+2
+    bcs +
+    bit #$40
+    bne +                                   ; banks $40-$7F / $C0-$FF: no mirror
+    lda #$7E                                ; the low mirror, read through $7E
++   cmp #$7E
+    beq _mlt7e
+    cmp #$7F
+    beq _mlt7f
+
+    ; not WRAM: DMA A->B, fixed B address $80 (WMDATA)
+    sta.l $4304
+    lda #$7E
+    sta.l $2183
+    rep #$20
+    .ACCU 16
+    lda.b tcc__r0
+    sta.l $4302
+    txa
+    sta.l $4305
+    tya
+    sta.l $2181
+    lda.w #$8000                            ; $4300 = $00, $4301 = $80
+    sta.l $4300
+    sep #$20
+    .ACCU 8
+    lda #$01
+    sta.l $420B
+    plb
+    rts
+
+_mlt7e:
+    rep #$20
+    .ACCU 16
+    txa
+    dec a                                   ; MVN moves A + 1 bytes
+    ldx.b tcc__r0
+    mvn $7E, $7E                            ; WLA-DX: mvn src_bank, dst_bank
+    plb
+    rts
+
+_mlt7f:
+    rep #$20
+    .ACCU 16
+    txa
+    dec a
+    ldx.b tcc__r0
+    mvn $7F, $7E
+    plb
+    rts
 
 ;------------------------------------------------------------------------------
 ; mapRefreshAll - internal: rebuild entire visible tilemap in bg_L1

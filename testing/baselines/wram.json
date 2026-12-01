@@ -104,8 +104,8 @@
     "rom_sha256": "6b477b093759264376b98fbf0139a17ba10fadb30e88ab6c16c113527e38de44"
   },
   "demos_platform_objects": {
-    "stream": "b6cb738b1df828c26088a7ac02d3e5d174e1c4843bd26ba6e0e14cacecd0a443",
-    "rom_sha256": "8081b0107f6eed77cae5ff27529621d8afcbbb9b8ee8c6d4e5ff381fe7762ac5"
+    "stream": "0f980fe6c3ba71027fd8d00f97e79b756de3b2c168eed0ca7efa05c69e8e0151",
+    "rom_sha256": "33810fd4b871b57c11775967fdcd5bb9629bc8148218165d8ff9dd9635080e31"
   },
   "demos_rpg": {
     "stream": "2eac0d8c642fc4fb0cd64cbe165fef741e3f0a41f455c4b1ef28e059315901d5",
@@ -160,8 +160,8 @@
     "rom_sha256": "c99e5b90e71a2635c4b7a43e57552e4be09f8fd759301bf77844b5fb265dbaae"
   },
   "maps_map_scroll": {
-    "stream": "808a721a6f1a4732f4b0b53fa56f86fdfdf3a0b670e27201f837982a91212b2d",
-    "rom_sha256": "5d9b3314c4b45e8dd7ca98840923df74428ee722dfcfc751ffa7ecabef3805cf"
+    "stream": "06c0ed883fa473386d030b6f9eea00cd2ae5276af55b0fb93e0bd8bc61a32e53",
+    "rom_sha256": "a9ac704646e8a9e1a92405f8f741002e9845399fb726bc685c0baa71ff39889d"
   },
   "memory_hirom_demo": {
     "stream": "2c54e9f5ba8178c82a58e3e74bea014b7aef16601f88211a009689fd623b759d",

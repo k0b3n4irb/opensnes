@@ -189,6 +189,39 @@ u16 r_map_tile;   /* mapGetMetaTile(1280,200)     -> 518    */
 u16 r_map_prop;   /* mapGetMetaTilesProp(1280,200) -> 0xFF00 */
 u16 r_map_prop0;  /* mapGetMetaTilesProp(0,0)     -> 0      */
 
+/* --- map tables and map in WRAM (2026-12-01): the console cannot DMA from
+ * WRAM into the WRAM data port ($2180), so mapLoad copies a WRAM table with
+ * the CPU. Three loads, each with contents no earlier load had, the first
+ * one before any map load of this ROM (a stale buffer cannot pass):
+ * (P) both tables in plain C RAM (the low mirror), the map in ROM (mapgen);
+ * (L) the map in plain C RAM (one row), the tables in ROM;
+ * (F) the walk below: map and tile table in FAR RAM ($7E), property table in
+ *     bank $7F (data.asm); map_window_fails checks the streamed VRAM.
+ * Before the fix, (P) and (F) read back zeros or the previous load's tables
+ * (luna strict: R6, DMA source in WRAM with destination $2180). */
+static u16 mr_low_tiles[4];   /* (P) plain RAM, read past its end (documented) */
+static u16 mr_low_props[4];
+static u16 mr_low_map[3 + 32];  /* (L) 256 x 8 px: header, then one row */
+static FAR u16 mr_far_map[3 + 80 * 40];  /* (F) the formula map of mapgen */
+static FAR u16 mr_far_tiles[2048];        /* (F) mapgen_tiles' formula */
+extern FAR u16 mr_f7_props[];             /* (F) 1024 words in bank $7F */
+u16 r_mram_p[5];  /* (P) prop (0,0), (488,88), (336,184); VRAM $6800; tile (0,0) */
+u16 r_mram_l[6];  /* (L) tile (0,0), prop (0,0), tile (40,0); VRAM $6800, $6805;
+                   * the map bank the engine kept: $7E for the low mirror */
+extern FAR u8 maptile_L1b;   /* map.asm internal, read to pin that rule */
+u16 r_mram_f[4];  /* (F) prop (0,0), (488,88); tile (8,0); prop at the walk's end */
+
+static u16 mr_vram_word(u16 addr)
+{
+    u16 w;
+    REG_VMAIN = 0x80;
+    REG_VMADDL = addr & 0xFF;
+    REG_VMADDH = addr >> 8;
+    w = REG_RDVRAML;
+    w |= (u16)REG_RDVRAMH << 8;
+    return w;
+}
+
 /* --- audio v2 (phase 1): driver boot + command round-trips.
  * r_audio_ready proves the whole chain: IPL boot, driver upload,
  * execute, PING handshake (seq-bit command + echo-ack). The setters
@@ -470,13 +503,63 @@ u8 r_glyph_pin[32];        /* one case's tile and right tile, pinned outside the
  * formula; the walk crosses both rings' wraps. r_mapwalk: steps run. */
 extern u8 mapgen[];
 extern u8 mapgen_tiles[];
-extern u8 mapgen_props[];
 extern u16 map_cam_x;
 extern u16 map_cam_y;
 u16 r_mapwalk;
 static const s8 mw_dx[] = { 1, 0, 1, -1, 0, 1 };
 static const s8 mw_dy[] = { 0, 1, 0, 0, -1, 1 };
 static const u8 mw_n[]  = { 34, 6, 2, 3, 2, 2 };
+
+/* (P) then (L), before any other map load of this ROM; the screen is off */
+static void mr_load_low(void)
+{
+    mr_low_tiles[0] = 0x2D41;
+    mr_low_props[0] = 0xA5A0;
+    mr_low_props[1] = 0xA5A1;
+    mr_low_props[2] = 0xA5A2;
+    mapLoad(mapgen, (const u8 *)mr_low_tiles, (const u8 *)mr_low_props);
+    r_mram_p[0] = mapGetMetaTilesProp(0, 0);      /* id 0: 0xA5A0 */
+    r_mram_p[1] = mapGetMetaTilesProp(488, 88);   /* cell 941, id 1: 0xA5A1 */
+    r_mram_p[2] = mapGetMetaTilesProp(336, 184);  /* cell 1882, id 2: 0xA5A2 */
+    r_mram_p[3] = mr_vram_word(0x6800);           /* entry 0 -> tiles[0]: 0x2D41 */
+    r_mram_p[4] = mapGetMetaTile(0, 0);           /* 0 */
+    mr_low_map[0] = 256;
+    mr_low_map[1] = 8;
+    mr_low_map[2] = 32 * 2;
+    mr_low_map[3 + 0] = 518 | 0x8000;
+    mr_low_map[3 + 5] = 3 | 0x4000;
+    mapLoad((const u8 *)mr_low_map, mapgen_tiles, tilesetatt);
+    r_mram_l[0] = mapGetMetaTile(0, 0);           /* 518 */
+    r_mram_l[1] = mapGetMetaTilesProp(0, 0);      /* rooftops b16[518]: 0xFF00 */
+    r_mram_l[2] = mapGetMetaTile(40, 0);          /* 3 */
+    r_mram_l[3] = mr_vram_word(0x6800);           /* mapgen_tile(518) | 0x8000 */
+    r_mram_l[4] = mr_vram_word(0x6805);           /* mapgen_tile(3) | 0x4000 */
+    r_mram_l[5] = maptile_L1b;                    /* 0x7E, not the pointer's 0x00 */
+}
+
+/* (F): the walk's load */
+static void mr_load_far(void)
+{
+    u16 k;
+    /* (F): the formulas of data.asm's mapgen and mapgen_tiles, built in
+     * WRAM; the property of id k is k ^ 0xC3A5 */
+    mr_far_map[0] = 80 * 8;
+    mr_far_map[1] = 40 * 8;
+    mr_far_map[2] = 80 * 40 * 2;
+    for (k = 0; k < 80 * 40; k++)
+        mr_far_map[3 + k] = ((k * 37) & 0x3FF) | (((k * 5) & 15) << 10)
+                            | (((k >> 3) & 3) << 14);
+    for (k = 0; k < 2048; k++)
+        mr_far_tiles[k] = ((k * 11) & 0x3FF) | ((k & 7) << 10)
+                          | (((k >> 3) & 3) << 14);
+    for (k = 0; k < 1024; k++)
+        mr_f7_props[k] = k ^ 0xC3A5;
+    mapLoad((const u8 *)mr_far_map, (const u8 *)mr_far_tiles, (const u8 *)mr_f7_props);
+    r_mram_f[0] = mapGetMetaTilesProp(0, 0);      /* id 0: 0xC3A5 */
+    r_mram_f[1] = mapGetMetaTilesProp(488, 88);   /* id 1: 0xC3A4 */
+    r_mram_f[2] = mapGetMetaTile(8, 0);           /* cell 1: id 37 */
+}
+
 u16 r_done;     /* 0xBEEF once every assignment above has executed */
 
 DECLARE_ANIM_CLIP(clip_a, ANIM_LOOP, 2, 10, 20, 30);
@@ -1097,6 +1180,8 @@ static void part_math_anim(void) {
     animPlay(&ap, &clip_once);
     for (i = 0; i < 5; i++) r_anim_once = animTick(&ap);
     r_anim_done = animDone(&ap) ? 1 : 0;
+
+    mr_load_low();   /* map tables and map in WRAM (above): (P) then (L) */
 
     /* map getters from C (issue #103): load the real map, consult it */
     mapLoad(mapdata, tilesetdef, tilesetatt);
@@ -2265,7 +2350,7 @@ int main(void) {
     {
         u16 leg, k;
         setScreenOff();
-        mapLoad(mapgen, mapgen_tiles, mapgen_props);
+        mr_load_far();   /* (F), above */
         r_mapwalk = 0;
         for (leg = 0; leg < 6; leg++) {
             for (k = 0; k < mw_n[leg]; k++) {
@@ -2276,6 +2361,7 @@ int main(void) {
                 r_mapwalk++;
             }
         }
+        r_mram_f[3] = mapGetMetaTilesProp(map_cam_x, map_cam_y);  /* cell (35,6): id 623 */
     }
 
     r_done      = 0xBEEF;

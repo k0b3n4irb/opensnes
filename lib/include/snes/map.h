@@ -145,19 +145,31 @@
  *                   entry per tile id of the map (opensnes-level's `.t16`),
  *                   up to 1024. The engine copies 4096 bytes from this
  *                   address whatever the file's size — a 126-byte `.t16` is
- *                   followed in RAM by the ROM bytes that follow it. Entries
+ *                   followed in memory by the bytes that follow it. Entries
  *                   past the last defined tile are therefore garbage; a
  *                   map must not reference them (opensnes-level never does).
- * @param tilesprop  Address of tile property data (collision types)
+ * @param tilesprop  Address of tile property data (collision types): one
+ *                   16-bit word per tile id; 2048 bytes are copied, the
+ *                   same way as @p layertiles.
  *
  * @note Must be called during forced blank (screen off). The function
  *       writes directly to VRAM via DMA.
  *
- * @note Data placement: the three blobs may live in any bank — mapLoad
- * and the scroll runtime honour each far pointer's bank byte. The blobs
- * opensnes-level writes are declared with ASSET_SECTION, which keeps them
- * out of bank $00; a map written by hand in assembly is declared the
- * same way. C may read the blobs through a `const` pointer, which is
+ * @note Data placement: the three blobs may live in any bank, ROM or RAM —
+ * mapLoad and the scroll runtime honour each far pointer's bank byte. The
+ * blobs opensnes-level writes are declared with ASSET_SECTION, which keeps
+ * them out of bank $00; a map written by hand in assembly is declared the
+ * same way. A blob built at run time may be in plain C RAM (below $2000),
+ * in `FAR` RAM (bank $7E) or in bank $7F. The two tables are copied into
+ * the engine's own RAM: from ROM by DMA, from RAM by the CPU (the console
+ * cannot DMA from RAM into RAM), which costs about 54 master clocks a byte
+ * against 8: both tables from RAM add some 280 000 master clocks, 0.8 of a
+ * frame, to the load. A blob in plain C RAM is read through bank $7E (the
+ * same bytes), so the fixed-size copy past the end of a short array, and
+ * the engine's reads past the end of a short map, stay in RAM. The map
+ * itself is not copied: it is read where it is for as long as the map is
+ * shown, so a map in RAM must stay there, unchanged or changed on purpose.
+ * C may read the blobs through a `const` pointer, which is
  * compiled as a far read; casting the `const` away is the one bank-blind
  * read (KNOWN_LIMITATIONS.md). To read the map at a position in pixels,
  * use mapGetMetaTile() and mapGetMetaTilesProp().
