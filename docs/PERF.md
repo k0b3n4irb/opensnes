@@ -106,32 +106,32 @@ compilers.
 <!-- libbench:begin -->
 | Row | What it asks for | PVSnesLib | OpenSNES | |
 |---|---|---:|---:|---:|
-| `idle` | a frame that only waits (the SDK's vblank handler) | 7,184 | 5,852 | -18.5 % |
-| `pad` | held, pressed, released of pad 0, ten times | 11,435 | 9,729 | -14.9 % |
-| `scroll` | `bgSetScroll` on three backgrounds, ten times | 39,544 | 27,358 | -30.8 % |
-| `oamset` | `oamSet` on 32 sprites | 81,074 | 64,956 | -19.9 % |
-| `oamxy` | `oamSetXY` on 32 sprites | 45,059 | 42,477 | -5.7 % |
-| `oamsize` | the size of 32 sprites | 48,741 | 28,884 | -40.7 % |
-| `dma` | 2 KB to VRAM, one `dmaCopyVram` | 17,899 | 18,142 | +1.4 % |
-| `text` | 20 characters printed and shown | 82,796 | 17,366 | -79.0 % |
-| `frame` | one frame: pad, three scrolls, 32 sprites, 20 characters | 167,840 | 91,385 | -45.6 % |
-| `worldc` | 19 world-space sprites placed by a loop in C (the same source) | 129,336 | 53,409 | -58.7 % |
-| `world` | the same 19 sprites: `oamPlaceWorld` here, the C loop there | 129,336 | 23,767 | -81.6 % |
-| `vramc` | six 128-byte VRAM transfers, six `dmaCopyVram` calls | 17,395 | 17,626 | +1.3 % |
-| `vramq` | the same six, the part paid in VBlank: one `vramQueueFlush` here, the calls there | 17,395 | 10,545 | -39.4 % |
-| `worldo` | the 19 sprites sorted by depth (an order array): `oamPlaceWorld` here, the C loop there | 136,697 | 27,803 | -79.7 % |
-| `hideeach` | 32 sprites parked off screen, one call each | 46,183 | 25,588 | -44.6 % |
-| `hiderange` | the same 32 sprites in one call: `oamHideRange` here, `oamClear` there | 55,187 | 4,614 | -91.6 % |
-| `mapcol` | the map engine streaming one new column (29 entries), one `mapUpdate` | — | 13,158 | |
-| `maprow` | the map engine streaming one new row (33 entries), one `mapUpdate` | — | 14,981 | |
-| `hide1` | one sprite parked off screen: `oamHideRange` here, `oamClear` there | — | 1,710 | |
-| `hide128` | all 128 sprites parked off screen in one call: `oamHideRange` here, `oamClear` there | — | 10,158 | |
-| `oamfast` | the 32 sprites of oamset through the `oamSetFast` macro | — | 82,825 | |
-| `oamattr` | the 32 sprites, attribute byte composed by the game: `oamSetAttr` | — | 50,629 | |
-| `oambatch` | the 32 sprites from arrays of x, y, tile and attr: one `oamSetBatch` here | — | 36,686 | |
+| `idle` | a frame that only waits (the SDK's vblank handler) | 7,184 | 6,233 | -13.2 % |
+| `pad` | held, pressed, released of pad 0, ten times | 11,435 | 9,049 | -20.9 % |
+| `scroll` | `bgSetScroll` on three backgrounds, ten times | 39,544 | 27,340 | -30.9 % |
+| `oamset` | `oamSet` on 32 sprites | 81,074 | 64,952 | -19.9 % |
+| `oamxy` | `oamSetXY` on 32 sprites | 45,059 | 42,457 | -5.8 % |
+| `oamsize` | the size of 32 sprites | 48,741 | 28,876 | -40.8 % |
+| `dma` | 2 KB to VRAM, one `dmaCopyVram` | 17,899 | 18,151 | +1.4 % |
+| `text` | 20 characters printed and shown | 82,796 | 17,005 | -79.5 % |
+| `frame` | one frame: pad, three scrolls, 32 sprites, 20 characters | 167,840 | 90,876 | -45.9 % |
+| `worldc` | 19 world-space sprites placed by a loop in C (the same source) | 129,336 | 38,616 | -70.1 % |
+| `world` | the same 19 sprites: `oamPlaceWorld` here, the C loop there | 129,336 | 23,993 | -81.4 % |
+| `vramc` | six 128-byte VRAM transfers, six `dmaCopyVram` calls | 17,395 | 17,233 | -0.9 % |
+| `vramq` | the same six, the part paid in VBlank: one `vramQueueFlush` here, the calls there | 17,395 | 10,558 | -39.3 % |
+| `worldo` | the 19 sprites sorted by depth (an order array): `oamPlaceWorld` here, the C loop there | 136,697 | 28,024 | -79.5 % |
+| `hideeach` | 32 sprites parked off screen, one call each | 46,183 | 25,581 | -44.6 % |
+| `hiderange` | the same 32 sprites in one call: `oamHideRange` here, `oamClear` there | 55,187 | 4,604 | -91.7 % |
+| `mapcol` | the map engine streaming one new column (29 entries), one `mapUpdate` | — | 13,152 | |
+| `maprow` | the map engine streaming one new row (33 entries), one `mapUpdate` | — | 14,989 | |
+| `hide1` | one sprite parked off screen: `oamHideRange` here, `oamClear` there | — | 1,702 | |
+| `hide128` | all 128 sprites parked off screen in one call: `oamHideRange` here, `oamClear` there | — | 10,144 | |
+| `oamfast` | the 32 sprites of oamset through the `oamSetFast` macro | — | 70,090 | |
+| `oamattr` | the 32 sprites, attribute byte composed by the game: `oamSetAttr` | — | 50,645 | |
+| `oambatch` | the 32 sprites from arrays of x, y, tile and attr: one `oamSetBatch` here | — | 36,695 | |
 | `dmasmall` | eight 16-byte copies from ROM to the WRAM port, eight `dmaTransfer` calls (PVSnesLib has no generic DMA call) | — | 12,753 | |
 
-OpenSNES costs no more than PVSnesLib on **14 of the 16 rows** both were measured on. PVSnesLib at `1fab4b2a 2026-07-28`.
+OpenSNES costs no more than PVSnesLib on **15 of the 16 rows** both were measured on. PVSnesLib at `1fab4b2a 2026-07-28`.
 <!-- libbench:end -->
 
 **How a row is timed.** Each row is built twice per SDK, with its library

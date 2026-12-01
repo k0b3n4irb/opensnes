@@ -1,205 +1,205 @@
 {
   "rows": {
     "idle": {
-      "cycles": 5852,
+      "cycles": 6233,
       "detail": {}
     },
     "pad": {
-      "cycles": 9729,
+      "cycles": 9049,
       "detail": {
-        "row_pad@for_body.12": 128902,
-        "padReleased": 64800,
-        "bench_nop@body.4": 640,
-        "NmiHandler": 154
+        "row_pad@for_body": 115520,
+        "padReleased": 65062,
+        "bench_nop@body": 200,
+        "NmiHandler@not_in_wait": 154
       }
     },
     "scroll": {
-      "cycles": 27358,
+      "cycles": 27340,
       "detail": {
-        "bgSetScroll": 319164,
-        "row_scroll@for_body.22": 199000,
-        "bgSetScroll@out": 27160,
+        "bgSetScroll": 319084,
+        "row_scroll@for_body": 198560,
+        "bgSetScroll@out": 27280,
         "NmiHandler@scroll_go": 406
       }
     },
     "oamset": {
-      "cycles": 64956,
+      "cycles": 64952,
       "detail": {
-        "oamSet": 679546,
-        "row_oamset@for_body.32": 488904,
-        "oamSet@x_done": 96246,
-        "oamSet@none": 28840
+        "oamSet": 679666,
+        "row_oamset@for_body": 489104,
+        "oamSet@x_done": 95806,
+        "oamSet@none": 29160
       }
     },
     "oamxy": {
-      "cycles": 42477,
+      "cycles": 42457,
       "detail": {
-        "row_oamxy@for_body.42": 365726,
-        "oamSetXY": 353382,
-        "oamSetXY@x_done": 96206,
-        "oamSetXY@none": 29160
+        "row_oamxy@for_body": 365126,
+        "oamSetXY": 353502,
+        "oamSetXY@x_done": 96446,
+        "oamSetXY@none": 28920
       }
     },
     "oamsize": {
-      "cycles": 28884,
+      "cycles": 28876,
       "detail": {
-        "oamSetSize": 387646,
-        "row_oamsize@for_body.68": 155804,
-        "oamSetSize@none": 28920,
+        "oamSetSize": 387748,
+        "row_oamsize@for_body": 155822,
+        "oamSetSize@none": 29040,
         "NmiHandler@oam_done": 4244
       }
     },
     "dma": {
-      "cycles": 18142,
+      "cycles": 18151,
       "detail": {
-        "opensnes_font_2bpp_end": 356904,
-        "row_dma@for_body.74": 5720,
-        "NmiHandler": 114,
+        "opensnes_font_2bpp_end": 356680,
+        "row_dma@for_body": 6080,
+        "NmiHandler@not_in_wait": 114,
         "NmiHandler@lag_done": 46
       }
     },
     "text": {
-      "cycles": 17366,
+      "cycles": 17005,
       "detail": {
         "asm_textRun": 190160,
-        "textPrint@if_false.50": 41480,
-        "textPrint@body.41": 19560,
-        "tilemapFlushOn": 19340
+        "textPrint@if_false": 39040,
+        "tilemapFlushOn": 19340,
+        "textPrint@body": 17040
       }
     },
     "frame": {
-      "cycles": 91385,
+      "cycles": 90876,
       "detail": {
-        "oamSet": 678480,
-        "row_frame@for_body.169": 490080,
+        "oamSet": 680120,
+        "row_frame@for_body": 519280,
         "asm_textRun": 190160,
-        "oamSet@x_done": 97406
+        "oamSet@x_done": 95766
       }
     },
     "worldc": {
-      "cycles": 53409,
+      "cycles": 38616,
       "detail": {
-        "row_worldc@inl1_world_c.scene.3.for_body.95": 333520,
-        "row_worldc@inl1_world_c.scene.6.if_true.100": 266120,
-        "row_worldc@inl1_world_c.scene.8.if_false.103": 146360,
-        "row_worldc@inl1_world_c.scene.10.if_false.101": 112822
+        "row_worldc@inl1_world_c.scene.3.for_body.144": 280484,
+        "row_worldc@inl1_world_c.scene.6.if_true.149": 170640,
+        "row_worldc@inl1_world_c.scene.4.logic_right.147": 91960,
+        "row_worldc@inl1_world_c.scene.8.if_false.152": 90480
       }
     },
     "world": {
-      "cycles": 23767,
+      "cycles": 23993,
       "detail": {
-        "oamPlaceWorld": 78440,
-        "ph_plain_n": 37160,
-        "ph_y19": 25982,
-        "ph_y16": 25920
+        "oamPlaceWorld": 83080,
+        "ph_plain_n": 37200,
+        "ph_y16": 25920,
+        "ph_y19": 25920
       }
     },
     "vramc": {
-      "cycles": 17626,
+      "cycles": 17233,
       "detail": {
-        "opensnes_font_2bpp_end": 241544,
-        "row_vramc@for_body.149": 110640,
-        "bench_nop": 120,
-        "NmiHandler": 114
+        "opensnes_font_2bpp_end": 241330,
+        "row_vramc@for_body": 102902,
+        "bench_nop": 160,
+        "NmiHandler@not_in_wait": 154
       }
     },
     "vramq": {
-      "cycles": 10545,
+      "cycles": 10558,
       "detail": {
-        "vramQueueFlush@next": 141912,
-        "vramQueueFlush@entry": 54920,
-        "vramQueueFlush": 10120,
-        "vramQueueFlush@out": 2920
+        "vramQueueFlush@next": 142144,
+        "vramQueueFlush@entry": 54880,
+        "vramQueueFlush": 10040,
+        "vramQueueFlush@out": 2880
       }
     },
     "worldo": {
-      "cycles": 27803,
+      "cycles": 28024,
       "detail": {
-        "oamPlaceWorld": 75782,
-        "ph_ord_n": 36822,
-        "pl_t3": 25834,
-        "ph_y48": 23280
+        "oamPlaceWorld": 80200,
+        "ph_ord_n": 36942,
+        "pl_t3": 26034,
+        "ph_y48": 23200
       }
     },
     "hideeach": {
-      "cycles": 25588,
+      "cycles": 25581,
       "detail": {
-        "oamHide": 396886,
-        "row_hideeach@for_body.52": 109520,
+        "oamHide": 396806,
+        "row_hideeach@for_body": 109800,
         "NmiHandler@oam_done": 4244,
-        "NmiHandler": 308
+        "NmiHandler@not_in_wait": 308
       }
     },
     "hiderange": {
-      "cycles": 4614,
+      "cycles": 4604,
       "detail": {
         "_ohr_run": 25920,
         "_ohr_lo2": 24880,
-        "opensnes_font_2bpp_end": 8138,
+        "opensnes_font_2bpp_end": 8098,
         "_ohr_lo1": 6880
       }
     },
     "mapcol": {
-      "cycles": 13158,
+      "cycles": 13152,
       "detail": {
-        "_ProcessVerticalBuffer": 220400,
-        "_maupd4": 14160,
+        "_ProcessVerticalBuffer": 220520,
+        "_maupd4": 14040,
         "_mapupd9": 7080,
-        "_mapupd3": 6480
+        "_mapupd3": 6440
       }
     },
     "maprow": {
-      "cycles": 14981,
+      "cycles": 14989,
       "detail": {
-        "_hrun": 237320,
-        "_mapupd8": 20400,
-        "_ProcessHorizontalBuffer": 17120,
-        "_mapupd3": 7280
+        "_hrun": 237360,
+        "_mapupd8": 20342,
+        "_ProcessHorizontalBuffer": 17160,
+        "_mapupd3": 7320
       }
     },
     "hide1": {
-      "cycles": 1710,
+      "cycles": 1702,
       "detail": {
-        "_ohr_one": 10200,
-        "opensnes_font_2bpp_end": 9058,
+        "_ohr_one": 10320,
+        "opensnes_font_2bpp_end": 9018,
         "_ohr_done": 5240,
         "NmiHandler@oam_done": 4496
       }
     },
     "hide128": {
-      "cycles": 10158,
+      "cycles": 10144,
       "detail": {
         "_ohr_run": 101920,
         "_ohr_mid": 34120,
-        "_ohr_lo2": 24880,
+        "_ohr_lo2": 24920,
         "_ohr_big": 9320
       }
     },
     "oamfast": {
-      "cycles": 82825,
+      "cycles": 70090,
       "detail": {
-        "row_oamfast@do_body": 988230,
-        "row_oamfast@if_false": 291800,
-        "row_oamfast@cond_join": 208184,
-        "row_oamfast@if_join": 60902
+        "row_oamfast@do_body": 840404,
+        "row_oamfast@if_false": 216400,
+        "row_oamfast@cond_join": 197844,
+        "row_oamfast@if_join": 60560
       }
     },
     "oamattr": {
-      "cycles": 50629,
+      "cycles": 50645,
       "detail": {
-        "oamSetAttr": 445964,
-        "row_oamattr@for_body": 436262,
-        "oamSetAttr@x_done": 96166,
-        "oamSetAttr@none": 28960
+        "oamSetAttr": 445708,
+        "row_oamattr@for_body": 436720,
+        "oamSetAttr@x_done": 96326,
+        "oamSetAttr@none": 29120
       }
     },
     "oambatch": {
-      "cycles": 36686,
+      "cycles": 36695,
       "detail": {
-        "oamSetBatch@gen_done": 407524,
-        "oamSetBatch@gen": 267640,
-        "opensnes_font_2bpp_end": 43000,
-        "oamSetBatch@done": 5760
+        "oamSetBatch@gen_done": 407444,
+        "oamSetBatch@gen": 267680,
+        "opensnes_font_2bpp_end": 43018,
+        "oamSetBatch@done": 5720
       }
     },
     "dmasmall": {
