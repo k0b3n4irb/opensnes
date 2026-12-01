@@ -739,6 +739,7 @@ bench-twins:
 bench-slots:
 	@scripts/install-luna.sh
 	@python3 devtools/slotbench/run.py
+	@python3 devtools/slotbench/scale.py
 
 # What C costs against assembly written by hand, routine by routine, on luna
 # (devtools/gapbench/README.md). `make tests` runs it with --check.

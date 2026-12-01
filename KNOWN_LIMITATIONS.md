@@ -270,7 +270,10 @@ and PAL): no VRAM or OAM byte written outside the blank.
 
 What remains is yours to see: a sprite whose frame waits is shown at its new
 position with the tiles of its previous frame (whole, never half and half),
-for as many VBlanks as the frames queued before it take. And the budget is
+for as many VBlanks as the frames queued before it take. A sprite whose frame
+changes again while it waits queues a second upload and waits behind its own
+stale frame (`make bench-slots`, 16 sprites of 32x32: up to 12 VBlanks, against
+7 for fixed slots at the same four frames a VBlank). And the budget is
 the engine's share of the blank only: the rest of your NMI and what you send
 after `WaitForVBlank()` share the same blank.
 
