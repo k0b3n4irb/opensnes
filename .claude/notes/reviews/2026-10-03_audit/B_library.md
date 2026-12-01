@@ -127,7 +127,7 @@ Chaque fonction publique des 36 en-têtes a été relue contre son corps, en qua
 
 La bibliothèque a fermé la classe la plus dangereuse de septembre : il ne reste plus aucune banque codée en dur ni aucune lecture relative à DB, et les ABI sont vérifiées. Elle n'est pas prête pour le gel : une seule lecture « promesse contre corps » a produit 12 défauts silencieux orange, dont trois mesurés sur luna, tous dans des fonctions publiques que les exemples n'exercent pas à leurs limites. Le critère 7 ne peut pas démarrer avant que ces lignes soient au journal et corrigées, et que le budget NMI mesure le handler entier plutôt que son étiquette.
 
-Captures luna des passes : `/tmp/claude-1000/-home-kobenairb-workspace-opensnes/e33d7b0e-5fea-4b39-854f-2296e1506ce0/scratchpad/{iris,iris2,bright}/`.
+Captures luna des passes : `<scratchpad de la session, hors du dépôt>/{iris,iris2,bright}/`.
 
 Signalements partenaires relevés pendant l'audit, à reporter (non faits, lecture seule) :
 - **rag-partner** : la requête « DMA transfer rate master cycles per byte » ne remonte aucun arbitre SNES ; les registres arithmétiques SA-1 (côté d'usage) restent à arbitrer.

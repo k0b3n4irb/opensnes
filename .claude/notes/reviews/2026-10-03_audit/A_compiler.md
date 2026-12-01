@@ -1,7 +1,7 @@
 # Audit A — chaîne de compilation (cproc + QBE w65816 + WLA-DX)
 
 Date : 2026-10-03 · `develop` @ `73fbdddb` (v0.47.0) · luna v1.31.0 · lecture seule sur le dépôt.
-Sondes : `/tmp/claude-1000/-home-kobenairb-workspace-opensnes/e33d7b0e-5fea-4b39-854f-2296e1506ce0/scratchpad/` (`p1`…`p8` = ROMs de sonde construites sur le modèle de `devtools/compiler-tests/runtime/c_features`, `iso/` = compilations isolées, `scan*.py` = balayages de l'IR du corpus).
+Sondes : `<scratchpad de la session, hors du dépôt>/` (`p1`…`p8` = ROMs de sonde construites sur le modèle de `devtools/compiler-tests/runtime/c_features`, `iso/` = compilations isolées, `scan*.py` = balayages de l'IR du corpus).
 
 ## Défauts silencieux candidats
 

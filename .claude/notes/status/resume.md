@@ -21,7 +21,7 @@ and the CHANGELOG.
 
 ## Waiting
 
-- The first game: its sample list for one song (sizes, first-use instants), then on 2026-12-08 we owe the audio route (ARAM sample relay, reduction or other) and say whether 12-15 holds.
+- The first game: its sample list for one song (sizes, first-use instants), then we owe the audio route (ARAM sample relay, reduction or other); dates are in `.claude/notes/private/`.
 - luna's profile fold (`a38ff57`): replay at the pin bump that carries it
   (`partners/luna/2026-10-30_to_luna_profile-mirror-fold_reply.md`).
 - The first game: remove its fade workaround, replay its sound test.

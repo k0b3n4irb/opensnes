@@ -1,7 +1,7 @@
 # Audit C — système de build et outils d'assets (2026-10-03)
 
 `develop` @ `73fbdddb`, v0.47.0, luna v1.31.0. Lecture seule sur le dépôt ; toutes les expériences dans des copies sous
-`/tmp/claude-1000/-home-kobenairb-workspace-opensnes/e33d7b0e-5fea-4b39-854f-2296e1506ce0/scratchpad/` (`ps/` = copie de
+`<scratchpad de la session, hors du dépôt>/` (`ps/` = copie de
 `examples/text/print_string`, `gsu/` = copie de `devtools/libtests_gsu`, `sa/` = `examples/chips/sa1_hello`,
 `d1/` = `examples/chips/dsp1_cube`, `gfx/`, `wav/` = entrées fabriquées pour les outils, `cks.py` = vérificateur de
 somme de contrôle). Le seul `make` lancé dans le dépôt : `make test-tools` (goldens dans des dossiers temporaires).
