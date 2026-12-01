@@ -183,6 +183,50 @@ g.check("convert: 1,500 characters and 33 KB of map, in parts, decoded back", "r
 
 g.expect_refused("refused: a cell of two palettes", ["inspect", "--window", "4x3", "mixed.png"],
                  copy=["mixed.png"], needles=["mixes palettes 0 and 1"])
+def four_bit_duplicate():
+    """A 4-bit PNG whose palette holds one colour twice (0 and 8): the same
+    files as its 8-bit twin. Until 2026-12-01 index 0 came out as 8."""
+    import struct
+    import tempfile
+    import zlib
+
+    def png(depth):
+        def chunk(kind, data):
+            return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+        row = [0] * 8 + [8] * 8 + [1] * 16
+        rows = [row] * 24
+        packed = [bytes(r) if depth == 8 else bytes(r[i] << 4 | r[i + 1] for i in range(0, len(r), 2)) for r in rows]
+        pal = [(i * 16, 255 - i * 16, i * 8) for i in range(16)]
+        pal[0] = pal[8] = (0, 0, 0)
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", len(row), len(rows), depth, 3, 0, 0, 0))
+                + chunk(b"PLTE", bytes(c for rgb in pal for c in rgb))
+                + chunk(b"IDAT", zlib.compress(b"".join(b"\0" + r for r in packed))) + chunk(b"IEND", b""))
+
+    got = []
+    for depth in (4, 8):
+        with tempfile.TemporaryDirectory() as td:
+            work = Path(td)
+            (work / "dup.png").write_bytes(png(depth))
+            proc = g.run(["convert", "-q", "--window", "4x3", "dup.png"], work)
+            if g.failure(proc):
+                return [f"{depth}-bit: {g.failure(proc)}"]
+            got.append({f.name: f.read_bytes() for f in work.iterdir() if f.suffix != ".png"})
+    with tempfile.TemporaryDirectory() as td:
+        work = Path(td)
+        data = bytearray(png(8))
+        # the same picture with a palette of 8 entries: index 8 is past it
+        at = data.index(b"PLTE") - 4
+        body = b"PLTE" + bytes(data[at + 8:at + 8 + 24])
+        data[at:at + 60] = struct.pack(">I", 24) + body + struct.pack(">I", zlib.crc32(body))
+        (work / "dup.png").write_bytes(bytes(data))
+        proc = g.run(["convert", "-q", "--window", "4x3", "dup.png"], work)
+        err = proc.stderr if isinstance(proc.stderr, str) else proc.stderr.decode()
+        if proc.returncode == 0 or "colour index 8 at pixel (8,0)" not in err:
+            return ["an index past the palette is not refused"]
+    return [f"{n} differs between the 4-bit and the 8-bit PNG" for n in sorted(got[1]) if got[0].get(n) != got[1][n]]
+
+
+g.check("convert a 4-bit PNG with a colour twice == its 8-bit twin", "indices kept", four_bit_duplicate)
 g.expect_refused("refused: not indexed", ["inspect", "--window", "4x3", "rgb.png"],
                  copy=["rgb.png"], needles=["not an indexed PNG"])
 g.expect_refused("refused: 60 pixels wide", ["inspect", "--window", "4x3", "odd.png"],

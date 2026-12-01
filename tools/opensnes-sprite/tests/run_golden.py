@@ -117,6 +117,66 @@ def anim_matches():
 
 
 g.check("anim hero.json == aseprite2snes hero_anim.h from line 2", "same clips, own generator line", anim_matches)
+def duplicate_colours():
+    """A palette with the same colour at 0 and 8 (an opaque black beside the
+    transparent one): the pixels keep their index at every PNG bit depth, and
+    under --palette. Until 2026-12-01 a 4-bit PNG came out with the index-0
+    pixels as 8: opaque."""
+    import struct
+    import zlib
+
+    def png(rows, depth, pal):
+        def chunk(kind, data):
+            return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+        raw = b""
+        for r in rows:
+            bits = "".join(format(v, f"0{depth}b") for v in r)
+            raw += b"\0" + int(bits, 2).to_bytes(len(bits) // 8, "big")
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", len(rows[0]), len(rows), depth, 3, 0, 0, 0))
+                + chunk(b"PLTE", bytes(c for rgb in pal for c in rgb)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+    errs = []
+    for depth in (1, 2, 4, 8):
+        n = 1 << min(depth, 4)
+        twin = n // 2                       # same colour as index 0
+        pal = [(i * 16, 255 - i * 16, i * 8) for i in range(n)]
+        pal[0] = pal[twin] = (0, 0, 0)
+        last = n - 1
+        rows = [[last] * 8 + [twin] * 8] + [[0] * 16 for _ in range(15)]
+        # 4 bpp: row 0 of tile 0 holds `last`, of tile 1 `twin`, the rest 0
+        want = bytearray(32 * 32)
+        for tile, v in ((0, last), (1, twin)):
+            for plane, off in enumerate((0, 1, 16, 17)):
+                want[tile * 32 + off] = 0xFF if v >> plane & 1 else 0
+        for imposed in (False, True):
+            with tempfile.TemporaryDirectory() as td:
+                work = Path(td)
+                (work / "dup.png").write_bytes(png(rows, depth, pal))
+                args = ["sheet", "-q", "--colors", "16", "dup.png"]
+                if imposed:
+                    (work / "own.bin").write_bytes(b"".join(
+                        struct.pack("<H", (r >> 3) | (g_ >> 3) << 5 | (b >> 3) << 10) for r, g_, b in pal))
+                    args[1:1] = ["--palette", "own.bin"]
+                proc = g.run(args, work)
+                label = f"{depth}-bit PNG" + (" under --palette" if imposed else "")
+                if g.failure(proc):
+                    errs.append(f"{label}: {g.failure(proc)}")
+                elif (work / "dup.pic").read_bytes() != bytes(want):
+                    errs.append(f"{label}: the .pic does not hold the PNG's indices")
+    # an index the palette does not hold is refused, not read as black
+    for depth in (4, 8):
+        with tempfile.TemporaryDirectory() as td:
+            work = Path(td)
+            rows = [[0] * 15 + [12]] + [[0] * 16 for _ in range(15)]
+            (work / "past.png").write_bytes(png(rows, depth, [(i * 16, 0, 0) for i in range(12)]))
+            proc = g.run(["sheet", "-q", "past.png"], work)
+            if proc.returncode == 0 or b"colour index 12 at pixel (15,0)" not in (
+                    proc.stderr if isinstance(proc.stderr, bytes) else proc.stderr.encode()):
+                errs.append(f"{depth}-bit PNG with an index past its palette: not refused")
+    return errs
+
+
+g.check("sheet: two palette entries of one colour keep their own indices", "1, 2, 4 and 8-bit PNGs, with and without --palette", duplicate_colours)
 g.expect_stdout("sheet --json", ["sheet", "--json", "--size", "16", *META, "--flip", "flip.png"], golden="sheet.json", copy=["flip.png"])
 g.expect_stdout("inspect --json", ["inspect", "--json", "--size", "16", "spr.png", "flip.png"], golden="inspect.json", copy=["spr.png", "flip.png"])
 g.expect_outputs("sheet --save writes spr.png.toml", ["sheet", "-q", "--size", "16", "--colors", "16", "--save", "spr.png"],

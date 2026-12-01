@@ -66,12 +66,11 @@ static int load_font(cli_ctx *ctx, const char *path, int colors, font_image *img
     int rc = CLI_OK;
     if (ct == LCT_PALETTE) {
         img->source = "indexed";
-        size_t rowbytes = ((size_t)img->w * bd + 7) / 8;
         for (unsigned y = 0; y < img->h; y++)
             for (unsigned x = 0; x < img->w; x++) {
-                size_t bit = (size_t)x * bd;
-                unsigned v = (raw[y * rowbytes + bit / 8] >> (8 - bd - bit % 8)) & ((1u << bd) - 1);
-                if (bd == 8) v = raw[y * rowbytes + x];
+                /* lodepng packs the rows with no padding between them */
+                size_t bit = ((size_t)y * img->w + x) * bd;
+                unsigned v = (raw[bit / 8] >> (8 - bd - bit % 8)) & ((1u << bd) - 1);
                 img->index[y * img->w + x] = (unsigned char)v;
                 if ((int)v >= colors) {
                     cli_error(ctx, path, "colour index %u at (%u,%u) — %d bpp holds %d colours (0..%d); see --bpp",

@@ -193,6 +193,20 @@ static int parse_window(cli_ctx *ctx, const char *in, int *ww, int *wh)
     return 1;
 }
 
+/* lodepng's packed 1, 2, 4 or 8-bit indices, one byte a pixel; frees `raw`.
+ * Rows narrower than a byte boundary are packed with no padding. */
+static unsigned char *unpack_indices(unsigned char *raw, unsigned w, unsigned h, unsigned bitdepth)
+{
+    size_t n = (size_t)w * h;
+    unsigned char *px = xmalloc(n ? n : 1);
+    for (size_t i = 0; i < n; i++) {
+        size_t bit = i * bitdepth;
+        px[i] = (unsigned char)((raw[bit / 8] >> (8 - bitdepth - bit % 8)) & ((1u << bitdepth) - 1));
+    }
+    free(raw);
+    return px;
+}
+
 static int convert_png(cli_ctx *ctx, const char *in, tr_result *r)
 {
     memset(r, 0, sizeof *r);
@@ -210,8 +224,12 @@ static int convert_png(cli_ctx *ctx, const char *in, tr_result *r)
         cli_error(ctx, in, "not an indexed PNG: save it with a palette (16 colours a palette, index / 16 = the palette)");
         free(buf); lodepng_state_cleanup(&st); return CLI_REFUSED;
     }
+    /* The PNG's own indices: converting a 1, 2 or 4-bit PNG to 8 bits makes
+     * lodepng merge palette entries of the same colour. */
+    st.decoder.color_convert = 0;
     if (!err) err = lodepng_decode(&px, &w, &h, &st, buf, len);
     free(buf);
+    if (!err) px = unpack_indices(px, w, h, st.info_png.color.bitdepth);
     if (err) { cli_error(ctx, in, "not a PNG this tool reads: %s", lodepng_error_text(err)); lodepng_state_cleanup(&st); return CLI_REFUSED; }
     r->ncolors = (int)st.info_png.color.palettesize;
     if (r->ncolors > 128) r->ncolors = 128;
@@ -219,9 +237,16 @@ static int convert_png(cli_ctx *ctx, const char *in, tr_result *r)
         const unsigned char *c = st.info_png.color.palette + i * 4;
         r->pal[i] = (uint16_t)((c[0] >> 3) | ((c[1] >> 3) << 5) | ((c[2] >> 3) << 10));
     }
+    size_t palettesize = st.info_png.color.palettesize;
     lodepng_state_cleanup(&st);
 
     int rc = CLI_REFUSED;
+    for (size_t i = 0; i < (size_t)w * h; i++)
+        if (px[i] >= palettesize) {
+            cli_error(ctx, in, "colour index %u at pixel (%zu,%zu) is past the %zu colours of the PNG palette",
+                      px[i], i % w, i / w, palettesize);
+            free(px); return rc;
+        }
     if (w % 8 || h % 8) { cli_error(ctx, in, "%ux%u pixels: the width and the height must be multiples of 8", w, h); free(px); return rc; }
     r->width = (int)w / 8; r->height = (int)h / 8;
     if (r->width < r->win_w || r->height < r->win_h) {

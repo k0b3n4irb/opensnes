@@ -473,8 +473,10 @@ void palette_impose(const char *filename, t_image *image, int *palettesnes,
         {
             continue;
         }
-        found = -1;
-        for (j = 0; j < nbimposed; j++)
+        // a colour the imposed palette holds twice: keep the pixel's own
+        // index when it already has that colour there
+        found = (idx < nbimposed && imposed[idx] == palettesnes[idx]) ? idx : -1;
+        for (j = 0; found < 0 && j < nbimposed; j++)
         {
             if (imposed[j] == palettesnes[idx])
             {

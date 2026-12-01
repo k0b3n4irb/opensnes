@@ -55,15 +55,13 @@ void image_load_png(const char *filename, t_image *img, bool isquiet)
 	}
 	snprintf(outputname, FILENAME_MAX, "%s.png", filename);
 
-    // optionally customize the state
     lodepng_state_init(&pngstate);
 
-    // no conversion of color (to keep palette mode)  
-    pngstate.decoder.color_convert = true;
-
-	// always in 8 bits and palette mode
-	pngstate.info_raw.colortype=LCT_PALETTE;
-    pngstate.info_raw.bitdepth=8;
+    // no colour conversion: the pixels are the PNG's own palette indices.
+    // Asking lodepng for 8-bit indices from a 1, 2 or 4-bit PNG makes it look
+    // each pixel's colour up again, so two entries of the same colour merge
+    // into the last one and transparent pixels (index 0) come out opaque.
+    pngstate.decoder.color_convert = false;
 
 	// load the png file and try to decode it
     pngerror = lodepng_load_file(&pngbuff, &pngsize, outputname);
@@ -115,6 +113,10 @@ void image_load_png(const char *filename, t_image *img, bool isquiet)
         img->palette[i].red =  img->palette[i].green = img->palette[i].blue = 0;
 	}
 
+	unsigned int bitdepth = pngstate.info_png.color.bitdepth;				// 1, 2, 4 or 8
+
+	size_t palettesize = pngstate.info_png.color.palettesize;
+
 	// clean up png memory	
     lodepng_state_cleanup(&pngstate);
 
@@ -142,7 +144,17 @@ void image_load_png(const char *filename, t_image *img, bool isquiet)
     {
         for (i = 0; i < img->header.width; i++)
         {
-            img->buffer[i + (img->header.width * j)] = pngimage[i + (img->header.width * j)];
+            // packed indices, first pixel in the high bits; the width being a
+            // multiple of 8, every row starts on a byte
+            size_t bit = ((size_t)j * img->header.width + i) * bitdepth;
+            img->buffer[i + (img->header.width * j)] =
+                (pngimage[bit / 8] >> (8 - bitdepth - bit % 8)) & ((1u << bitdepth) - 1);
+            unsigned int index = img->buffer[i + (img->header.width * j)];
+            if (index >= palettesize)
+            {
+                fatal("colour index %u at pixel (%d,%d) is past the %zu colours of the png palette",
+                      index, i, j, palettesize);
+            }
         }
     }
 
