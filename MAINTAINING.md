@@ -59,10 +59,11 @@ the Linux legs before publishing.
 - **The SNES reference corpus** (the reference-corpus MCP server, "rag-partner")
   arbitrates hardware claims (`.claude/rules/hardware_claims.md`). It is
   run outside this repository; building and testing do not need it, but
-  writing a new hardware claim in the docs does. What it holds and the
-  queries that check it: `.claude/notes/tech/reference_corpus.md`.
-- **Exchanges with luna and rag-partner** are in the repository
-  (`.claude/notes/partners/`): read the open lists before a luna bump.
+  writing a new hardware claim in the docs does.
+- **The maintainer's working notes** (the corpus' golden queries, the open
+  lists with luna and rag-partner, the dated reviews) are kept in a separate
+  private repository (`.claude/rules/memory_routing.md`): read the open lists
+  before a luna bump.
 
 ## Where the decisions are
 
@@ -73,4 +74,3 @@ the Linux legs before publishing.
 | What is planned | `ROADMAP.md` |
 | What is structurally wrong and how big it is | `.claude/STRUCTURAL_DEFECTS.md` |
 | How to test a change of each kind | `.claude/rules/testing.md` |
-| The latest state-of-the-project audit | `.claude/notes/reviews/2026-09-26_etat_des_lieux.md` |

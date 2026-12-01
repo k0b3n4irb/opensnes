@@ -22,8 +22,7 @@
 ; reads): ASM 208 cyc vs C far-model 277 (+33 %) — already past the
 ; audit's +10 % rule before touching the buffer loops, which do
 ; dozens of $7E accesses per streamed column/row on the
-; VBlank-adjacent path. Numbers + method:
-; .claude/notes/chantiers/c1_asm_audit.md.
+; VBlank-adjacent path (measured by the C1 audit).
 ;
 ; INTERNAL INVARIANTS (read before editing):
 ; - DB discipline: every function that touches the $7E state sets

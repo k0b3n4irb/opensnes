@@ -32,5 +32,4 @@ engine's draw pass with many sprites changing frame: 64 x 16x16, 128 x 8x8,
 16 x 32x32 with 64 x 16x16, two smaller scenes and two under the NTSC budget;
 each also without any new frame, to give the cost of one queued frame.
 `python3 devtools/slotbench/run.py --region pal` runs the same ROMs as PAL
-(`--force-region pal`). Findings and their reading:
-`.claude/notes/tech/fixed_slot_sprites.md`.
+(`--force-region pal`).

@@ -29,8 +29,7 @@
 ;                             0 = small (size); 0 = one size, the paths above
 ;   32 size_big u8            the large size in pixels (read only with big)
 ;
-; How (devtools/placebench times it against the body it replaced, and
-; .claude/notes/chantiers/gap_lots/LIB_place_prod.md has the figures):
+; How (devtools/placebench times it against the body it replaced):
 ;   - the batch is read with the data bank set to its bank (abs,x), the
 ;     caller's data bank back before any write: the OAM shadow and its flags
 ;     are plain RAM below $2000, reached through the data bank (see

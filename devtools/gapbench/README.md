@@ -45,7 +45,7 @@ for what a store could alias, a table rather than a variable shift), not C
 bent to the compiler.
 
 The eight rows from `slots` on are written on patterns read in shipped
-games (`.claude/notes/tech/commercial_yardsticks.md`): new code on a generic
+games: new code on a generic
 shape each, nothing of a game. What they are there for:
 
 - `slots`: what an empty slot costs. 281 master cycles a slot in C, 97 in

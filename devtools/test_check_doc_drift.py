@@ -331,6 +331,25 @@ class ExampleReview20261015(unittest.TestCase):
             self.assertFalse(check_doc_drift.named_file_missing(ex, "crt0.asm"))   # a file of the SDK
 
 
+class TestNotesStayPrivate(unittest.TestCase):
+    """Anchor 23: no note tracked, no public citation of one."""
+
+    def test_tracked_note_and_citation_are_drifts(self):
+        out = check_doc_drift.notes_drifts({
+            ".claude/notes/tech/x.md": "",
+            "lib/source/a.asm": "; ok\n; see .claude/notes/tech/x.md\n",
+        })
+        self.assertEqual(len(out), 2)
+        self.assertIn("lib/source/a.asm:2", out[1])
+
+    def test_rules_and_the_bare_folder_pass(self):
+        self.assertEqual(check_doc_drift.notes_drifts({
+            ".claude/rules/memory_routing.md": "`.claude/notes/tech/`",
+            "CONTRIBUTING.md": "files under `.claude/notes/`, which a clone does not have",
+            ".gitignore": ".claude/notes\n",
+        }), [])
+
+
 class TestSdkbenchHeadline(unittest.TestCase):
     """Anchor 22: the prose headline of the measured workloads against the table's Total row."""
     PAGE = ("| `farfill` | a screen | 134,396,874 | 55,167,950 | -59.0 % | 5132 | 2915 | -43.2 % | 84 | 63 |\n"

@@ -28,8 +28,7 @@
 ; compiled C re-derives every array index per statement — a register-
 ; allocation gap, not a peephole one. Regressions here multiply by
 ; sprite count per frame AND eat VBlank budget in oamDynamicNmiFlush,
-; the strictest zone in the lib. Numbers + method:
-; .claude/notes/chantiers/c1_asm_audit.md.
+; the strictest zone in the lib (measured by the C1 audit).
 ;
 ; INTERNAL INVARIANTS (read before editing):
 ; - DB discipline: draw paths set DB=$7E and reach bank-0 WRAM through
@@ -89,7 +88,7 @@
 ; What one queue entry costs the NMI hook, in bytes of DMA (8 master cycles
 ; each, as vramQueueCost() counts): the tile bytes plus the hook's own time
 ; for the entry and each of its rows. Same values as OAM_DYNAMIC_COST_* in
-; sprite.h (measured on luna, .claude/notes/tech/dynamic_sprite_budget.md).
+; sprite.h (measured on luna).
 .EQU DYN_COST_32            910         ; 7 276 master cycles: 512 bytes, 4 rows
 .EQU DYN_COST_16            331         ; 2 648: 128 bytes, 2 rows
 .EQU DYN_COST_8             168         ; 1 344: 32 bytes, 1 row

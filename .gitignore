@@ -81,13 +81,13 @@ __pycache__/
 .claude/settings.local.json
 
 # Private game projects (never commit) — anchored to repo root so it
-# doesn't accidentally match `.claude/notes/projects/` etc.
+# doesn't accidentally match a `projects/` folder deeper in the tree.
 /projects/
 
-# What concerns a game alone (its measurements, its project note, the SHA
-# map of the 2026-10-17 rewrite): on this machine, never in the history
-# (.claude/rules/exchanges.md)
-.claude/notes/private/
+# The maintainer's working notes live in a separate private repository,
+# linked here on the maintainer's machine (.claude/rules/memory_routing.md).
+# No trailing slash: the pattern must match the link itself.
+.claude/notes
 
 # Build directories
 build/

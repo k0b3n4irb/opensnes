@@ -5,11 +5,11 @@
  *
  * Replaces the legacy PVSnesLib-ABI audio.asm (retired 2026-07 — it
  * had zero callers and its multi-arg functions read garbage under
- * cc65816; see .claude/notes/tech/audio_legacy_pvsneslib_abi.md).
+ * cc65816).
  * Pure C: the cc65816 ABI comes for free and the ABI lint has nothing
  * to verify. None of these calls sit on a per-frame hot path.
  *
- * Protocol (spec: .claude/notes/chantiers/audio_v2.md): one command at
+ * Protocol: one command at
  * a time over $2140-$2143. Command byte = (seq << 6) | opcode with seq
  * cycling 1..3, so consecutive commands always differ and the driver's
  * echo-ack is unambiguous. $FE is never sent: it is APU_RESET_MAGIC,

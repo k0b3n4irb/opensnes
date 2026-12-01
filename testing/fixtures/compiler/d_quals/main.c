@@ -1,8 +1,8 @@
 /*
  * d_quals — qualifiers and widths the front end dropped (2026-10-03).
  *
- * Four cproc miscompilations found by the pre-1.0 hunting campaign
- * (.claude/notes/reviews/2026-10-03_audit/A_compiler.md), each one a
+ * Four cproc miscompilations found by the pre-1.0 hunting campaign,
+ * each one a
  * common idiom that compiled without a word and passed check_bank_reads:
  *
  *   1. `++` / `--` on a FAR object read bank $7E and wrote bank $00

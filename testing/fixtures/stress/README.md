@@ -3,8 +3,7 @@
 Purpose-built micro-ROMs that push luna into hard hardware corners. Each one
 writes its results into a WRAM array, and a `luna test` manifest beside it
 asserts those slots byte for byte (`[asserts.values]`). They run with every
-`make test-manifests`, next to the corpus manifests. The running log of the
-campaign is `.claude/notes/status/luna_stress_campaign.md`.
+`make test-manifests`, next to the corpus manifests.
 
 | ROM | What it pins |
 |---|---|

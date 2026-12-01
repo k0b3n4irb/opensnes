@@ -25,7 +25,7 @@
 ; functional gain — the audit's keep-without-benching case, decided
 ; on provenance. The OpenSNES-native alternative for C-driven audio
 ; is the audio v2 engine (lib/source/audio.c); snesmod remains the
-; tracker-music path. See .claude/notes/chantiers/c1_asm_audit.md.
+; tracker-music path.
 ;
 ; INVARIANTS: coupled to sm_spc.asm's SPC700 driver (command protocol
 ; and timing are upstream contracts — do not "fix" one side alone);

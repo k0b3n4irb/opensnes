@@ -46,8 +46,7 @@ CASES = [
 #     prints "promote", never fails, so it lingered). Promoted out 2026-08-13.
 #   - ph2 (`pp = cond ? p2 : p0; ph2 = pp[5]`) closed 2026-08-13 by the
 #     phi-bank-drop fix in qbe emitphimoves — the conditional dropped the
-#     selected pointer's bank byte. See
-#     .claude/notes/tech/ternary_addr_const_bank_drop.md.
+#     selected pointer's bank byte.
 #
 # TRAP (2026-07-04, kept as method): b2_0/b2_7/fp2 were once promoted out on a
 # STALE local a6_farptr.sfc (matrix green while the corpus regressed, never

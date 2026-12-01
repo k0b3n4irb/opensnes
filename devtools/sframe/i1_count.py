@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """I1 S0: count what inlining the C functions of the same file into their callers would take (no compiler change).
 
-Maintainer tool (never in a user build). Result: `.claude/notes/chantiers/gap_lots/I1_s0_count.md`.
+Maintainer tool (never in a user build).
 
 Reuses `a1_count.py` (the side table, the text, the kept IR, the ROM placement, the trace). Per program:
   sites      every direct `jsl` (and, apart, `jml`: a tail call) of a C function to a C function of the SAME unit:

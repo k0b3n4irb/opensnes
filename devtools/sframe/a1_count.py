@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """A1 S0: count what passing the first integer argument in A would take, from any build (no compiler change).
 
-Maintainer tool (never in a user build). Plan: `.claude/notes/chantiers/gap_lots/A1_first_arg_in_A_plan.md`;
-result: `A1_s0_count.md` beside it.
+Maintainer tool (never in a user build).
 
 Reads, per program (a project's `.c.asm` and the library's):
   - the L4 side table every `.c.asm` carries (`; sframe fn NAME export= addrtaken= ... framesize= lf=`);

@@ -383,7 +383,7 @@ PAL_GAME_MANIFESTS := state_blocks movement_breakout state_breakout_game_over \
 
 # The examples' sounds (contributor-only): the tracker modules composed for
 # OpenSNES and the synthesized samples, written where the examples read
-# them. Needs ffmpeg. `.claude/notes/tech/audio_assets.md`.
+# them. Needs ffmpeg.
 audio-assets:
 	@python3 devtools/audio_assets/build.py
 
@@ -754,7 +754,7 @@ bench-place:
 	@python3 devtools/placebench/run.py
 
 # L4 S0, a count before any code: what static frames would take, under three edge
-# models (.claude/notes/chantiers/gap_lots/L4_s0_count.md). Reads the comments
+# models. Reads the comments
 # QBE_SFRAME_DUMP=1 adds to the .c.asm (the ROMs do not change): build with it first.
 count-sframe:
 	@python3 devtools/sframe/test_sframe_count.py

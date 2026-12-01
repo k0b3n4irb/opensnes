@@ -5,6 +5,7 @@ All notable changes to OpenSNES are documented in this file.
 ## [Unreleased]
 
 ### Changed
+- chore(claude): the maintainer's working notes (`.claude/notes/`) are no longer part of this repository: they live in a private one. `.claude/rules/`, the agents and the skills stay. Comments and pages that cited a note now say what the reader needs, or cite nothing; `lint-docs` refuses a tracked note and a citation of one (anchor 23). No history was rewritten.
 - perf(compiler): a value tested by a mask stays in A, and what A and the flags hold is known in more places (qbe `a42bcf8`, lot A). Four rules, each behind its own switch: a mask test that only chooses a branch, `if (v & 1)`, is `bit.w #1` and leaves `v` in A for both ways out instead of reloading it (`QBE_NO_AND_BIT=1`; not for a 32-bit test, a mask whose result is used again, a value read by the test alone); the A-flow rule keeps what A holds across the `sep` / `rep` of a byte store (`QBE_NO_XFLOW_WIDTH=1`) and now reads a function holding the 0 / 1 of a materialised compare, which it left alone (`QBE_NO_XFLOW_PLUS=1`); the flags of a removable load are followed through `jmp`, anonymous labels, `bit #k` and a branch that reads no N (`QBE_NO_NZ_FOLLOW=1`). Measured on a display-sort bench handed over by a port (100 entity slots, 17 active, rank placement, insertion sort, clip): -8.77 % of master cycles a step with the small fields in `FAR u8`, -8.02 % with every field in `FAR u16`. The 66 example ROMs: 1 162 bytes of code fewer, none larger, the same pictures at the same frames. `QBE_LOTA_COUNT=1` lists the candidates without rewriting; `QBE_LOTA_FAULT=i|ii|iii|iv` are the provoked faults. Compiler checks `lota_and_bit` and its four `_off` twins; `difftest` and `difftest_stmt` pin the shapes.
 
 ### Fixed
@@ -37,7 +38,7 @@ All notable changes to OpenSNES are documented in this file.
 - fix(compiler): the same sources link to the same ROM on every system. `wlalink` sorted equal sections with an order that was not one (`-1` both ways), and `qsort()` of macOS and MinGW placed them differently from glibc's: on all 65 examples the Linux, macOS and Windows ROMs differed (8 console-module RAM variables at other addresses). The sort is now stable (wla-dx fork `96e7860`, 6 patches). Linux ROMs are byte-identical to before; the five hash lists of the CI (`devtools/compare_rom_hashes.py`) are the check for the other systems.
 
 ### Changed
-- revert(compiler): the G1 idioms I1 to I5 and their switch `OPENSNES_G1_IDIOMS` are removed (qbe `d38a30a`, five reverts, no history rewritten); the campaign stops on the owner's decision of 2026-11-21. Measured on the games' paths the idioms did not pay (see `.claude/notes/chantiers/gap_lots/G1_r3_1_result.md`). Kept: the XY lot, the R2 equivalence harness, `difftest_stmt` (its second batch of loop and widening shapes, without the idiom census), the path and soa rows of the bench. The fixture `g1_idioms` is removed with the idioms.
+- revert(compiler): the G1 idioms I1 to I5 and their switch `OPENSNES_G1_IDIOMS` are removed (qbe `d38a30a`, five reverts, no history rewritten); the campaign stops on the owner's decision of 2026-11-21. Measured on the games' paths the idioms did not pay. Kept: the XY lot, the R2 equivalence harness, `difftest_stmt` (its second batch of loop and widening shapes, without the idiom census), the path and soa rows of the bench. The fixture `g1_idioms` is removed with the idioms.
 - perf(lib): `audioPlaySampleOn()` (so `audioPlaySample()` and `audioPlaySampleEx()`) starts a note in two handshakes, not three, when its volume and its pitch both change: one VSET (`audioSetVoiceVolumePitch()`'s command, the volume split by the driver's pan weight) then the key on; a pan that changed adds one VPAN, as the VVOL did before. A note whose volume or pitch alone changes, or neither, is unchanged. Fixture `testing/fixtures/stress/audio_note` counts the commands of each case (red on the old code: 3 commands where 2 are asserted). The four audio examples that start such notes shift by 2 samples at the first onset (`luna diff --audio --align-onset`: MATCH, largest window 0.61 %), `baselines/audio.json` re-captured for them.
 - perf(compiler): the byte swap of a 16-bit word, `(u16)((w << 8) | (w >> 8))` in either order, is one `xba` (qbe `8591689`); it was two `xba`, two masks and an `ora`. Exact for every value, no range fact; a signed `>> 8` and 32-bit operands are left as they were. A loop reading two big-endian words through `*(u16 FAR *)` and swapping them takes 619 master cycles an iteration instead of 957 (SlowROM; 526 instead of 810 FastROM). No example of the corpus contains the shape: their ROMs are unchanged. `QBE_NO_BSWAP=1` turns it off; fixture `testing/fixtures/compiler/bswap`.
 - perf(lib): `oamPlaceWorld()` places a sprite of a large batch in 939 master cycles instead of 1 301 and hides one in 588 instead of 936; a call of one sprite takes 3 181 instead of 4 372 (SlowROM, `devtools/placebench`; FastROM 814 / 1 121, 509 / 803, 2 730 / 3 780). With `order` and `visible[]`: 1 235 / 1 590 placed, 991 / 1 241 hidden, a call of one sprite 3 368 / 5 100. Every shape and every count measured saves: 32 sprites 21 to 36 %, one sprite 21 to 39 % (size 0 the lowest), 2 to 8 sprites 8 to 17 %. `devtools/libbench` `world` 31 747 -> 23 767, `worldo` 36 309 -> 27 803. A bench row set written after one game's calls (batches of 18 and 20 sprites 32x32 with `order` and `visible[]`, a quarter on screen, and five small ones) saves 10 593 master cycles a frame on its two large calls (18.3 %, 3.0 % of a frame) and 16 450 with all seven (15.9 %). How: the batch read through the data bank, groups of eight entries unrolled with their ninth x bits written once as a word, the camera in the direct page, a straight path for one sprite and a short loop up to eight. Three differences, nothing else: the two camera arguments on the stack are no longer rewritten as camera - size; the tile and attribute bytes of a hidden sprite are left untouched (x, y and the ninth bit hide it, as `oamHide()`); up to 30 bytes of `tcc__lf` are used (the ABI gives 40). Within a call the ninth x bits of a group of eight land after the group's entries; the vblank handler never sends the table during a call. The section grows from 530 bytes to 7 751, `SUPERFREE` (linked in bank $01 when bank $00 is full: `examples/sprites/world_sprites` frame for frame identical). `testing/fixtures/stress/world_place` passes; `devtools/placebench` (new) times the function against the previous body on the same batches and refuses a row whose OAM shadow, `visible[]` and flags differ.
@@ -1342,8 +1343,7 @@ assembly.
   to an int; a flexible array member given an initialiser); two invalid
   declarations are refused instead of accepted (`int restrict r;`,
   qualifiers inside a nested array parameter); the message for a `for`
-  without its parenthesis no longer says "while". The review is in
-  `.claude/notes/tech/cproc_upstream_review.md`.
+  without its parenthesis no longer says "while".
 - fix(compiler): **a hex escape stops at the first character that is not
   a hex digit.** `"\x7Fw"` compiled to one byte, 0xC0, instead of 0x7F
   followed by `w`: the frontend took every letter a to z for a digit, so
@@ -1827,7 +1827,7 @@ and for the console session of the hardware protocol
 
 ### Removed
 - Five examples whose lesson another one already taught (examples
-  rationalisation, `.claude/notes/reviews/2026-10-05_examples_rationalisation.md`):
+  rationalisation):
   `input/move_sprite` (two_players), `color/hicolor_blend` (hicolor_1792),
   `color/gradient_9bit` (hdma/gradient_colors), `backgrounds/mode5`
   (mode5_hires), `basics/random` (the lib's `rand`); each absorber's README
@@ -2367,7 +2367,7 @@ compiles here, with a deprecation warning that says the replacement (the
 `make check-upgrade SRC=<folder>` lists what a project must change,
 including every `hdmaEnable` / `hdmaDisable` call, whose argument becomes
 a channel number at 1.0). The silent-defect campaign of the 1.0 freeze
-(`.claude/notes/status/silent_defects_log.md`) landed its fixes here:
+landed its fixes here:
 SNESMOD's key-off, queue and init, the offset-per-tile scroll, the object
 engine's bounds and free list, SRAM saves from ROM bank 0, the audio pan
 at centre, gfx4snes's tile-count silences, tmx2snes's wrong maps, and the
@@ -2857,8 +2857,7 @@ header against luna's view. luna v1.32.0.
   (overflow flag). `fix32Lerp()` (inline, `fixed32.h`) has the same shape
   on 33 bits and is not changed here.
 - fix(compiler): **four silent miscompilations in cproc, all on common
-  idioms**, found by the pre-1.0 hunting campaign and reproduced on luna
-  (`.claude/notes/reviews/2026-10-03_audit/A_compiler.md`). `++` / `--` on
+  idioms**, found by the pre-1.0 hunting campaign and reproduced on luna. `++` / `--` on
   a `FAR` object read bank $7E and wrote bank $00 (`fcount = 10;
   fcount++; ++fcount;` gave 10, and a byte landed in `$00:2000-$7FFF`, the
   hardware registers); the same store dropped `volat` on a volatile. A
@@ -3763,11 +3762,10 @@ drives the next releases.
   value loaded from a table, widened to `s32`, shifted left 8);
   `test_function_ptr.c` covers const, RAM, 2D and struct function-pointer
   tables and gets a `.checks` file (`MAX_UNCHECKED` 56 → 55).
-- docs(claude): **`.claude/notes/reviews/2026-09-11_gaps_review.md`** —
+- docs(claude): **the 2026-09-11 gaps review** —
   a review of what the project and its AI agent lack on three axes
   (development information, the SNES reference corpus, tooling), 43
-  backlog items in three tiers; and `.claude/notes/tech/reference_corpus.md`,
-  the in-repo list of corpus sources, index fingerprint and golden
+  backlog items in three tiers; and the list of corpus sources, index fingerprint and golden
   queries behind the hardware-claims rule.
 
 ### Changed
@@ -4334,7 +4332,6 @@ fill the gaps a learner would actually hit, and a latent CPU-hang in
   some link layouts — the pointer underflowed the stack buffer and the
   CPU hung forever in `textPrint` — a latent hang for any game printing a
   number in a sprite-using loop. Output is byte-identical
-  (`.claude/notes/tech/textprintu16_codegen_hang.md`)
 - fix(examples): track `echo`'s `pp.brr` — the `*.brr` gitignore rule
   silently dropped it, breaking clean-checkout CI
 - fix(luna-test,devtools): rename-sweep stragglers (movement-probe ROM
@@ -4362,7 +4359,7 @@ onto the upstream wla-dx v10.7 release.
 - build(submodule): wla-dx pin advanced to the upstream **v10.7**
   release. The SPAN regression that blocks a straight follow of `master`
   is not present in v10.7; it is root-caused, reduced to a minimal repro,
-  and filed upstream as vhelin/wla-dx#729 (notes in `.claude/notes/tech`)
+  and filed upstream as vhelin/wla-dx#729
 - docs: new `map` and `panel` tutorials (both modules shipped without
   one); `game_states` reframed to lead with the `scene` stack and keep
   the manual `switch` as "under the hood"; the example index lists the
@@ -4896,7 +4893,7 @@ generated VRAM layout (which render pixel-identically).
   ~24 KB / ~16 KB of VRAM high-water reclaimed respectively.
 
 ### Docs
-- `gh` auth-via-`.env` convention note (`.claude/notes/conventions/`).
+- `gh` auth-via-`.env` convention note.
 
 ## [0.21.3] — 2026-06-22
 
@@ -4915,8 +4912,7 @@ from v0.21.2. This release captures the luna v1.0.0 migration on `main`.
   #1–#3: a real latent `Ocopy` high-half bug was fixed, but the deref-far
   approach needs bank-byte preservation across *every* `Kl` move site; two
   strategic options documented for a future attempt. Not shipped (develop clean,
-  WIP preserved on `wip/a6-deref-attempt3`). See
-  `.claude/notes/chantiers/32bit_pointers_a7_a6_b1_b2.md`.
+  WIP preserved on `wip/a6-deref-attempt3`).
 
 ## [0.21.2] — 2026-06-22
 
@@ -5042,8 +5038,7 @@ codegen end-to-end. Closes the silent-truncation hole left by
 chantier A1 (v0.17.0): `int = 2`, `long = 4` shipped the SIZE alignment,
 but cproc kept mapping 4-byte non-float to QBE class `'w'` (Kw,
 16-bit), so every `long` operator was being silently truncated to
-16 bits. The five reproductions documented in
-`.claude/notes/chantiers/a1_followup_long_is_kw.md` — `(s32)40 << 16`
+16 bits. The five documented reproductions — `(s32)40 << 16`
 folding to zero, `s32 *= s32` routing through `__mul16`, etc. — are
 now all closed.
 
@@ -5180,8 +5175,7 @@ script tags in the custom Doxygen header; fixed here.
   stale across the high-half store. Diagnosed via Mesen2 step-through
   on `text/hello_world` (single-step until the loop counter showed
   `$AD17`, traced the codegen back to one cache-set without
-  invalidate). See `.claude/notes/chantiers/a6_a7_unified_audit.md`
-  for the full 5-session diagnostic history.
+  invalidate).
 
 ### Library
 
@@ -5343,8 +5337,7 @@ script tags in the custom Doxygen header; fixed here.
   call this API today (SNESMOD is the working audio path), so the
   bug class has been latent. The header now lists which functions
   work (zero-arg + single-u8-arg, by coincidence) vs which are
-  broken, and points users at SNESMOD. Detailed analysis in
-  `.claude/notes/tech/audio_legacy_pvsneslib_abi.md`. Audio
+  broken, and points users at SNESMOD. Audio
   rewrite/shim deferred to a dedicated chantier when a caller
   surface appears.
 
@@ -5440,8 +5433,7 @@ callers. Per-call overhead drops from ~28 cycles (JSL + RTL + prologue
 Total: ~2700+ cycles saved across the SDK at typical example call
 sites. The pattern (`extern u8 state;` in header + `inline void
 fn(...)` body + `void(*const force_emit)(...) = fn;` in canonical .c)
-is reusable; the audit in
-`.claude/notes/chantiers/lib_inline_retrofit_assessment.md` documents
+is reusable; an audit documents
 when to retrofit and when to skip.
 
 ### Performance
@@ -5482,9 +5474,7 @@ The wins concentrate on:
 - **Function inlining audit + assessment docs**: full Phase 0/1
   audit before implementation, post-mortem on the C99 strict pattern
   attempt, then the unblock when the cproc/QBE deferred-emit chantier
-  shipped. References:
-  `.claude/notes/chantiers/function_inlining_audit.md`,
-  `.claude/notes/chantiers/lib_inline_retrofit_assessment.md`.
+  shipped.
 - **Wip/* branch policy** (`060dd93`): squash-merge then delete.
   Documented in `.claude/rules/release.md` after a cleanup pass found
   5 stale `worktree-agent-*` branches + 1 `backup/develop-pre-reword-*`

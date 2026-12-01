@@ -10,7 +10,7 @@
  *
  * Relative precision is the point: the SAME harness measures the ASM
  * original and its C port — the +-10 % migration rule of the C1 audit
- * (.claude/notes/chantiers/c1_asm_audit.md) compares two numbers
+ * compares two numbers
  * produced by identical machinery.
  *
  * Results are WRAM globals read by symbol name (luna state --peek),

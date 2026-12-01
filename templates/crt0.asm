@@ -81,8 +81,7 @@
     ; Kl (32-bit) return-value high half. Callee writes here before rtl;
     ; caller reads it immediately after the call. Mirrors the mul32_hi /
     ; div32_qh pattern but for arbitrary C functions returning s32/u32.
-    ; Added 2026-05-21 to fix the incomplete Kl return convention (see
-    ; .claude/notes/tech/cc65816_kl_return_incomplete.md).
+    ; Added 2026-05-21 to fix the incomplete Kl return convention.
     tcc__retval_hi  dsb 2
     ; VBlank callback (must be in direct page for JML [nmi_callback] to work)
     nmi_callback    dsb 4   ; 24-bit function pointer + padding (PVSnesLib compatible)
@@ -662,8 +661,7 @@ FastStart:
     ; The Super Famicom Dev Wiki page states the OPPOSITE and is wrong
     ; — do not "fix" this to $00 (it write-blocks I-RAM and fails the
     ; self-test below with sa1_status=$FF).
-    ; See KNOWN_LIMITATIONS.md "SA-1 SIWP/CIWP" and
-    ; .claude/notes/tech/enhancement_chips_research.md.
+    ; See KNOWN_LIMITATIONS.md "SA-1 SIWP/CIWP".
     lda #$FF
     sta.l $002229           ; SIWP = $FF (writable per Mesen2/snes9x)
 .endif

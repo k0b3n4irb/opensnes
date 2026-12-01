@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Luna-backed visual-regression runner.
 
-Successor to the snes9x-WASM + Mesen2 harness (migration history:
-.claude/notes/chantiers/luna_migration.md).
+Successor to the snes9x-WASM + Mesen2 harness.
 
 What it does
 ------------

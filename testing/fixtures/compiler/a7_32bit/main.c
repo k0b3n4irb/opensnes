@@ -34,7 +34,7 @@ u16 r_sgt;     /* ((s32)-5 > (s32)3)        -> 0 (signed compare) */
 u32 r_sar8;    /* (s32)-1 >> 8    (arith)   -> 0xFFFFFFFF */
 /* Kl shift of a value that arrives from a MEMORY LOAD (not a pre-spilled
  * temp): (s32)tab[k] << 8. The 2026-05-21 codegen read the high half from a
- * stack slot it never wrote (.claude/notes/tech/cc65816_kl_shift_high_half.md);
+ * stack slot it never wrote;
  * fixed by A7. 0x0100 << 8 -> 0x00010000. */
 u32 r_shl8_ld;
 static const s16 shl_tab[4] = { 7, 0x0100, -3, 9 };

@@ -340,8 +340,8 @@ fails to link (`FIX_LABEL_ADDRESSES: cannot map label`). Bisected to
 predates it (`v10.7-0`) and is clean — verified by a full corpus build +
 suite on 2026-07-25 (74/74 fbhash, 72/72 WRAM, all identical to the
 previous `ffe59ca1` pin, so the 90-commit advance is behaviour-neutral).
-See `.claude/notes/tech/wla_span_regression.md` and the draft upstream
-report. Do not advance past `a369bec5` (`v10.7-6`) until the regression
+Reported upstream as
+vhelin/wla-dx#729. Do not advance past `a369bec5` (`v10.7-6`) until the regression
 is fixed upstream.
 
 ## Updating a pin

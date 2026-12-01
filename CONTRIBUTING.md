@@ -157,24 +157,16 @@ under these conditions:
 
 ### Project knowledge in `.claude/`
 
-Two directories under `.claude/` capture knowledge that AI assistants and
-human contributors share:
+[`.claude/rules/`](.claude/rules/) holds the **normative** rules that AI
+assistants and human contributors share (auto-loaded by Claude Code):
+commit policy, debugging methodology, testing workflow, NMI audit
+checklist, etc. Treat these like project policy: follow them, change them
+only by PR with rationale.
 
-- [`.claude/rules/`](.claude/rules/) — **normative** rules (auto-loaded
-  by Claude Code). Commit policy, debugging methodology, testing
-  workflow, NMI audit checklist, etc. Treat these like project policy:
-  follow them, change them only by PR with rationale.
-- [`.claude/notes/`](.claude/notes/) — **observational** project knowledge.
-  Lessons learned, technical references, active chantier handoffs, FIXED
-  bugs preserved for context, structured project reviews. Read what's
-  relevant; add to it when you learn something a future contributor (or
-  your future self) will need.
-
-When learning something project-specific, append to
-`.claude/notes/<category>/`. The category README explains the layout.
-Per-user cross-project preferences (your editor habits, etc.) belong in
-your personal `~/.claude/projects/.../memory/`, not here. The convention
-is documented in [`.claude/rules/memory_routing.md`](https://github.com/k0b3n4irb/opensnes/blob/develop/.claude/rules/memory_routing.md).
+The maintainer's working notes are not part of this repository: some rules
+name files under `.claude/notes/`, which a clone does not have. What a
+contributor needs to know belongs in the code, its comments, the rules or
+the user documentation. The routing convention is documented in [`.claude/rules/memory_routing.md`](https://github.com/k0b3n4irb/opensnes/blob/develop/.claude/rules/memory_routing.md).
 
 ## Documentation {#contributing_documentation}
 

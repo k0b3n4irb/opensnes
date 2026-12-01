@@ -13,8 +13,7 @@
  *   since chantier A2 — the two writes cannot be coalesced).
  *
  * Benchmarked against the ASM original with testing/fixtures/benchrom under
- * the C1 audit's ±10 % rule; numbers in
- * .claude/notes/chantiers/c1_asm_audit.md.
+ * the C1 audit's ±10 % rule.
  *
  * Main-thread only (PPU multiplier + matrix writes; same contract as
  * the ASM had).

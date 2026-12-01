@@ -32,6 +32,5 @@ reported and left out; add one by writing `w_name()` in `workloads.c`,
 giving it a number in `main`, a name in `NAMES` / `WHAT` and its functions
 in `FUNCS`.
 
-This is the scoreboard of the plan in
-`.claude/notes/chantiers/beat_pvsneslib.md`: every stage has an exit
-criterion read on this table.
+This is the scoreboard of the plan to pass PVSnesLib: every stage has an
+exit criterion read on this table.

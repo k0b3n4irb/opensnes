@@ -1506,6 +1506,46 @@ def check_sdkbench_headline() -> list[str]:
     return sdkbench_headline_drifts(text, prose)
 
 
+# Anchor 23 (2026-12-01): the maintainer's notes are not published. They live
+# in a private repository linked at .claude/notes (memory_routing.md): no
+# file under it is tracked here, and no public file outside .claude/ cites
+# one, since a clone does not have it.
+_NOTE_CITED_RX = re.compile(r"\.claude/notes/[A-Za-z0-9_]")
+_NOTE_CITED_EXEMPT = {"devtools/test_check_doc_drift.py"}
+
+
+def notes_drifts(files: dict[str, str]) -> list[str]:
+    """`files`: tracked path -> its text."""
+    drifts: list[str] = []
+    for rel, text in sorted(files.items()):
+        if rel == ".claude/notes" or rel.startswith(".claude/notes/"):
+            drifts.append(f"{rel}: tracked here; a note belongs to the private notes repository "
+                          f"(`git rm --cached`)")
+            continue
+        if rel.startswith(".claude/") or rel in _NOTE_CITED_EXEMPT:
+            continue
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if _NOTE_CITED_RX.search(line):
+                drifts.append(f"{rel}:{lineno}: cites a note a clone does not have; say what the "
+                              f"reader needs here, or drop the citation")
+    return drifts
+
+
+def check_notes_stay_private() -> list[str]:
+    listed = subprocess.run(["git", "-C", str(repo_path()), "ls-files", "-z"],
+                            capture_output=True, text=True)
+    if listed.returncode != 0 or not listed.stdout:
+        return [f"anchor 23: `git ls-files` gave nothing: {listed.stderr.strip()}"]
+    files: dict[str, str] = {}
+    for rel in filter(None, listed.stdout.split("\0")):
+        path = repo_path(rel)
+        if path.is_file():              # a submodule is a directory
+            files[rel] = path.read_text(encoding="utf-8", errors="ignore")
+        elif rel.startswith(".claude/notes"):
+            files[rel] = ""
+    return notes_drifts(files)
+
+
 def run_checks(quiet: bool) -> int:
     canonical_ver, canonical_date = canonical_version()
     canonical_n = canonical_examples_count()
@@ -1541,6 +1581,7 @@ def run_checks(quiet: bool) -> int:
     all_drifts.extend(check_no_history_in_user_docs())
     all_drifts.extend(check_named_files())
     all_drifts.extend(check_examples_cited())
+    all_drifts.extend(check_notes_stay_private())
 
     if all_drifts:
         print("DRIFT DETECTED:", file=sys.stderr)

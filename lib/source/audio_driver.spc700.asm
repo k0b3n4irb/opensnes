@@ -6,7 +6,7 @@
 ; it, pokes the S-DSP, and acks. No sequencer, no mixing — the DSP's 8
 ; hardware voices ARE the engine.
 ;
-; Protocol (see .claude/notes/chantiers/audio_v2.md):
+; Protocol:
 ;   $F4 in  = command byte: (seq << 6) | opcode, seq cycles 1..3 so two
 ;             consecutive commands always differ; 0 = idle; $FE is
 ;             reserved for APU_CHECK_RESET (apuReset() hot-swap works

@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """I1 S2: calibrate the size rule of the inliner before it exists (no compiler change; reads a trace and a text).
 
-Maintainer tool (never in a user build). Plan: `.claude/notes/chantiers/gap_lots/I1_inline_plan.md` (S2); result:
-`I1_s2_result.md` beside it. Reuses `a1_count.py` (the text reader) and `i1_count.py` (the byte estimate).
+Maintainer tool (never in a user build). Reuses `a1_count.py` (the text reader) and `i1_count.py` (the byte estimate).
 
 Three subcommands:
 

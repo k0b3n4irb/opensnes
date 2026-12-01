@@ -177,7 +177,7 @@ all: lorom hirom sa1 superfx
 # Audio v2 SPC700 driver — built from source into the blob audio_blob.asm
 # incbins. Same binary for all 4 variants (ARAM is mapper-agnostic).
 # 2 KB budget enforced here: the ARAM map reserves $0200-$09FF for driver
-# code (see .claude/notes/chantiers/audio_v2.md).
+# code.
 # NOTE: this block sits AFTER `all:` on purpose — the first rule in a
 # Makefile is the default goal.
 #------------------------------------------------------------------------------

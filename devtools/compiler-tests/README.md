@@ -30,8 +30,7 @@ These were the "60 compiler tests" that lived **inside the removed `opensnes-emu
 submodule** (`test/phases/compiler-tests.mjs`, itself a JS port of the even older
 `tests/compiler/run_tests.sh`). They were lost when that submodule was removed
 during the luna migration, then **re-homed here** — dependency-free, in Python,
-alongside the other `devtools/` linters. See
-`.claude/notes/chantiers/luna_migration.md`.
+alongside the other `devtools/` linters.
 
 - **Fixtures**: all 66 `cases/*.c` recovered from the opensnes-emu repo
   (`feat/functional-probes` ref).

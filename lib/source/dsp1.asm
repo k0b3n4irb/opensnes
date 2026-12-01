@@ -508,8 +508,7 @@ dsp1Target:
 ;   cd[4i..4i+3] — the payload layout of an HDMA_MODE_2REG_2X repeat block
 ;   targeting M7A/M7B and M7C/M7D. Terminates per the manual: read A,B,C of
 ;   raster vs+count, then write $8000 in place of D (a write on any other
-;   slot is swallowed by the firmware — measured 2026-09-03, see
-;   .claude/notes/tech/dsp1_reference.md §14). $0A is used, not $1A: $1A
+;   slot is swallowed by the firmware — measured 2026-09-03). $0A is used, not $1A: $1A
 ;   never returns to command mode on the DSP-1B firmware.
 ;
 ;   Stack after PHP (post-A6 4-byte pointer slots):

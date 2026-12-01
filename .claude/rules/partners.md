@@ -15,7 +15,7 @@ Roles, authorisations, pushes, "one lot = one conversation" and the scientific m
 |---|---|---|
 | **luna** | cycle-accurate emulator, test backend and debugger (`k0b3n4irb/luna`, pinned in `testing/luna.version`) | capability requests with a working prototype, bug reports with a ROM and a command line, an answer to every note it sends. Lifecycle in `luna_tooling.md`. |
 | **rag-partner** (corpus, served over MCP) | arbitrated SNES reference: hardware, chips, SPC700, formats, luna's docs | every query that came back empty, wrong or unsettled; every source it lacks; every fact we measured that no source states (with provenance). It has no standing session. |
-| **the game** | the first project built on the SDK, the proof that the whole assembles | what it shows us stays in `.claude/notes/private/` (ignored by git); in this repository it is "the game", nothing more. |
+| **the game** | the first project built on the SDK, the proof that the whole assembles | what it shows us stays in `.claude/notes/private/` (committed nowhere); in this repository it is "the game", nothing more. |
 
 **Silence is a failure**: a gap in a partner noticed and not reported the same day is the same gap next month. We are the bridge: what luna answers about the hardware goes into the rag-partner report; when the corpus contradicts luna, luna gets the citation.
 

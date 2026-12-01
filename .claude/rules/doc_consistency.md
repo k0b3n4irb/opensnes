@@ -174,6 +174,11 @@ opt-in list.
     a table that said -63.4 % (an independent review of 2026-11-09); anchor 13 only reads the
     static table and its summary line.
 
+23. **The maintainer's notes are not published** (since 2026-12-01, owner
+    decision): no file under `.claude/notes/` is tracked, and no file outside
+    `.claude/` cites one (`.claude/notes/<anything>`): the notes live in a
+    private repository (`memory_routing.md`) and a clone does not have them.
+
 Count claims (anchor 3) are matched on a **soft-wrapped** view of each doc
 (single newlines count as spaces), so a claim split across two lines —
 ROADMAP's historical `54\nworking examples` — can no longer hide, and the

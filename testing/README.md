@@ -5,8 +5,6 @@ The project's test harness, built on
 that runs headless, detects/executes SA-1 + Super FX (GSU) + DSP-1, and exposes
 the full machine state via CLI / API / MCP.
 
-Migration history: `.claude/notes/chantiers/luna_migration.md`.
-
 ## Status
 
 **Sole test backend** (the snes9x-WASM + Mesen2 harness `tools/opensnes-emu`
@@ -196,7 +194,7 @@ the emptied directory was deleted on 2026-09-14. Same coverage, declarative form
   `make test-difftest SEEDS=1000-1999` hunts, a failing expression is
   reduced to its smallest failing sub-expression, and `--cc <path>` runs
   another compiler (bisecting). Its first day found six compiler defects, three
-  of them within the first 192 expressions (`.claude/notes/status/silent_defects_log.md`).
+  of them within the first 192 expressions.
   It covers integer expressions only; the programs are the next entry.
 - **Compiler differential test, programs** (`difftest_stmt.py`, same target,
   in `make tests` since 2026-10-08) — small generated functions: locals,

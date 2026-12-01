@@ -76,21 +76,18 @@ ALLOWED_SCOPES = {
     # Emerged-organically categories (added 2026-05-13 alongside the
     # function-inlining + lib-retrofit chantier batch — these match
     # real directories / files in the repo):
-    #   `chantiers` -> .claude/notes/chantiers/
+    #   `chantiers` -> the chantier notes (private since 2026-12-01)
     #   `rules`     -> .claude/rules/
     #   `bench`     -> devtools/cyclecount/ (cycle-count benchmark fixtures)
     "chantiers", "rules", "bench",
     # luna test-harness migration (2026-06-21): real path testing/
     "luna-test",
     "testing",
-    # conventions notes (2026-06-23): real path .claude/notes/conventions/
-    # (sibling of `chantiers`/`rules` above).
+    # conventions notes (2026-06-23), sibling of `chantiers`/`rules` above.
     "conventions",
-    # tech notes (2026-07-26): real path .claude/notes/tech/ (sibling of
-    # `chantiers`/`conventions` above — technical references and analyses).
+    # tech notes (2026-07-26): technical references and analyses.
     "tech",
-    # status notes (2026-09-22): real path .claude/notes/status/ (sibling of
-    # `tech`/`conventions` above — the current state of a moving target).
+    # status notes (2026-09-22): the current state of a moving target.
     # Used since 7408483c; the lint only noticed at the v0.44.0 release,
     # because a push lints its own commits, never the accumulated range.
     "status",

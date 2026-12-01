@@ -44,7 +44,7 @@ README; a script that none of them names is an orphan and is deleted
 | `check_submodule_pins.py` | a submodule commit named by the pushed commit that is on no branch of that submodule's remote: every CI job would fail at checkout (`--coherent` judges only the commits after `b42286eb`, which created it) | the pre-push hook |
 | `check_clean_export.py` | an example that does not build from a clean export of the commit (`git archive`, `make clean`, `make`): a file the commit leaves out, often one `.gitignore` hides | `check-clean-export`, the pre-push hook |
 | `release_smoke.py` | a release zip from which the starter or a scaffolded project does not build | `release-smoke`, the build and release workflows |
-| `audio_assets/build.py` | (a generator, not a check) writes the examples' tracker modules and synthesized samples, composed for OpenSNES, and the Kenney (CC0) effects; `--check` says whether the committed files are what it writes. Needs ffmpeg. `.claude/notes/tech/audio_assets.md` | `audio-assets` |
+| `audio_assets/build.py` | (a generator, not a check) writes the examples' tracker modules and synthesized samples, composed for OpenSNES, and the Kenney (CC0) effects; `--check` says whether the committed files are what it writes. Needs ffmpeg. | `audio-assets` |
 | `art_assets/build.py` | (a generator, not a check) writes the examples' Néo-Lumen level data from the pictures in `assets/neo-lumen/`: rooftop_run's tileset in map order, its map, its collision table and its skyline, and scrolling/tile_ring's archipelago (`tile_ring.py`); `--check` says whether the committed files are what it writes | `art-assets` |
 
 Their unit tests: `test_check_doc_drift.py`, `test_check_nmi_wram_race.py`,

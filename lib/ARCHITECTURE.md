@@ -1,6 +1,6 @@
 # lib architecture — the C / ASM split policy
 
-Outcome of the C1 audit (2026-07, `.claude/notes/chantiers/c1_asm_audit.md`).
+Outcome of the C1 audit (2026-07).
 This is the normative answer to "should this lib code be C or 65816
 assembly?" — every past decision below is benchmark-backed, and future
 ones must be too.

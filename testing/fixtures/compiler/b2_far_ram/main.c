@@ -6,8 +6,7 @@
  *   x {byte, word, long} x {store then load}.
  * Every cell writes a sentinel into the far object, reads it back and parks
  * the read-back in bank-0 WRAM; the Python side compares with the sentinel.
- * A red cell names the emit path that dropped the bank (see the B2 plan,
- * .claude/notes/chantiers/b2_far_ram.md §2). Bank-0 control cells (c0_*)
+ * A red cell names the emit path that dropped the bank. Bank-0 control cells (c0_*)
  * exercise the same forms on a bank-0 object and must stay green throughout.
  *
  * Indices and pointers are `volatile` so they stay opaque (no folding to a
