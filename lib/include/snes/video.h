@@ -219,7 +219,9 @@ void videoSetObjInterlace(u8 on);
  * @warning The SDK's NMI handler assumes the standard 224-line frame
  *   for its DMA budget guidance; with overscan on, heavy per-frame
  *   VRAM transfers may no longer fit VBlank. The lib does not adjust
- *   anything automatically.
+ *   anything automatically: the dynamic sprite engine keeps its default
+ *   VBlank budget, set for 224 lines; lower it with
+ *   oamDynamicSetVBlankBudget() and measure.
  *
  * @param on 1 to enable, 0 to disable
  */

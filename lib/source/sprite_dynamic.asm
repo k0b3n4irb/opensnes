@@ -6,8 +6,10 @@
 ;
 ; Features:
 ;   - Per-sprite state tracking via oambuffer[]
-;   - VRAM upload queue (max 7 sprites/frame)
-;   - Support for 32x32, 16x16, and 8x8 sprites
+;   - VRAM upload queue (a ring of 128 entries), drained in order by the NMI
+;     hook within a VBlank byte budget (oam_dynamic_budget)
+;   - Support for 32x32 (16 slots), 16x16 (64) and 8x8 (128) sprites; a draw
+;     with no slot of its size left, or past 128 OAM entries, is refused
 ;
 ; Author: OpenSNES Team
 ; License: MIT (original code zlib by Alekmaul)
@@ -37,9 +39,19 @@
 ;   oambuffer byte offset (id*16) across each draw function; the
 ;   php/carry trick around the X-high-bit ror MUST keep the pair
 ;   (see _o16d_xhigh) — the carry crosses a mode switch.
-; - oamDynamicNmiFlush runs INSIDE the NMI handler: VBlank budget
-;   applies (idle floor ~283 cyc; each queued 16x16 refresh adds
-;   ~1100 incl. DMA). Max 7 queued uploads/frame by design.
+; - oamDynamicNmiFlush runs INSIDE the NMI handler, before the OAM DMA:
+;   it sends queue entries, oldest first, while their cost (DYN_COST_*,
+;   bytes plus the loop's own time) fits oam_dynamic_budget less what the
+;   end of frame spent hiding sprites (oamhidecost), and keeps the rest
+;   for the next VBlank. An entry is never split (a sprite is
+;   never shown half old, half new). The queue is a ring (oamqueuehead):
+;   nothing is moved inside the blank. The budget is a byte count, not a
+;   scanline check: reading the V counter (SLHV) would overwrite the H/V
+;   latch the NMI's Super Scope read uses.
+; - Each draw refuses a sprite (not drawn, refresh flag kept, counted in
+;   oam_dynamic_refused) when its size table has no slot left or the
+;   frame already has 128 OAM entries: the LUTs of sprite_lut.asm hold
+;   16 (32x32), 64 (16x16) and 128 (8x8) slots.
 ; - oambuffer's 16-byte layout is a PUBLIC C contract (t_sprites in
 ;   sprite.h, compile-time asserts) — fields move in lockstep.
 ; - After any rep/sep: explicit .ACCU/.INDEX markers (WLA-DX loses
@@ -66,7 +78,25 @@
 
 .EQU OBJ_SIZE16_L32         3           ; Size index (matches C header), NOT register value
 .EQU OBJ_QUEUELIST_SIZE     128         ; Max queue entries
-.EQU MAXSPRTRF              42          ; 7 sprites * 6 bytes per entry
+.EQU DYN_QUEUE_BYTES        768         ; 128 entries * 6 bytes: the ring's size
+
+; Slots of each size: the entries of the LUTs in sprite_lut.asm
+.EQU DYN_SLOTS_32           16
+.EQU DYN_SLOTS_16           64
+.EQU DYN_SLOTS_8            128
+.EQU DYN_OAM_END            512         ; 128 OAM entries * 4 bytes
+
+; What one queue entry costs the NMI hook, in bytes of DMA (8 master cycles
+; each, as vramQueueCost() counts): the tile bytes plus the hook's own time
+; for the entry and each of its rows. Same values as OAM_DYNAMIC_COST_* in
+; sprite.h (measured on luna, .claude/notes/tech/dynamic_sprite_budget.md).
+.EQU DYN_COST_32            910         ; 7 276 master cycles: 512 bytes, 4 rows
+.EQU DYN_COST_16            331         ; 2 648: 128 bytes, 2 rows
+.EQU DYN_COST_8             168         ; 1 344: 32 bytes, 1 row
+; Default budget per VBlank, from the region at init (OAM_DYNAMIC_BUDGET_*):
+; four 32x32 frames on NTSC; on PAL that plus 50 lines of 165 bytes
+.EQU DYN_BUDGET_NTSC        3640
+.EQU DYN_BUDGET_PAL         11890
 
 ;------------------------------------------------------------------------------
 ; oambuffer structure offsets (16 bytes per entry)
@@ -114,8 +144,14 @@
     sprit_val1      dsb 1       ; Temporary value #1
     sprit_val2      dsb 2       ; Temporary value #2 (16-bit)
 
-    ; Queue state
-    oamqueuenumber          dsb 2   ; Current position in VRAM upload queue
+    ; Queue state: a ring of DYN_QUEUE_BYTES; the oldest entry at
+    ; oamqueuehead, the next free one at oamqueuehead + oamqueuenumber
+    oamqueuenumber          dsb 2   ; Bytes queued (6 per entry)
+    oamqueuehead            dsb 2   ; Byte offset of the oldest entry
+    oam_dynamic_budget      dsb 2   ; Bytes the NMI hook may send per VBlank
+    oamvblankleft           dsb 2   ; What is left of it during the hook
+    oamhidecost             dsb 2   ; Bytes' worth the end of frame spent hiding sprites
+    oam_dynamic_refused     dsb 2   ; Draws refused (no slot, OAM full): public
 
     ; Per-frame sprite tracking
     oamnumberperframe       dsb 2   ; Number of sprites drawn this frame (×4)
@@ -246,7 +282,26 @@ oamInitDynamicSprite:
 
     rep #$20
     .ACCU 16
-    stz.w oamqueuenumber            ; Reset queue position
+    stz.w oamqueuenumber            ; Empty queue, ring back at its start
+    stz.w oamqueuehead
+    stz.w oam_dynamic_refused
+    stz.w oamhidecost
+
+    ; Default VBlank budget from the region: STAT78 ($213F) bit 4 is 1 on a
+    ; PAL console. PAL's blank is 50 lines longer; the default leaves the
+    ; same time after the hook on both (sprite.h, OAM_DYNAMIC_BUDGET_*).
+    lda.w #DYN_BUDGET_NTSC
+    sta.w oam_dynamic_budget
+    sep #$20
+    .ACCU 8
+    lda.l $213F
+    and #$10
+    rep #$20
+    .ACCU 16
+    beq +
+    lda.w #DYN_BUDGET_PAL
+    sta.w oam_dynamic_budget
++:
 
     stz.w oamnumberperframeold      ; Reset per-frame counters
     stz.w oamnumberperframe
@@ -388,7 +443,28 @@ oamInitDynamicSpriteEndFrame:
     ldx.w oamnumberperframe           ; Current frame sprite count (×4)
     txa
     cmp.w oamnumberperframeold        ; Compare to last frame
-    bcs _endframe_done              ; If current >= old, nothing to hide
+    bcc _endframe_hide
+    stz.w oamhidecost               ; current >= old: nothing to hide
+    jmp _endframe_done
+
+_endframe_hide:
+    ; What the loop below takes, for the NMI hook's budget (oamVramQueueUpdate
+    ; subtracts it): about 760 master cycles a sprite measured on luna, so 100
+    ; bytes, 25 per unit of the x4 counts: 25 d = (3 d) * 8 + d
+    lda.w oamnumberperframeold
+    sec
+    sbc.w oamnumberperframe         ; d = 4 * sprites to hide
+    sta.w oamhidecost
+    asl a
+    clc
+    adc.w oamhidecost               ; 3 d
+    asl a
+    asl a
+    asl a                           ; 24 d
+    clc
+    adc.w oamhidecost               ; 25 d (d <= 512: no carry)
+    sta.w oamhidecost
+    txa                             ; this frame's count again
 
     ; Hide sprites that were visible last frame but not this frame
     phy
@@ -476,8 +552,19 @@ _endframe_done:
 ;==============================================================================
 ; void oamVramQueueUpdate(void)
 ;
-; Process VRAM upload queue during VBlank.
-; Transfers up to 7 sprites per frame to VRAM.
+; Sends queued sprite tiles to VRAM, from the NMI hook, oldest entry first,
+; while each entry's cost (DYN_COST_*) fits what is left of the VBlank
+; budget (oam_dynamic_budget, loaded into oamvblankleft at entry). The first
+; entry that does not fit stops it: it and the entries after it stay queued,
+; in the same order, and go first at the next VBlank. An entry is sent whole
+; or not at all. The queue is a ring: the head moves, nothing is copied.
+;
+; Until 2026-12-01 it sent up to seven entries whatever the time left, the
+; last of the batch first, and moved the rest to the front of the queue
+; inside the blank: seven 32x32 frames ran past the blank, the OAM DMA after
+; them with it (KNOWN_LIMITATIONS.md had it; devtools/slotbench measured it).
+;
+; In: called with X/Y 16-bit (the NMI handler's rep #$38).
 ;==============================================================================
 
 .SECTION ".sprite_dynamic_vram" SUPERFREE
@@ -504,16 +591,6 @@ _vqu_start:
 
     rep #$20
     .ACCU 16
-    stz.w oamqueuenumber            ; Assume we'll process everything
-    txa                             ; A = bytes queued
-    cmp #MAXSPRTRF
-    bcc _vqu_process                ; Less than max, process all
-    ldx #MAXSPRTRF                  ; Limit to max
-    sec
-    sbc #MAXSPRTRF
-    sta.l oamqueuenumber            ; Save remainder for next frame
-
-_vqu_process:
     ; Every row goes through DMA channel 7, one after the other: the NMI's
     ; OAM transfer, which runs after this hook, reprograms it anyway, and it
     ; is the one channel no game gives to HDMA (hdma.h). Until 2026-10-17
@@ -521,24 +598,20 @@ _vqu_process:
     ; (channel 1) and the game's own HDMA (2-4) were using (audit 1.0, 01-1).
     lda #$1801
     sta.l $4370                     ; word increment to $2118
-
-    dex                             ; Start at last entry (will decrement more in loop)
+    lda.w oam_dynamic_budget        ; the budget, less what the end of frame
+    sec                             ; just spent hiding sprites in the blank
+    sbc.w oamhidecost
+    bcs +
+    lda #$0000
++   sta.w oamvblankleft
+    stz.w oamhidecost               ; counted once (a drain VBlank has no end of frame)
+    ldx.w oamqueuehead              ; X = the oldest entry
 
 _vqu_loop:
-    dex                             ; Move to next entry (6 bytes back)
-    dex
-    dex
-    dex
-    dex
-
-    ; Source bank, the same for every row of the entry
+    ; Size type, then: does the entry fit what is left of the budget?
     sep #$20
     .ACCU 8
-    lda.l oamQueueEntry+2,x
-    sta.l $4374
-
-    ; Check sprite size type
-    lda.l oamQueueEntry+5,x         ; Get sprite type
+    lda.l oamQueueEntry+5,x
     cmp #OBJ_SPRITE8
     bne +
     jmp _vqu_8x8
@@ -551,6 +624,18 @@ _vqu_loop:
 ; Row n: source + n * $200, VRAM + n * $100
 ;------------------------------------------------------------------------------
 _vqu_32x32:
+    rep #$20
+    .ACCU 16
+    lda.w oamvblankleft
+    sec
+    sbc #DYN_COST_32
+    bcs +
+    jmp _vqu_stop                   ; does not fit: it and the rest wait
++   sta.w oamvblankleft
+    sep #$20
+    .ACCU 8
+    lda.l oamQueueEntry+2,x         ; source bank, the same for every row
+    sta.l $4374
     rep #$20
     .ACCU 16
     ldy #$0000                      ; row offset in the source: 0, $200, $400, $600
@@ -584,6 +669,18 @@ _vqu_32_row:
 ; 16x16 sprite transfer (2 DMA transfers of 64 bytes each)
 ;------------------------------------------------------------------------------
 _vqu_16x16:
+    rep #$20
+    .ACCU 16
+    lda.w oamvblankleft
+    sec
+    sbc #DYN_COST_16
+    bcs +
+    jmp _vqu_stop
++   sta.w oamvblankleft
+    sep #$20
+    .ACCU 8
+    lda.l oamQueueEntry+2,x         ; source bank
+    sta.l $4374
     rep #$20
     .ACCU 16
     lda.l oamQueueEntry+3,x         ; VRAM destination address
@@ -622,6 +719,17 @@ _vqu_16x16:
 _vqu_8x8:
     rep #$20
     .ACCU 16
+    lda.w oamvblankleft
+    sec
+    sbc #DYN_COST_8
+    bcc _vqu_stop
+    sta.w oamvblankleft
+    sep #$20
+    .ACCU 8
+    lda.l oamQueueEntry+2,x         ; source bank
+    sta.l $4374
+    rep #$20
+    .ACCU 16
     lda.l oamQueueEntry+3,x         ; VRAM destination
     sta.l $2116
     lda.l oamQueueEntry,x           ; Source address
@@ -634,29 +742,27 @@ _vqu_8x8:
     sta.l $420b
 
 _vqu_next:
-    dex
-    bmi _vqu_check_overflow
-    beq _vqu_check_overflow
-    jmp _vqu_loop
-
-_vqu_check_overflow:
-    ; If we hit the max, move remaining entries to front of queue
+    ; Entry sent: the head moves one entry on (wrapping at the ring's end)
     rep #$20
     .ACCU 16
+    txa
+    clc
+    adc #$0006
+    cmp #DYN_QUEUE_BYTES
+    bcc +
+    lda #$0000
++   tax
     lda.w oamqueuenumber
-    beq _vqu_done
-    ldy #$0000
-    ldx #MAXSPRTRF
-_vqu_shift:
-    pha
-    lda.l oamQueueEntry,x
-    sta.w oamQueueEntry,y
-    iny
-    inx
-    pla
-    dea
-    bmi _vqu_done
-    jmp _vqu_shift
+    sec
+    sbc #$0006
+    sta.w oamqueuenumber
+    beq +
+    jmp _vqu_loop
++   tax                             ; queue empty: the ring starts over at 0
+
+_vqu_stop:
+    .ACCU 16
+    stx.w oamqueuehead
 
 _vqu_done:
     ply
@@ -716,6 +822,69 @@ _vqu_done:
 
 
 ;==============================================================================
+; DYN_SLOT_CHECK counter, slots, refuse - the bound of every draw
+;==============================================================================
+; In: DB = $7E. Jumps to `refuse` when the size's slot counter has reached
+; `slots` (the entries of its LUTs) or the frame already has 128 OAM entries
+; (oamnumberperframe = 512). Until 2026-12-01 neither was checked: a 17th
+; 32x32 sprite in a frame read past lkup32idT / lkup32idB (its tiles from the
+; next table, its upload to wherever the word after the table pointed), a
+; 129th draw of any size wrote past the OAM's low table. Leaves A 16-bit.
+;==============================================================================
+.MACRO DYN_SLOT_CHECK ARGS counter, slots, refuse
+    rep #$20
+    .ACCU 16
+    lda.w \1
+    cmp #\2
+    bcs @no\@
+    lda.w oamnumberperframe
+    cmp #DYN_OAM_END
+    bcc @ok\@
+@no\@:
+    jmp \3
+@ok\@:
+.ENDM
+
+;==============================================================================
+; DYN_REFUSE - the end of a refused draw
+;==============================================================================
+; Not drawn: no OAM entry, no queue entry, the refresh flag left as it was
+; (the frame is queued the first time the sprite is drawn), and counted.
+; Pops what the draw's prologue pushed (php, phb, phx, phy).
+;==============================================================================
+.MACRO DYN_REFUSE
+    rep #$20
+    .ACCU 16
+    inc.w oam_dynamic_refused
+    ply
+    plx
+    plb
+    plp
+    rtl
+.ENDM
+
+;==============================================================================
+; DYN_QUEUE_SLOT - X = the next free entry of the queue ring, one entry more
+;==============================================================================
+; In: A 16-bit, DB = $7E, the queue not full (checked before). The entry is
+; at oamqueuehead + oamqueuenumber, wrapped at DYN_QUEUE_BYTES.
+;==============================================================================
+.MACRO DYN_QUEUE_SLOT
+    lda.w oamqueuehead
+    clc
+    adc.w oamqueuenumber
+    cmp #DYN_QUEUE_BYTES
+    bcc @in\@
+    sbc #DYN_QUEUE_BYTES            ; carry set: no borrow
+@in\@:
+    tax
+    lda.w oamqueuenumber
+    clc
+    adc #$0006
+    sta.w oamqueuenumber
+.ENDM
+
+;==============================================================================
 ; oamDynamic32Draw
 ;==============================================================================
 ; void oamDynamic32Draw(u16 id)
@@ -750,6 +919,10 @@ oamDynamic32Draw:
     pha
     plb
 
+    ; A 32x32 slot left (16, the entries of lkup32idT / lkup32idB) and an
+    ; OAM entry left? Otherwise the sprite is not drawn (DYN_REFUSE).
+    DYN_SLOT_CHECK oamnumberspr0, DYN_SLOTS_32, _o32d_refuse
+
     ; Check if graphics need refresh
     sep #$20
     .ACCU 8
@@ -761,7 +934,7 @@ oamDynamic32Draw:
     rep #$20
     .ACCU 16
     lda.l oamqueuenumber
-    cmp #768
+    cmp #DYN_QUEUE_BYTES
     sep #$20
     .ACCU 8
     bcs _o32d_no_refresh
@@ -780,11 +953,7 @@ oamDynamic32Draw:
     sta.w sprit_val2                ; Save computed source address
 
     ; Add to queue
-    lda.l oamqueuenumber
-    tax                             ; X = queue position
-    clc
-    adc #$0006
-    sta.l oamqueuenumber            ; Advance queue
+    DYN_QUEUE_SLOT                  ; X = the next free entry of the ring
 
     ; Get VRAM destination for this sprite slot
     phx
@@ -833,6 +1002,9 @@ _o32d_no_refresh:
     plp
     rtl
 
+_o32d_refuse:
+    DYN_REFUSE
+
 .ENDS
 
 ;==============================================================================
@@ -866,6 +1038,20 @@ oamDynamic16Draw:
     pha
     plb
 
+    ; A 16x16 slot left (64, the entries of lkup16idT / lkup16idT0 /
+    ; lkup16idB, counted on the small or the large counter as below) and an
+    ; OAM entry left? Otherwise the sprite is not drawn.
+    rep #$20
+    .ACCU 16
+    lda.w spr16addrgfx
+    cmp.w spr0addrgfx
+    bne +
+    DYN_SLOT_CHECK oamnumberspr0, DYN_SLOTS_16, _o16d_refuse
+    bra ++
++   DYN_SLOT_CHECK oamnumberspr1, DYN_SLOTS_16, _o16d_refuse
+++  sep #$20
+    .ACCU 8
+
     ; Check if graphics need refresh
     lda.w oambuffer+OAM_REFRESH,y
     beq _o16d_no_refresh
@@ -875,7 +1061,7 @@ oamDynamic16Draw:
     rep #$20
     .ACCU 16
     lda.l oamqueuenumber
-    cmp #768
+    cmp #DYN_QUEUE_BYTES
     sep #$20
     .ACCU 8
     bcs _o16d_no_refresh
@@ -893,11 +1079,7 @@ oamDynamic16Draw:
     adc.w oambuffer+OAM_GRAPHICS,y
     sta.w sprit_val2
 
-    lda.l oamqueuenumber
-    tax
-    clc
-    adc #$0006
-    sta.l oamqueuenumber
+    DYN_QUEUE_SLOT
 
     ; Determine if using large or small sprite VRAM area
     phx
@@ -965,6 +1147,9 @@ _o16d_inc_frame:
     plp
     rtl
 
+_o16d_refuse:
+    DYN_REFUSE
+
 .ENDS
 
 ;==============================================================================
@@ -998,6 +1183,12 @@ oamDynamic8Draw:
     pha
     plb
 
+    ; An 8x8 slot left (128, the entries of lkup8idT / lkup8idB) and an OAM
+    ; entry left? Otherwise the sprite is not drawn.
+    DYN_SLOT_CHECK oamnumberspr1, DYN_SLOTS_8, _o8d_refuse
+    sep #$20
+    .ACCU 8
+
     ; Check refresh
     lda.w oambuffer+OAM_REFRESH,y
     beq _o8d_no_refresh
@@ -1007,7 +1198,7 @@ oamDynamic8Draw:
     rep #$20
     .ACCU 16
     lda.l oamqueuenumber
-    cmp #768
+    cmp #DYN_QUEUE_BYTES
     sep #$20
     .ACCU 8
     bcs _o8d_no_refresh
@@ -1024,11 +1215,7 @@ oamDynamic8Draw:
     adc.w oambuffer+OAM_GRAPHICS,y
     sta.w sprit_val2
 
-    lda.l oamqueuenumber
-    tax
-    clc
-    adc #$0006
-    sta.l oamqueuenumber
+    DYN_QUEUE_SLOT
 
     phx
     lda.w oamnumberspr1
@@ -1070,6 +1257,9 @@ _o8d_no_refresh:
     plb
     plp
     rtl
+
+_o8d_refuse:
+    DYN_REFUSE
 
 .ENDS
 

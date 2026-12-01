@@ -14,12 +14,17 @@ CHANGELOG and, for older states, this file's history.
 
 ## Open, nothing fixed
 
-- The dynamic sprite engine: no VBlank budget in its NMI hook, no bound on its
-  sixteen 32x32 slots (`KNOWN_LIMITATIONS.md`, `silent_defects_log.md`). A fix
-  is a lot of its own, Class B.
 - `examples/color/hicolor_1792`: its clean HTIME window is open until measured
   on a console; luna's per-byte CGRAM gate is not in the pinned version.
 - A11 of `STRUCTURAL_DEFECTS.md`: the backend never indexes with Y.
+
+## Done since
+
+- The dynamic sprite engine's two defects (no VBlank budget, unchecked slots)
+  are fixed: `.claude/notes/tech/dynamic_sprite_budget.md` (prediction, bench
+  before and after, fixture `stress/dyn_budget`). Still open there: the large
+  size bit of small sprites under `OBJ_SIZE16_L64` / `OBJ_SIZE32_L64`
+  (`silent_defects_log.md`, read in the code, not run).
 
 ## Not mine to decide
 

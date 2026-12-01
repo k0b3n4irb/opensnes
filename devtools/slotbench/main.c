@@ -3,7 +3,7 @@
  * dynamic engine. A tick is two frames; each tick a generated table says how
  * many sprites change frame. See README.md. Contributor bench, not an example.
  *
- * BENCH_FIXED  0: oamDynamic32Draw and its NMI flush (7 frames at most)
+ * BENCH_FIXED  0: oamDynamic32Draw and its NMI flush (its VBlank budget)
  *              1: a C loop over the slots, vramQueuePushSprite, oamSet
  *              2: the same with the decision and the push in assembly (slots.asm)
  * BENCH_N      sprites

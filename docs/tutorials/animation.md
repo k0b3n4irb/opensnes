@@ -260,9 +260,14 @@ For sprites with many animation frames, pre-loading all frames into VRAM wastes 
 2. The engine maintains a VRAM upload queue
 3. When `oamrefresh = 1`, the current frame's tiles are queued for DMA
 4. The NMI handler auto-flushes the queue during VBlank (no user call)
-5. Up to 7 sprite uploads per VBlank to stay within DMA budget; larger
-   one-shot batches at init use `oamDynamicDrainQueue()` to wait for
-   the queue to fully drain before `setScreenOn()`
+5. Each VBlank it sends the oldest queued frames that fit its budget
+   (four 32x32 frames by default on NTSC; `oamDynamicSetVBlankBudget()`),
+   each frame whole, and keeps the rest, in order, for the next VBlank:
+   meanwhile the sprite shows its previous frame's tiles at its new
+   position. Larger one-shot batches at init use `oamDynamicDrainQueue()`
+   to wait for the queue to fully drain before `setScreenOn()`
+6. One frame draws at most 16 sprites of 32x32, 64 of 16x16, 128 of 8x8:
+   a draw past them is not drawn and is counted in `oam_dynamic_refused`
 
 ### Initialization
 
@@ -462,7 +467,7 @@ Background tile animation involves VRAM writes, which **must happen during VBlan
 
 1. **oamSet() is cheap** — the old framesize=158 cliff was resolved (see `KNOWN_LIMITATIONS.md`); use it freely. For many sprites, `oamSetAttr()` (the attribute byte kept composed) or `oamSetBatch()` cost less; the `oamSetFast()` / `oamSetXYFast()` macros cost more than the calls (`docs/PERF.md`)
 2. **Only set `oamrefresh = 1` when the frame changes** -- redundant VRAM uploads waste VBlank time
-3. **The dynamic engine uploads up to 7 sprites per frame**. If you need more animated sprites, spread their refresh across multiple frames
+3. **The dynamic engine sends what fits its VBlank budget** (four 32x32 frames by default on NTSC). A frame that waits shows the sprite's previous tiles for that long: if many sprites change at once, spread their refresh across frames
 4. **BG tile animation competes with sprite DMA for VBlank time**. Budget carefully: ~4 KB total per VBlank
 
 ## Example References

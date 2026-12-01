@@ -1,0 +1,24 @@
+# The dyn_budget fixture (testing/fixtures/stress/dyn_budget) on a PAL
+# console: a longer blank, a larger default budget for the dynamic sprite
+# engine's NMI hook. Same contract as dyn_budget.toml: nothing outside the
+# blank, every slot on the frame asked, sprites 17 and 18 not drawn.
+rom = "../fixtures/stress/dyn_budget/dyn_budget.sfc"
+region = "pal"
+frames = 1100
+
+[asserts]
+wdm_empty = true
+
+[asserts.dma]
+unsafe_writes = 0
+
+[asserts.values]                 # u16, little-endian
+"r_done" = 0xC0DE
+"r_bad" = 0
+"r_hid" = 2
+"r_frames" = { le = 300, width = 2 }
+"r_refused1" = { ge = 2, width = 2 }     # oam_dynamic_refused after the 32x32 part
+"r_refused2" = 8
+"r_oam" = 0
+"r_budget0" = 11890                # OAM_DYNAMIC_BUDGET_PAL, set by oamDynamicInit
+"r_budget1" = 910                 # oamDynamicSetVBlankBudget(100) raised to OAM_DYNAMIC_COST_32

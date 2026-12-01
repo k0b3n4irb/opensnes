@@ -31,10 +31,11 @@ extern void oamDynamic8Draw(u16 id);
 extern void oamDynamic16Draw(u16 id);
 extern void oamDynamic32Draw(u16 id);
 
-/* Counter of bytes currently in the VRAM tile upload queue (declared in
- * templates/crt0.asm). Each queued entry is 6 bytes. The NMI auto-flush
- * hook drains up to MAXSPRTRF=42 (= 7 entries) per VBlank. */
+/* Bytes currently in the VRAM tile upload queue (sprite_dynamic.asm,
+ * .dynamic_sprite_state). Each queued entry is 6 bytes. The NMI hook sends
+ * the oldest entries while they fit its VBlank budget (oam_dynamic_budget). */
 extern volatile u16 oamqueuenumber;
+extern u16 oam_dynamic_budget;
 
 /* Init-time queue drain flag (declared in templates/crt0.asm). When
  * non-zero, oamDynamicNmiFlush skips end-of-frame "hide stale sprites"
@@ -83,6 +84,13 @@ void oamDynamicInit(const OamDynamicConfig *cfg) {
     for (i = 0; i < MAX_SPRITES; i++) {
         oam_dyn_sprite_size[i] = 0;
     }
+}
+
+void oamDynamicSetVBlankBudget(u16 bytes) {
+    /* Below the cost of one 32x32 entry, a queued 32x32 frame would never
+     * fit and the queue would stop for good: the floor is that cost. */
+    if (bytes < OAM_DYNAMIC_COST_32) bytes = OAM_DYNAMIC_COST_32;
+    oam_dynamic_budget = bytes;
 }
 
 void oamDynamicSetSize(u16 id, u8 size) {

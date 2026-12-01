@@ -114,8 +114,45 @@
 /** @brief Maximum sprites in VRAM upload queue */
 #define OBJ_QUEUELIST_SIZE  128
 
-/** @brief Maximum sprite transfers per frame (7 sprites * 6 bytes each) */
+/** @brief Unused: the engine's NMI hook sent seven entries (7 * 6 bytes) per
+ *  VBlank; it now sends what fits its byte budget, see
+ *  oamDynamicSetVBlankBudget(). Kept so that code naming it still builds. */
 #define MAXSPRTRF   (7 * 6)
+
+/** @brief 32x32 dynamic sprites drawn in one frame at most (the slots of the
+ *  engine's tables, VRAM $0000-$0FFF); a draw past them is refused */
+#define OAM_DYNAMIC_SLOTS_32    16
+/** @brief 16x16 dynamic sprites drawn in one frame at most */
+#define OAM_DYNAMIC_SLOTS_16    64
+/** @brief 8x8 dynamic sprites drawn in one frame at most */
+#define OAM_DYNAMIC_SLOTS_8     128
+
+/**
+ * @brief What one queued frame costs the engine's NMI hook, in bytes
+ *
+ * The unit of vramQueueCost() (one byte is 8 master cycles of DMA): the tile
+ * bytes plus the hook's own time for the frame and each of its DMA rows,
+ * measured on luna (SlowROM: 7 276, 2 648 and 1 344 master cycles). The
+ * hook sends a frame only if its cost fits what is left of the VBlank budget.
+ */
+#define OAM_DYNAMIC_COST_32     910
+/** @brief Cost of a queued 16x16 frame (see OAM_DYNAMIC_COST_32) */
+#define OAM_DYNAMIC_COST_16     331
+/** @brief Cost of a queued 8x8 frame (see OAM_DYNAMIC_COST_32) */
+#define OAM_DYNAMIC_COST_8      168
+
+/**
+ * @brief Default VBlank budget of the engine's NMI hook on NTSC, in bytes
+ *
+ * Four 32x32 frames (4 * OAM_DYNAMIC_COST_32), or eleven 16x16, or twenty-one
+ * 8x8. A frame in which sprites drawn the frame before are not drawn again
+ * spends about 100 bytes of it per such sprite: the NMI hides them first.
+ * oamDynamicInit() sets it, or OAM_DYNAMIC_BUDGET_PAL on a PAL console.
+ */
+#define OAM_DYNAMIC_BUDGET_NTSC 3640
+/** @brief Default budget on PAL: the NTSC one plus the 50 lines PAL's blank
+ *  has more (165 bytes a line), so that the same time is left after the hook */
+#define OAM_DYNAMIC_BUDGET_PAL  11890
 
 /*============================================================================
  * Dynamic Sprite Structure
@@ -806,9 +843,22 @@ void oamDynamicSetSize(u16 id, u8 size);
  * 64x64 dynamic streaming is not currently supported; calls that would
  * resolve to 64x64 are silently skipped.
  *
- * @warning At most sixteen 32x32 sprites per frame (the slot count is not
- * checked), and refresh at most five of them in one frame: the NMI hook has
- * no VBlank budget (KNOWN_LIMITATIONS.md).
+ * **Slots.** One frame draws at most OAM_DYNAMIC_SLOTS_32 (16) sprites of
+ * 32x32, OAM_DYNAMIC_SLOTS_16 (64) of 16x16, OAM_DYNAMIC_SLOTS_8 (128) of
+ * 8x8, and 128 in all; the slots before the config's slotLargeInit /
+ * slotSmallInit count as taken (slotLargeInit = 4: twelve 32x32). A draw past them is **refused**: the sprite is not drawn this frame
+ * (no OAM entry: hidden), nothing is queued, its oamrefresh flag stays set,
+ * and oam_dynamic_refused counts it. The slots go in call order, so the
+ * sprites drawn last are the ones refused.
+ *
+ * **Uploads.** A sprite whose oamrefresh is set queues its frame's tiles
+ * (the flag is then cleared). The NMI hook sends queued frames oldest first,
+ * each one whole, while they fit its VBlank budget
+ * (oamDynamicSetVBlankBudget()), and keeps the others, in order, for the
+ * next VBlank. A sprite whose frame waits is shown at its new position with
+ * the tiles of its previous frame, complete, until its frame is sent. A
+ * sprite that has just taken a slot (first draw, or a call order that moved
+ * it) shows, for that time, what the slot held before.
  *
  * @param id Index into oambuffer array (0-127)
  * @see @ref perf "Measured frame costs" — what this call costs per frame in five real scenes.
@@ -816,13 +866,46 @@ void oamDynamicSetSize(u16 id, u8 size);
 void oamDynamicDraw(u16 id);
 
 /**
+ * @brief Draws refused by the dynamic engine since oamDynamicInit()
+ *
+ * A draw with no slot of its size left, or past 128 OAM entries in the
+ * frame (see oamDynamicDraw()). 0 on a scene that fits. Wraps at 65536.
+ * Allocated by the sprite_dynamic module.
+ */
+extern u16 oam_dynamic_refused;
+
+/**
+ * @brief Set how many bytes the dynamic engine's NMI hook may send per VBlank
+ *
+ * The hook runs at the start of the NMI, before the OAM DMA, and sends
+ * queued frames while their cost (OAM_DYNAMIC_COST_32 / _16 / _8: the bytes
+ * and the hook's own time) fits this budget; the rest waits for the next
+ * VBlank, in order. oamDynamicInit() sets OAM_DYNAMIC_BUDGET_NTSC, or
+ * OAM_DYNAMIC_BUDGET_PAL on a PAL console: call this after it.
+ *
+ * The budget is the engine's share of the blank. The rest of the NMI (the
+ * OAM DMA, a tilemap flush, the callback) and what the game sends after
+ * WaitForVBlank() (vramQueueFlush()) share the same blank: about 6 000
+ * bytes of it on NTSC (37 lines of 165 bytes), with overscan 15 lines fewer.
+ * Measured on luna (`make bench-slots`): the NTSC default, a 544-byte OAM
+ * DMA and a 288-byte queue flushed after WaitForVBlank() write nothing
+ * outside the blank. A game that sends more there, or turns overscan on,
+ * lowers it; a game with nothing else to send may raise it, and measures.
+ *
+ * @param bytes Budget in bytes; raised to OAM_DYNAMIC_COST_32 if lower (a
+ *              32x32 frame must fit, or it would wait forever)
+ */
+void oamDynamicSetVBlankBudget(u16 bytes);
+
+/**
  * @brief Block until the dynamic-sprite VRAM tile queue is empty.
  *
  * Called once during init, after queueing the starting frame via
  * `oamDynamicDraw` / `oamMetaDrawDyn`, and **before** `setScreenOn`. The
- * NMI auto-flush hook drains up to 7 queue entries per VBlank, so init
- * sequences that enqueue more than that (typical for metasprites with
- * many sub-sprites) need several VBlanks to complete. This helper loops
+ * NMI auto-flush hook sends what fits its VBlank budget each VBlank
+ * (oamDynamicSetVBlankBudget()), so init sequences that enqueue more than
+ * that (typical for metasprites with many sub-sprites) need several
+ * VBlanks to complete. This helper loops
  * `WaitForVBlank()` until the queue is empty and tells the NMI hook to
  * skip the end-of-frame "hide stale sprites" step during the drain so
  * the just-drawn sprites are not pushed off-screen between waits.

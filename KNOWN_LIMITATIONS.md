@@ -258,28 +258,37 @@ and the next two inside it.
 `examples/audio/snesmod_music` does; a shorter echo delay in the tracker
 gives more room. `snesmodLoadModule()` frees every effect: load them after it.
 
-### 🔴 The dynamic sprite engine has no VBlank budget: refresh at most five 32×32 frames
-The engine's NMI hook sends up to seven queued sprite frames (512 bytes each
-at 32×32) before the OAM DMA, whatever time is left in the blank. Measured on
-luna (`make bench-slots`: 16 sprites 32×32, one tilemap row and column queued
-each frame, NTSC): of 140 VBlanks that sent seven frames, all lost VRAM bytes
-and 127 lost OAM bytes (the transfer ran past the blank); all 32 VBlanks that
-sent six lost part of the queued VRAM data; the 46 that sent five lost
-nothing. The PPU drops those writes and nothing reports it.
+### 🟢 The dynamic sprite engine sends a budget per VBlank: a frame may wait
+The engine's NMI hook runs before the OAM DMA and sends queued sprite frames,
+oldest first and each one whole, while their cost fits a byte budget
+(`OAM_DYNAMIC_COST_32` / `_16` / `_8`: the tile bytes plus the hook's own
+time); the others wait, in order, for the next VBlank. The default is four
+32×32 frames on NTSC (`OAM_DYNAMIC_BUDGET_NTSC`), more on PAL. Measured on
+luna (`make bench-slots`: 16 or 18 sprites 32×32 changing frame, a tilemap
+row and column queued and flushed after `WaitForVBlank()` each frame, NTSC
+and PAL): no VRAM or OAM byte written outside the blank.
 
-**Mitigation:** set the refresh flag of at most five 32×32 sprites in one
-frame, and measure on your own scene: the other work of your NMI shares the
-same blank. For sheets that change often, `vramQueuePushSprite()` with fixed
-VRAM slots and a per-VBlank budget lost nothing in the same bench.
+What remains is yours to see: a sprite whose frame waits is shown at its new
+position with the tiles of its previous frame (whole, never half and half),
+for as many VBlanks as the frames queued before it take. And the budget is
+the engine's share of the blank only: the rest of your NMI and what you send
+after `WaitForVBlank()` share the same blank.
 
-### 🔴 The dynamic sprite engine has sixteen 32×32 slots and does not check them
-`oamDynamicDraw()` on a 32×32 sprite takes one slot per call from two
-sixteen-entry tables, with no bound. A seventeenth
-32×32 sprite in the same frame reads past them: it shows the wrong tiles, with
-no diagnostic (measured on luna, `make bench-slots`, 18 sprites).
+**Mitigation:** refresh only the sprites whose frame changed, and spread a
+burst over a few frames if the wait shows. If you send more than a row and a
+column after `WaitForVBlank()`, or turn overscan on (15 lines less of blank),
+lower the budget with `oamDynamicSetVBlankBudget()`; if you send nothing
+else, you may raise it, and measure.
 
-**Mitigation:** draw at most sixteen 32×32 dynamic sprites per frame; draw the
-rest with `oamSet()` on tiles you place yourself.
+### 🟢 The dynamic sprite engine draws at most sixteen 32×32 sprites a frame (refused beyond)
+Its tables hold sixteen 32×32 slots, sixty-four 16×16 and 128 8×8
+(`OAM_DYNAMIC_SLOTS_*`), counted in call order, and the OAM 128 entries. A draw
+past them is not drawn: no OAM entry (the sprite is hidden that frame),
+nothing queued, its refresh flag kept, and `oam_dynamic_refused` counts it.
+
+**Mitigation:** read `oam_dynamic_refused` in a test (0 on a scene that fits);
+draw the sprites that must always show first; draw the rest with `oamSet()`
+on tiles you place yourself.
 
 ## Build-time / linker traps
 

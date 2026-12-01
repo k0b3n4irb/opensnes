@@ -8,9 +8,13 @@ ticks. Reports master cycles per frame by symbol (luna profile, the same
 window for every ROM), how many frames a
 burst took to reach VRAM, every VRAM or OAM write made outside the blank (the
 PPU drops those), and whether every slot ended on the frame asked.
+Past sixteen sprites it also reads how many of the sprites beyond the
+sixteenth are hidden in OAM (`hid_past16`: the dynamic engine has sixteen
+32x32 slots and does not draw the others) and how many of their strips are
+not on the frame asked (`bad_past16`, included in `bad_strips`).
 It gates nothing: a report for a decision.
 
-    python3 devtools/slotbench/run.py [--json OUT]
+    python3 devtools/slotbench/run.py [--json OUT] [--region pal]
 """
 import argparse
 import csv
@@ -56,6 +60,7 @@ GROUPS = {
     "row_col": ("vramQueuePush",),
 }
 VRAM_DATA, OAM_DATA = "2118 2119".split(), "2104"
+REGION = []   # ["--force-region", "pal"] with --region pal
 
 
 def changes(scenario):
@@ -116,7 +121,7 @@ def build(name, scenario):
 
 def profile(luna, rom):
     out = rom.with_suffix(".prof.json")
-    subprocess.run([luna, "profile", str(rom), "--from-frame", str(FROM_FRAME),
+    subprocess.run([luna, "profile", str(rom), *REGION, "--from-frame", str(FROM_FRAME),
                     "--until-frame", str(TO_FRAME), "--out", str(out)],
                    check=True, capture_output=True)
     return json.loads(out.read_text())
@@ -126,10 +131,11 @@ def peeks(luna, rom, n):
     """The bench's counters at END_FRAME, and each slot read back from VRAM."""
     fixed16 = ["bench_frames", "bench_drain_max", "bench_done"]
     tiles = [i * 4 % 16 + (i >> 2) * 0x40 if i < 16 else 0x100 + (i - 16) * 4 for i in range(n)]
-    args = [luna, "state", str(rom), "--no-render", "--until-frame", str(END_FRAME)]
+    args = [luna, "state", str(rom), *REGION, "--no-render", "--until-frame", str(END_FRAME)]
     for label in fixed16:
         args += ["--peek", f"{label}:#2"]
     args += ["--peek", f"slot_want:#{n}"]
+    args += ["--peek", f"oamMemory:#{4 * n}"]
     for t in tiles:
         for strip in range(4):
             args += ["--peek", f"VRAM:{t * 16 + strip * 0x100:x}:#128"]
@@ -142,23 +148,27 @@ def peeks(luna, rom, n):
             if m:
                 data += [int(b, 16) for b in m.group(1).split()]
         blocks.append(bytes(data))
-    assert len(blocks) == len(fixed16) + 1 + 4 * n, len(blocks)
+    assert len(blocks) == len(fixed16) + 2 + 4 * n, len(blocks)
     res = {k: int.from_bytes(blocks[i], "little") for i, k in enumerate(fixed16)}
     want = blocks[len(fixed16)]
-    bad = 0
+    oam = blocks[len(fixed16) + 1]
+    bad = bad_past = 0
     for i in range(n):
         for strip in range(4):
-            data = blocks[len(fixed16) + 1 + i * 4 + strip]
+            data = blocks[len(fixed16) + 2 + i * 4 + strip]
             tag = (0x8000 | want[i] << 2 | strip).to_bytes(2, "little")
             bad += data != tag * 64
+            bad_past += i >= 16 and data != tag * 64
     res["bad_strips"] = bad
+    res["bad_past16"] = bad_past
+    res["hid_past16"] = sum(oam[4 * i + 1] == 240 for i in range(16, n))
     return res
 
 
 def unsafe_writes(luna, rom):
     """Every write to VRAM and OAM over the window, with the beam at that moment."""
     trace = rom.with_suffix(".trace.csv")
-    subprocess.run([luna, "state", str(rom), "--no-render", "--until-frame", str(TO_FRAME),
+    subprocess.run([luna, "state", str(rom), *REGION, "--no-render", "--until-frame", str(TO_FRAME),
                     "--mem-trace", str(trace), "--mem-trace-addr", "2104:2119",
                     "--mem-trace-max", "40000000"], check=True, capture_output=True)
     res = {"vram_lost": 0, "oam_lost": 0, "lost_frames": 0, "last_line": 0, "written": 0}
@@ -203,12 +213,16 @@ def measure(luna, name, scenario):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--json")
+    ap.add_argument("--region", choices=("ntsc", "pal"), default="ntsc",
+                    help="the video standard luna forces (--force-region)")
     args = ap.parse_args()
+    if args.region == "pal":
+        REGION[:] = ["--force-region", "pal"]
     luna = find_luna()
     results = {f"{v}/{s}": measure(luna, v, s) for s in ("mix", "burst") for v in VARIANTS}
     cols = list(next(iter(results.values())))
-    print("variant/scenario".ljust(14), *(c[:9].rjust(9) for c in cols))
+    print("variant/scenario".ljust(14), *(c[:10].rjust(10) for c in cols))
     for k, r in results.items():
-        print(k.ljust(14), *(str(r[c]).rjust(9) for c in cols))
+        print(k.ljust(14), *(str(r[c]).rjust(10) for c in cols))
     if args.json:
         Path(args.json).write_text(json.dumps(results, indent=1) + "\n")

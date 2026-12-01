@@ -146,8 +146,9 @@ moments.
 
 - The NMI handler's call to `oamDynamicNmiFlush` costs 25 cycles when
   the engine is idle. **Documented in `templates/crt0.asm`.**
-- `oamVramQueueUpdate` flushes up to 7 sprite tiles per call.
-  **Documented in `lib/source/sprite_dynamic.asm`.**
+- The dynamic engine's NMI hook sends queued sprite frames while they fit
+  a byte budget per VBlank, and keeps the rest for the next one.
+  **Documented in `lib/include/snes/sprite.h` (`oamDynamicSetVBlankBudget`).**
 - VBlank DMA budget is ~4 KB. Tilemap pages are split across multiple
   VBlanks when bigger. **Documented in `KNOWN_LIMITATIONS.md`.**
 

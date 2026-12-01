@@ -1,0 +1,29 @@
+# The dynamic sprite engine at its limits (main.c): eighteen 32x32 sprites
+# changing frame every second frame, a row and a column pushed to the VRAM
+# queue every frame. The NMI hook must send only what fits its VBlank budget
+# (no VRAM byte outside the blank) and keep the rest queued in order (every
+# slot ends on the frame asked: r_bad = 0); sprites 17 and 18 have no 32x32
+# slot and are not drawn (r_hid = 2, counted by oam_dynamic_refused). Then one
+# frame of 66 sprites 16x16 and 70 of 8x8: 2 refused for want of a 16x16 slot,
+# 6 past the 128 OAM entries (r_refused2 = 8), the OAM table intact (r_oam = 0).
+# Before the fix (built with -DDYN_BEFORE_FIX, which leaves the counters
+# unread): 27 241 VRAM bytes outside the blank, r_bad = 1, r_hid = 0, r_oam = 30.
+rom = "dyn_budget.sfc"
+frames = 1100
+
+[asserts]
+wdm_empty = true
+
+[asserts.dma]
+unsafe_writes = 0
+
+[asserts.values]                 # u16, little-endian
+"r_done" = 0xC0DE
+"r_bad" = 0
+"r_hid" = 2
+"r_frames" = { le = 300, width = 2 }       # the queue drains: no entry stuck
+"r_refused1" = { ge = 2, width = 2 }     # oam_dynamic_refused after the 32x32 part
+"r_refused2" = 8
+"r_oam" = 0
+"r_budget0" = 3640                # OAM_DYNAMIC_BUDGET_NTSC, set by oamDynamicInit
+"r_budget1" = 910                 # oamDynamicSetVBlankBudget(100) raised to OAM_DYNAMIC_COST_32

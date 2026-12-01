@@ -43,7 +43,9 @@ at 5 per VBlank and with FlushUntil), nothing lost on the fixed rows.
   entries left takes time after the blank, which the first version of this
   bench counted as lateness. The trace is the oracle.
 
-## Open
+## The two defects, fixed (2026-12-01)
 
-The two defects of the dynamic engine are in
-`.claude/notes/status/silent_defects_log.md`. Neither is fixed by this lot.
+The two defects of the dynamic engine (`silent_defects_log.md`) are fixed:
+a byte budget per VBlank in the NMI hook, a ring queue, and a bound on every
+draw. Before and after, with this bench: `dynamic_sprite_budget.md`. The
+rows above are the measure of 2026-10-31 and stay as they were taken.

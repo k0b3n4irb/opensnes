@@ -11,7 +11,7 @@ median 3, p90 10, max 18) and `burst` (all change at once every 32 ticks).
 
 | Variant | What runs |
 |---|---|
-| `dyn16`, `dyn18` | `oamDynamic32Draw`, drained by the NMI hook |
+| `dyn16`, `dyn18` | `oamDynamic32Draw`, drained by the NMI hook within its VBlank budget |
 | `fix16`, `fix18` | a C loop (`slotsUpdate`), `vramQueuePushSprite`, `oamSet`; 5 frames per VBlank |
 | `fix18a` | the same decision in assembly (`slots.asm`): what a module's loop would cost |
 | `fix18u` | as `fix18`, push budget of 9 frames, `vramQueueFlushUntil(258)` |
@@ -23,5 +23,10 @@ them in the dynamic engine; `dyn_nmi` its NMI work, sends included; `flush` the
 queue's sends. Then `bench_dra…` is the longest run of frames with something
 unsent, `bad_strip` the VRAM strips that did not end on the frame asked, and
 `vram_lost` / `oam_lost` / `lost_frames` the bytes written outside the blank, from
-luna's memory trace: the PPU drops those. Findings and their reading:
+luna's memory trace: the PPU drops those. Past sixteen sprites, `bad_past16`
+counts the bad strips of sprites 17 and up (included in `bad_strip`) and
+`hid_past16` those of them hidden in OAM: the dynamic engine has sixteen 32x32
+slots and does not draw the others, so `dyn18` reads 8 and 2 there.
+`python3 devtools/slotbench/run.py --region pal` runs the same ROMs as PAL
+(`--force-region pal`). Findings and their reading:
 `.claude/notes/tech/fixed_slot_sprites.md`.
