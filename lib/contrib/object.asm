@@ -2414,7 +2414,38 @@ objLoadObjects:
     pha
     plb
 
+    ; The table is copied whole, (OB_MAX*5+1)*2 bytes whatever its length,
+    ; into objtmpbuf (bank $7E). The console cannot DMA from WRAM into the
+    ; WRAM data port ($2180): with a source in WRAM nothing is written and
+    ; the loop below would read the previous table, or zeros. So a table in
+    ; WRAM is copied by the CPU with MVN: banks $7E and $7F each have
+    ; theirs, and the low mirror (bank $00-$3F / $80-$BF, address below
+    ; $2000: plain C RAM) is read through $7E, the same bytes, so that the
+    ; fixed-size read past a short table stays in WRAM instead of reaching
+    ; the I/O registers at $2100+. Any other source (ROM, SRAM) keeps the
+    ; DMA. The pointer is a 4-byte slot since A6: address at 10,s, bank at
+    ; 12,s.
     rep #$20
+    .ACCU 16
+    lda 10,s                                ; sourceO addr (param 1)
+    cmp.w #$2000                            ; carry set: not in the low mirror
+    sep #$20
+    .ACCU 8
+    lda 12,s                                ; sourceO bank (param 1, high word)
+    bcs +
+    bit #$40
+    bne +                                   ; banks $40-$7F / $C0-$FF: no mirror
+    lda #$7E                                ; the low mirror, read through $7E
++
+    .ACCU 8
+    cmp #$7E
+    beq _oil_mvn7e
+    cmp #$7F
+    beq _oil_mvn7f
+
+    sta.l $4304                             ; not WRAM: DMA to WMDATA
+    rep #$20
+    .ACCU 16
     lda 10,s                                ; sourceO addr (param 1)
     sta.l $4302
     lda #(OB_MAX*5)+1
@@ -2424,21 +2455,40 @@ objLoadObjects:
     sty $2181
 
     sep #$20
+    .ACCU 8
     lda #$7e
     sta.l $2183
-    ; The pointer is a 4-byte slot since A6: address at 10,s, bank at 12,s.
-    ; This used to force $00, which happened to work only while the object
-    ; table lived in bank $00 — ASSET_SECTION data (banks 7-1 by design)
-    ; would have loaded garbage. Fixed 2026-09-18.
-    lda 12,s                                ; sourceO bank (param 1, high word)
-    sta.l $4304
     ldx #$8000
     stx $4300
 
     lda #$01
     sta $420B
+    bra _oil_copied
 
+_oil_mvn7e:
+    rep #$30
+    .ACCU 16
+    .INDEX 16
+    lda 10,s                                ; sourceO addr (param 1)
+    tax
+    ldy #objtmpbuf.w
+    lda #((OB_MAX*5)+1)*2-1                 ; MVN moves A + 1 bytes
+    mvn $7E, $7E                            ; WLA-DX: mvn src_bank, dst_bank
+    bra _oil_copied
+
+_oil_mvn7f:
+    rep #$30
+    .ACCU 16
+    .INDEX 16
+    lda 10,s                                ; sourceO addr (param 1)
+    tax
+    ldy #objtmpbuf.w
+    lda #((OB_MAX*5)+1)*2-1
+    mvn $7F, $7E
+
+_oil_copied:
     sep #$20
+    .ACCU 8
     lda #$7e
     pha
     plb

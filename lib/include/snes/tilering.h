@@ -67,18 +67,27 @@
  *
  * Two ways to send the characters:
  * - **staging** (a buffer given): the frame's new characters are copied to
- *   it, one DMA from ROM to WRAM per run of consecutive characters, outside
- *   VBlank; the queue then holds one entry per run of consecutive SLOTS,
- *   usually one or two;
+ *   it, outside VBlank, one copy per run of consecutive characters: a DMA
+ *   from ROM (or SRAM), or a CPU copy from RAM (see the note below); the
+ *   queue then holds one entry per run of consecutive SLOTS, usually one or
+ *   two;
  * - **direct** (no buffer, `staging` NULL): one queue entry per run of
  *   characters consecutive both in ROM and in the ring. No copy and no RAM,
  *   but in VBlank each entry costs VRAM_QUEUE_ENTRY_COST more.
  *
- * @note The staging copy is a DMA made during the picture: the CPU stops for
- *       its length (about 256 master cycles a character, one transfer per run
- *       of consecutive characters), and an H or V IRQ due meanwhile is served
- *       late. A game with raster IRQ gives no staging buffer, or allows for
- *       the delay.
+ * @note The staging copy from ROM is a DMA made during the picture: the CPU
+ *       stops for its length (about 256 master cycles a character, one
+ *       transfer per run of consecutive characters), and an H or V IRQ due
+ *       meanwhile is served late. A game with raster IRQ gives no staging
+ *       buffer, or allows for the delay.
+ * @note The characters may be in RAM (`char_parts` pointing into plain C
+ *       RAM, `FAR` RAM or bank $7F: a game that unpacks them). The console
+ *       cannot DMA from RAM into RAM, so in staging mode those are copied by
+ *       the CPU (`mvn`, which an IRQ may interrupt): measured on luna, about
+ *       1,700 master cycles a character plus about 2,400 a run, against
+ *       about 256 a character by DMA from ROM. Direct mode sends them from
+ *       RAM to VRAM by DMA, at the ROM cost. A part in RAM must hold its
+ *       characters for as long as the map is shown.
  * @note No HDMA on DMA channel 0 with this module, in either mode: the
  *       staging copy, tileRingFill() and vramQueueFlush() all rewrite that
  *       channel's registers. HDMA goes on channels 1-6 (snes/hdma.h).
@@ -112,7 +121,7 @@
 typedef struct {
     const u8 *header;               /**< .trh: sizes, window, worst figures */
     const u8 *charpal;              /**< .tpl: one byte a character, palette << 2 */
-    const u8 *const *char_parts;    /**< the characters, 1,024 (32 KB) a part */
+    const u8 *const *char_parts;    /**< the characters, 1,024 (32 KB) a part, in ROM or RAM */
     const u8 *const *map_parts;     /**< the map, whole rows, 32 KB at most a part */
 } TileRingMap;
 

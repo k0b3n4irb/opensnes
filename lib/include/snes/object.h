@@ -301,7 +301,16 @@ void objKillAll(void);
  * Table format: [x:u16, y:u16, type:u16, minx:u16, maxx:u16]... terminated by 0xFFFF.
  * Calls each type's init function for every object loaded.
  *
- * @param sourceO Pointer to object data table
+ * The table is first copied whole into the engine's buffer: 802 bytes
+ * (80 entries and the terminator) whatever its length, so the bytes after
+ * a short table are read too and ignored. It may be in ROM (opensnes-level's
+ * `.o16`) or built at run time in RAM: plain C RAM, `FAR` RAM or bank $7F.
+ * From ROM the copy is a DMA (about 6,400 master cycles); from RAM it is
+ * done by the CPU (`mvn`, about 43,000), since the console cannot DMA from
+ * RAM into RAM. A table in plain C RAM is read through bank $7E, the same
+ * bytes, so the read past its end stays in RAM.
+ *
+ * @param sourceO Pointer to object data table (any bank)
  */
 void objLoadObjects(const u8 *sourceO);
 

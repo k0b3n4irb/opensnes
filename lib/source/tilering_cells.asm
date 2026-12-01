@@ -494,3 +494,68 @@ tileRingLoad:
     rtl
 
 .ENDS
+
+;------------------------------------------------------------------------------
+; void tileRingCopyRam(const u8 *src, u8 FAR *dst, u16 len)
+;   6,s len  8,s dst  12,s src   (after php, phb)
+; The staging copy of characters held in WRAM (tilering.c, copy_flush): the
+; console cannot DMA from WRAM into the WRAM data port ($2180), so these go
+; by MVN, 7 cycles a byte. src is in bank $7E or $7F, or in the low mirror
+; (bank $00-$3F / $80-$BF below $2000, plain C RAM), read through $7E, the
+; same bytes; dst is the staging buffer, in $7E or $7F. MVN takes its banks
+; as immediates: one MVN per pair of banks. len is 1 or more; neither range
+; crosses the end of its bank. The WRAM port is not touched.
+;------------------------------------------------------------------------------
+.SECTION ".text.tileRingCopyRam" SUPERFREE
+
+tileRingCopyRam:
+    php
+    phb
+    rep #$30
+    .ACCU 16
+    .INDEX 16
+    lda 12,s                ; src
+    tax
+    cmp.w #$2000            ; carry set: not in the low mirror
+    sep #$20
+    .ACCU 8
+    lda 14,s                ; src (bank)
+    bcs +
+    bit #$40
+    bne +                   ; banks $40-$7F / $C0-$FF: no mirror
+    lda #$7E                ; the low mirror, read through $7E
++
+    .ACCU 8
+    lsr a                   ; carry: the source is in $7F
+    lda 10,s                ; dst (bank)
+    rep #$20                ; (rep, lda, tay and dec keep the carry)
+    .ACCU 16
+    bcs @src7f
+    lsr a                   ; carry: the destination is in $7F
+    lda 8,s                 ; dst
+    tay
+    lda 6,s                 ; len
+    dec a                   ; MVN moves A + 1 bytes
+    bcs @d7e7f
+    mvn $7E, $7E            ; WLA-DX: mvn src_bank, dst_bank
+    bra @done
+@d7e7f:
+    mvn $7E, $7F
+    bra @done
+@src7f:
+    lsr a
+    lda 8,s                 ; dst
+    tay
+    lda 6,s                 ; len
+    dec a
+    bcs @d7f7f
+    mvn $7F, $7E
+    bra @done
+@d7f7f:
+    mvn $7F, $7F
+@done:
+    plb
+    plp
+    rtl
+
+.ENDS

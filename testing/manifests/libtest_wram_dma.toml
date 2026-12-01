@@ -1,0 +1,27 @@
+# Library copies whose source is in WRAM (2026-12-01). The console cannot
+# DMA from WRAM to the WRAM data port ($2180): nothing is written.
+# objLoadObjects() loads tables in ROM, plain C RAM, FAR RAM and bank $7F:
+# three init calls each, with the table's values. The tilering staging copy
+# takes part 1 of the characters from the same four places, mixed with part
+# 0 in ROM within a frame; every character's slot is read back from VRAM.
+# Scenario order in each block: ROM (the control), plain RAM, FAR, $7F.
+# Negative control (the library before the fix): see the commit message.
+rom = "../fixtures/libtests_wram_dma/libtest_wram_dma.sfc"
+frames = 240
+
+[asserts.values]
+r_done = 0xD0E5
+
+[asserts.blocks]
+# u16 per scenario, little-endian
+r_ob_bad       = "0000000000000000"
+r_ob_calls     = "0300030003000300"
+r_tr_fill_bad  = "0000000000000000"   # first screen, direct mode (DMA to VRAM)
+r_tr_bad       = "0000000000000000"   # columns 4-7, through the staging buffer
+r_tr_stage_bad = "0000000000000000"
+r_tr_missing   = "0000000000000000"
+r_tr_starved   = "0000000000000000"
+r_tr_refused   = "0000000000000000"
+
+[asserts.dma]
+unsafe_writes = 0

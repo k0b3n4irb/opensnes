@@ -219,9 +219,16 @@ void dmaCopyOam(const u8 *source, u16 size);
  * API since 2026-10-05; a six-argument call no longer compiles, see
  * docs/UPGRADING.md). A channel above 7 is refused.
  *
+ * @warning To the WRAM data port (`destReg` 0x80, `$2180`) the source must
+ *          not be in WRAM (plain C RAM, `FAR` RAM, bank $7F): the console
+ *          cannot DMA from WRAM to that port, and nothing is written, with
+ *          no error. Copy RAM to RAM with the CPU (memcpy() of
+ *          snes/string.h).
+ *
  * @param channel DMA channel (0-7)
  * @param mode DMA mode byte (DMAP: transfer pattern, direction, fixed source)
- * @param src Source, in any bank (ROM, bank $7E RAM, FAR data)
+ * @param src Source, in any bank (ROM, bank $7E RAM, FAR data; not WRAM
+ *            when the destination is the WRAM port)
  * @param destReg Destination B-bus register (the low byte of $21xx)
  * @param size Transfer size in bytes (0 = 65536)
  *

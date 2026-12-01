@@ -33,6 +33,7 @@ u16 tileRingCellsIn(const u16 *src, u16 stride, u16 n, u16 *dst);
 void tileRingCellsOut(const u16 *src, u16 stride, u16 n);
 void tileRingCellsFix(u16 *dst, u16 m);
 u16 tileRingLoad(u16 *dst, u16 m);
+void tileRingCopyRam(const u8 *src, u8 FAR *dst, u16 len);
 u16 FAR *tr_hot_char_of;
 u16 tr_hot_slots, tr_hot_cursor, tr_hot_starved;
 u16 tr_hot_load_c[64], tr_hot_load_s[64];
@@ -53,7 +54,7 @@ static u16 g_chr_vram, g_filling;
 static u16 g_staged, g_run_slot, g_run_len, g_run_src, g_copy_char, g_copy_len;
 static u16 g_new_chars, g_entries, g_refused;
 
-/* the bytes of character c in ROM */
+/* the bytes of character c (ROM, or RAM for a game that unpacks them) */
 static const u8 *char_src(u16 c)
 {
     return g_char_parts[c >> 10] + ((c & 1023) << 5);
@@ -76,17 +77,40 @@ static void push(const u8 *src, u16 addr, u16 size, u16 step)
         g_refused++;
 }
 
-/* the staging copy: what is gathered in g_copy_char / g_copy_len goes to WRAM */
+/* characters held in WRAM: the CPU copies them to the staging buffer, then
+ * the WRAM port is moved past them for the next DMA of the frame. Apart
+ * from copy_flush() so that its ROM path keeps no stack frame. */
+__attribute__((noinline)) static void copy_ram(const u8 *src, u16 n)
+{
+    u32 dst = (u32)(g_staging + ((g_staged - g_copy_len) << 5));
+    tileRingCopyRam(src, (u8 FAR *)dst, n);
+    TR_WMADD = (u16)dst + n;
+    TR_WMADDH = (u8)(dst >> 16) & 1;
+}
+
+/* the staging copy: what is gathered in g_copy_char / g_copy_len goes to
+ * WRAM, by DMA to the WRAM port from ROM or SRAM. The console cannot DMA from
+ * WRAM to that port (nothing is written), so characters held in WRAM (bank
+ * $7E or $7F, or plain C RAM: banks $00-$3F / $80-$BF below $2000) go by
+ * copy_ram(). A run never spans two parts (stage()): one test a run. */
 static void copy_flush(void)
 {
     u32 far;
+    u8 bank;
     if (!g_copy_len)
         return;
     far = (u32)char_src(g_copy_char);
-    TR_A1T0 = (u16)far;
-    TR_A1B0 = (u8)(far >> 16);
-    TR_DAS0 = g_copy_len << 5;
-    TR_MDMAEN = 1;
+    bank = (u8)(far >> 16);
+    if ((bank & 0xFE) == 0x7E) {
+        copy_ram((const u8 *)far, g_copy_len << 5);     /* bank $7E or $7F */
+    } else if ((u16)far < 0x2000 && !(bank & 0x40)) {
+        copy_ram((const u8 *)far, g_copy_len << 5);     /* the low mirror */
+    } else {
+        TR_A1T0 = (u16)far;
+        TR_A1B0 = bank;
+        TR_DAS0 = g_copy_len << 5;
+        TR_MDMAEN = 1;
+    }
     g_copy_len = 0;
 }
 
