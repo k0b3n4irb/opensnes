@@ -314,6 +314,14 @@ vertical blank of 50,468 on NTSC and 118,668 on PAL, the NMI handler's
 about 100,000 master cycles for a frame that crosses a column, up to
 280,000 for a diagonal into new characters (an NTSC frame is 357,366).
 
+**Count your frame before taking the module.** A game that does not have
+that much time left in its busiest frames drops frames. When the map is
+fixed and the camera's path is known at build time (a course scrolling along
+one axis, say), a build script can give each character a VRAM slot for as long
+as it is in view, and the console only makes the transfers. `tilering` is for
+the case where that cannot be computed ahead: free movement in eight
+directions. It has no such precomputed mode.
+
 ## VBlank Timing
 
 The PPU reads the scroll registers (`BG1HOFS`, `BG1VOFS`, etc.) as it renders, so a value written during HBlank is in force for the next line — that is what the HDMA parallax pattern above relies on (the references we hold do not pin the exact point inside a scanline where a write starts to count). An *unsynchronised* CPU write lands partway down the picture: the top of the frame shows the old scroll, the bottom the new one, visible as a one-frame tear.

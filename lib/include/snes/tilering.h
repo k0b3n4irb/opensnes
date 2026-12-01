@@ -65,6 +65,15 @@
  * speed. No budget is imposed: a game that wants a cap tests
  * vramQueueCost() before the flush, or moves the camera less.
  *
+ * **Before taking it, count the frame.** The work outside the blank is about
+ * 100,000 master cycles for a frame that crosses a column and up to 280,000
+ * for a diagonal into new characters, out of 357,366 on NTSC (measured on
+ * `scrolling/tile_ring`). A game that does not have that much left in its
+ * busiest frames drops frames. When the map is fixed and the camera's path is
+ * known at build time, computing there which slot each character takes leaves
+ * only transfers for the console; this module is for the other case (free
+ * movement in eight directions). It has no such precomputed mode.
+ *
  * Two ways to send the characters:
  * - **staging** (a buffer given): the frame's new characters are copied to
  *   it, outside VBlank, one copy per run of consecutive characters: a DMA
