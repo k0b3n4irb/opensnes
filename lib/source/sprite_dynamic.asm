@@ -76,6 +76,8 @@
 .EQU OBJ_SPRITE8            4           ; 8x8 sprite identifier
 
 .EQU OBJ_SIZE16_L32         3           ; Size index (matches C header), NOT register value
+.EQU OBJ_SIZE16_L64         4           ; 16x16 small, 64x64 large
+.EQU OBJ_SIZE32_L64         5           ; 32x32 small, 64x64 large
 .EQU OBJ_QUEUELIST_SIZE     128         ; Max queue entries
 .EQU DYN_QUEUE_BYTES        768         ; 128 entries * 6 bytes: the ring's size
 
@@ -323,7 +325,10 @@ oamInitDynamicSprite:
     ; because OpenSNES's oamInit resets OBJSEL
     jsl oamInit
 
-    ; Set 16x16 sprite VRAM address based on size configuration
+    ; Set 16x16 sprite VRAM address based on size configuration: 16x16 is the
+    ; small half of OBJ_SIZE16_L32 and OBJ_SIZE16_L64 (spr1, second name
+    ; table), the large half of OBJ_SIZE8_L16 (spr0). Until 2026-12-01 only
+    ; OBJ_SIZE16_L32 took spr1: OBJ_SIZE16_L64's 16x16 was drawn large.
     ; MUST be AFTER oamInit — oamInit's C code may clobber spr16addrgfx
     rep #$20
     .ACCU 16
@@ -333,6 +338,8 @@ oamInitDynamicSprite:
     .ACCU 8
     lda 10,s                        ; oamsize (arg5)
     cmp #OBJ_SIZE16_L32
+    beq +
+    cmp #OBJ_SIZE16_L64
     beq +
     rep #$20
     .ACCU 16
@@ -890,6 +897,10 @@ _vqu_done:
 ;
 ; Draw a 32x32 sprite using the dynamic engine.
 ; Queues graphics for VRAM upload if oamrefresh is set.
+; 32x32 is the large half of OBJ_SIZE8_L32 and OBJ_SIZE16_L32 (spr0, slots
+; on oamnumberspr0, size bit 1) and the small half of OBJ_SIZE32_L64 (spr1,
+; slots on oamnumberspr1, tiles of the second name table, size bit 0).
+; Until 2026-12-01 it was always drawn large, OBJ_SIZE32_L64 included.
 ;
 ; Stack (after PHP/PHB/PHX/PHY = 8 bytes):
 ;   10,s = id (index into oambuffer)
@@ -918,15 +929,24 @@ oamDynamic32Draw:
     pha
     plb
 
-    ; A 32x32 slot left (16, the entries of lkup32idT / lkup32idB) and an
+    ; A 32x32 slot left (16, the entries of lkup32idT / lkup32idB, on the
+    ; small counter under OBJ_SIZE32_L64, the large one otherwise) and an
     ; OAM entry left? Otherwise the sprite is not drawn (DYN_REFUSE).
+    lda.l oam_dynamic_size_mode
+    cmp #OBJ_SIZE32_L64
+    beq +
     DYN_SLOT_CHECK oamnumberspr0, DYN_SLOTS_32, _o32d_refuse
+    bra ++
++   DYN_SLOT_CHECK oamnumberspr1, DYN_SLOTS_32, _o32d_refuse
+++:
 
     ; Check if graphics need refresh
     sep #$20
     .ACCU 8
     lda.w oambuffer+OAM_REFRESH,y
-    beq _o32d_no_refresh
+    bne +
+    jmp _o32d_no_refresh            ; out of a branch's reach
++:
     ; Queue full (128 entries, 768 bytes)? Leave the refresh flag set and try
     ; again next frame. Until 2026-10-03 the index advanced without a bound
     ; and the 129th entry overwrote .dynamic_sprite_state, index included.
@@ -954,8 +974,16 @@ oamDynamic32Draw:
     ; Add to queue
     DYN_QUEUE_SLOT                  ; X = the next free entry of the ring
 
-    ; Get VRAM destination for this sprite slot
+    ; Get VRAM destination for this sprite slot: small (OBJ_SIZE32_L64) in
+    ; the spr1 area, large in the spr0 area
     phx
+    sep #$20
+    .ACCU 8
+    lda.l oam_dynamic_size_mode
+    cmp #OBJ_SIZE32_L64
+    rep #$20
+    .ACCU 16
+    beq _o32d_small_dest
     lda.w oamnumberspr0
     asl a
     tax
@@ -963,6 +991,16 @@ oamDynamic32Draw:
     plx
     clc
     adc.w spr0addrgfx                 ; Add base VRAM address
+    bra _o32d_store_dest
+_o32d_small_dest:
+    lda.w oamnumberspr1
+    asl a
+    tax
+    lda.l lkup32idB,x               ; VRAM block address
+    plx
+    clc
+    adc.w spr1addrgfx
+_o32d_store_dest:
     sta.l oamQueueEntry+3,x         ; Store VRAM dest in queue
 
     lda.w sprit_val2                  ; Source address
@@ -977,8 +1015,13 @@ oamDynamic32Draw:
 
 _o32d_no_refresh:
     ; Update OAM buffer with sprite position/attributes
+    sep #$20
+    .ACCU 8
+    lda.l oam_dynamic_size_mode
+    cmp #OBJ_SIZE32_L64
     rep #$20
     .ACCU 16
+    beq _o32d_small
     lda.w oamnumberspr0
     asl a
     tax
@@ -990,6 +1033,20 @@ _o32d_no_refresh:
     ; line); the size is large.
     DYN_PACK_TAIL 1
     inc.w oamnumberspr0             ; Next 32x32 slot
+    bra _o32d_inc_frame
+_o32d_small:
+    ; Small 32x32 (OBJ_SIZE32_L64): the tile in the second name table, the
+    ; size bit 0
+    lda.w oamnumberspr1
+    asl a
+    tax
+    lda.l lkup32idT,x
+    ora.w #$0100                    ; second name table
+    ldx.w oamnumberperframe
+    sta.w oamMemory+2,x
+    DYN_PACK_TAIL 0
+    inc.w oamnumberspr1
+_o32d_inc_frame:
     txa
     clc
     adc.w #$0004                    ; Next OAM entry

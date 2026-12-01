@@ -938,7 +938,9 @@ void oamDynamicDrainQueue(void);
  *
  *   - `OBJ_SMALL` → small half of the size pair, with `OBJ_NAMETABLE_HIGH`
  *     ORed into the attribute byte so the tile id reaches the second name
- *     table (where small dynamic tiles live in modes 0/1/3).
+ *     table, where the small dynamic tiles live (uploaded at `vramSmall`,
+ *     size bit 0) in every size pair: 8x8 in modes 0-2, 16x16 in modes 3
+ *     and 4, 32x32 in mode 5.
  *   - `OBJ_LARGE` → large half of the size pair.
  *
  * Replaces the legacy trio `oamMetaDrawDyn{8,16,32}`. The pixel size is
