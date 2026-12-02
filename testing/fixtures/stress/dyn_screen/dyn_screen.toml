@@ -1,0 +1,21 @@
+# The dynamic sprite engine on the screen under OBJ_SIZE16_L64 then
+# OBJ_SIZE32_L64 (main.c): dyn_sizes reads OAM and the queue, this reads
+# what the PPU draws. Verified by eye on luna screenshots (2026-12-02):
+# frame 40 a red 16x16 square at (32,100), frame 120 a red 32x32 square at
+# the same place; no green (the 64x64 large half is skipped by the engine,
+# sprite.h). OBSEL is size << 5 with name base 0 (the second name table at
+# word $1000, where vramSmall points).
+rom = "dyn_screen.sfc"
+frames = 120
+
+[asserts.values]
+r_done = 0xC0DE
+
+[[checkpoint]]                       # phase 1, OBJ_SIZE16_L64: red 16x16
+at_frame = 40
+fbhash = "a7dee96e32c27d25"
+[checkpoint.ppu]
+obsel = 0x80                         # size 4 << 5
+
+[asserts]
+fbhash = "404789dd9b7e8b25"          # phase 2, OBJ_SIZE32_L64: red 32x32
