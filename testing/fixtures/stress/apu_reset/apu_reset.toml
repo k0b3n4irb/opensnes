@@ -1,0 +1,35 @@
+# apuReset() and the IPL waits of the apu module (main.c). A program that
+# polls for the request goes back to the IPL in a frame or two, after its
+# release and echo fade; one that never polls costs the whole bound
+# (8 x 65 536 polls, at least 1.6 s) and apuReset() returns 1; on the APU
+# left in that state apuWaitBoot(), apuUpload() and apuExecute() return 1
+# instead of hanging. On the library before 2026-12-02 the ROM hung in the
+# fourth step and r_done was never written. The sound of the swaps is read by
+# testing/audio_faults.py.
+rom = "apu_reset.sfc"
+frames = 400                     # r_done is written near frame 300
+
+[asserts]
+wdm_empty = true
+
+[asserts.values]                 # u16, little-endian
+"r_done" = 0xC0DE
+"r_boot" = 0
+"r_start1" = 0
+"r_reset1" = 0
+"r_reset1_frames" = { le = 2, width = 2 }
+"r_start2" = 0
+"r_reset2" = 0
+"r_start_dead" = 0
+"r_reset_dead" = 1
+# The bounds, in frames counted by the NMI. This ROM is SlowROM (82 master
+# cycles a poll, plus refresh and the NMIs): measured 125, 15, 16, 15. The
+# floors are the FastROM figure (66 master cycles a poll: 8 passes 1.61 s,
+# one pass 0.20 s); the same ROM built USE_FASTROM=1 measured 101, 12, 13, 12.
+"r_reset_dead_frames" = { ge = 96, le = 140, width = 2 }
+"r_boot_dead" = 1
+"r_boot_dead_frames" = { ge = 12, le = 20, width = 2 }
+"r_upload_dead" = 1
+"r_upload_dead_frames" = { ge = 12, le = 20, width = 2 }
+"r_execute_dead" = 1
+"r_execute_dead_frames" = { ge = 12, le = 20, width = 2 }

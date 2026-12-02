@@ -54,7 +54,7 @@ STRIP ?= strip
 # spelled them out in three places and each list was a different subset.
 FIXTURES_LIB      := libtests libtests_fx libtests_dsp1 libtests_hirom libtests_gsu libtests_snesmod libtests_sa1_sram libtests_aram libtests_dma_channels libtests_console_blank libtests_region libtests_region_pal libtests_bigrom libtests_rng_preinit libtests_ispal_preinit libtests_wram_dma
 FIXTURES_COMPILER := a6_farptr a7_32bit assoc_widen b2_far_ram bswap c_features const_div debug_channel digit_asset digit_stem discard_assets discard_define d_quals eq_swap far_bank7f farptr_dp inline_label_cut jump_table leaf_frame leaf_split link_namespace static_dup
-FIXTURES_STRESS   := hwmath ppumul openbus bcd sprite_overflow rt32_nmi wait_race koff_hold audio_done audio_nmi audio_note audio_queue race_sweep timing_probe string_block string_nmi world_place dyn_budget dyn_sizes dyn_screen
+FIXTURES_STRESS   := hwmath ppumul openbus bcd sprite_overflow rt32_nmi wait_race koff_hold audio_done audio_nmi audio_note audio_queue race_sweep timing_probe string_block string_nmi world_place dyn_budget dyn_sizes dyn_screen apu_reset
 # Examples that left the corpus in the 1.0 review (2026-10-15) and keep the
 # manifests that read them: twins of PVSnesLib examples, library coverage.
 FIXTURES_RETIRED  := tiled metasprite snesmod_music_large mode6 sa1_hello sa1_save superfx_hello superfx_save
@@ -297,6 +297,10 @@ tests: test-compiler
 	@# --audio-out, gaps review R6): a changed hash means "the sound
 	@# changed, go listen" — the only audio oracle beyond driver liveness.
 	@python3 testing/audio_regress.py
+	@# The sound judged, not hashed: ROMs written so that any gap, click,
+	@# saturation or voice cut luna audio-check finds is a defect (2026-12-02:
+	@# the apuReset() swap, which muted the DSP 10 SPC700 cycles after its key-off).
+	@python3 testing/audio_faults.py
 	@# The interrupt gate: a NMI forced before EVERY instruction of the 32-bit helpers must not change a result
 	@# (luna race-sweep; skipped, loudly, while the pinned luna lacks it). Seen failing 2026-11-10 on the tree before 76adcdb0:
 	@# 135 of 141 addresses of the multiply, 193 of 206 of the divide; 0 of 353 now.

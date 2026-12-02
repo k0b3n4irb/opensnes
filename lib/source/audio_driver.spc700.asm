@@ -135,6 +135,21 @@ main_loop:
     beq main_loop       ; 0 = idle
     cmp a, ZP_LAST_CMD
     beq main_loop       ; input latch still holds the handled command
+    ; A new byte: take it only if the next read agrees. A port read while
+    ; the CPU writes it can return a wrong value (snesdev wiki, Errata,
+    ; S-SMP: "read twice and only proceed when two subsequent reads have
+    ; the same value"; fullsnes and anomie give the S-CPU side as the OR of
+    ; the old and new values, and fullsnes says "possibly the same thing
+    ; happens the other way around, but the details are unknown"). This
+    ; read is the one place where the value seen is the value used: if
+    ; this side ORs too, (seq 1 | VVOL) $44 OR (seq 2 | KOFF) $83 is $C7,
+    ; a VGAIN that nobody sent. 5 cycles, once per command; the idle
+    ; loop and the stale-latch loop above do not pay them. The waits of
+    ; cmd_load need no second read: each one waits for the one value the
+    ; CPU writes next on $F4 (its data on $F5-$F7 is written before), so a
+    ; read that sees it, wrong or right, lands on that very write.
+    cmp a, $F4
+    bne main_loop
 
     ; latch command + params (params were written BEFORE the command
     ; byte on the CPU side, so they are stable now)

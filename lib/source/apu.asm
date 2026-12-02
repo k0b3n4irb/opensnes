@@ -17,6 +17,9 @@
 
 .include "memmap.inc"
 
+; apuReset(): passes of 65 536 polls its three waits share (see apuReset)
+.DEFINE APU_RESET_PASSES 8
+
 .SECTION ".apu_asm" SUPERFREE
 
 ;------------------------------------------------------------------------------
@@ -25,7 +28,10 @@
 ; Waits until the IPL ROM signals readiness ($AA on IO0, $BB on IO1).
 ; Call once after reset (consoleInit does NOT do this), and again after
 ; re-running the boot ROM. Returns 0 when the IPL answered, 1 when it did
-; not within about 65 536 polls (some 400 000 master cycles, seven frames):
+; not within 65 536 polls (at least 0.2 s: 66 master cycles a poll from
+; FastROM, 82 from SlowROM; 15 frames measured on luna from SlowROM by
+; testing/fixtures/stress/apu_reset — this line said "seven frames" until
+; 2026-12-02, a figure nothing had measured):
 ; the IPL is not running — a driver already is, or the SPC700 is dead —
 ; and the old unbounded loop (until 2026-10-03) hung the CPU for ever,
 ; while audioInit() promised AUDIO_ERR_TIMEOUT.
@@ -71,12 +77,21 @@ apuWaitBoot:
     rtl
 
 ;------------------------------------------------------------------------------
-; void apuUpload(const u8 *src, u16 spcAddr, u16 size)
+; u8 apuUpload(const u8 *src, u16 spcAddr, u16 size)
 ;------------------------------------------------------------------------------
 ; Uploads `size` bytes from ROM/WRAM `src` (far pointer — bank honoured)
 ; into APU RAM at `spcAddr` via the IPL per-byte handshake: each data
 ; byte goes to IO1, its index low byte to IO0, and the IPL echoes the
 ; index back as the acknowledge.
+;
+; Returns 0 when every byte was acknowledged, 1 when the IPL did not answer
+; one handshake (the begin command or a byte) within 65 536 polls: at least
+; 0.2 s (66 master cycles a poll from FastROM, 82 from SlowROM; NMIs only
+; make it longer), where the IPL answers in a few microseconds. Until
+; 2026-12-02 each wait was unbounded and a dead or absent IPL froze the
+; game. After a timeout the ports hold what was last written (the
+; command or the index of the byte that went unanswered): the IPL session
+; is lost, and apuWaitBoot() tells whether an IPL is there at all.
 ;
 ; Stack after PHP + PHB (cc65816 left-to-right, post-A6 4-byte pointers):
 ;   1,s     = B (PHB)
@@ -90,6 +105,8 @@ apuWaitBoot:
 ;
 ; Clobbers tcc__r0/tcc__r0h (far-pointer staging) and tcc__r1 (size) —
 ; caller-saved compiler scratch, standard for lib ASM.
+; The bound costs 4 CPU cycles a byte when the echo is already there at the
+; first poll (ldx #0, and a taken beq instead of an untaken bne).
 ;------------------------------------------------------------------------------
 apuUpload:
     php
@@ -110,9 +127,15 @@ apuUpload:
     rep #$20
     .ACCU 16
     lda 6,s                 ; size
-    beq @nothing            ; size 0: nothing to send (the first byte went
+    bne @have_bytes         ; size 0: nothing to send (the first byte went
                             ; out before the end test until 2026-10-03, so
                             ; 0 meant 65 536 bytes)
+    sep #$20
+    .ACCU 8
+    lda #$00
+    bra @done
+@have_bytes:
+    .ACCU 16
     sta.b tcc__r1           ; loop bound (cpy has no stack-relative mode)
     lda 8,s                 ; spcAddr
     sta.w $2142             ; IO2/IO3 = target APU address (16-bit)
@@ -127,32 +150,52 @@ apuUpload:
 @cmd_ok:
     sta.w $2141             ; command mirror on IO1
     sta.w $2140             ; command on IO0 starts the transfer
+    ldx #$0000              ; 65 536 polls
 @wait_begin:
     cmp.w $2140             ; IPL echoes the command when ready
+    beq @begun
+    dex
     bne @wait_begin
+    bra @timeout
 
+@begun:
     ldy #0
 @byte_loop:
     lda [tcc__r0],y         ; data byte (24-bit pointer, bank honoured)
     sta.w $2141             ; data on IO1
     tya
     sta.w $2140             ; index low byte on IO0 = "byte ready"
+    ldx #$0000              ; 65 536 polls, for each byte
 @wait_ack:
     cmp.w $2140             ; IPL echoes the index = acknowledged
+    beq @acked
+    dex
     bne @wait_ack
+    bra @timeout
+@acked:
     iny
     cpy.b tcc__r1           ; all bytes sent?
     bne @byte_loop
+    lda #$00
+    bra @done
 
-@nothing:
+@timeout:
+    lda #$01
+@done:
+    rep #$20
+    .ACCU 16
+    and #$00FF
     plb
     plp
     rtl
 
 ;------------------------------------------------------------------------------
-; void apuExecute(u16 spcAddr)
+; u8 apuExecute(u16 spcAddr)
 ;------------------------------------------------------------------------------
 ; Ends the upload session and starts APU execution at `spcAddr`.
+; Returns 0 when the IPL acknowledged the jump, 1 when it did not within
+; 65 536 polls (at least 0.2 s, as apuUpload). On success IO0 is parked at
+; $00; after a timeout the ports hold the command that went unanswered.
 ;
 ; Stack after PHP+PHB: 1,s = B, 2,s = P, 3-5,s = return address,
 ;   6-7,s = spcAddr
@@ -163,8 +206,9 @@ apuExecute:
     pea $0000
     plb
     plb                     ; DBR = $00
-    rep #$20
+    rep #$30
     .ACCU 16
+    .INDEX 16
 
     lda 6,s                 ; spcAddr
     sta.w $2142             ; IO2/IO3 = entry point
@@ -176,33 +220,64 @@ apuExecute:
     clc
     adc #$22
     sta.w $2140             ; command
+    ldx #$0000              ; 65 536 polls
 @wait_exec:
     cmp.w $2140             ; IPL acknowledges, then jumps
+    beq @started
+    dex
     bne @wait_exec
+    lda #$01
+    bra @done
+@started:
     stz.w $2140             ; park IO0 at $00 so a residual handshake byte
                             ; can never read as APU_RESET_MAGIC ($FE)
-
+    lda #$00
+@done:
+    rep #$20
+    .ACCU 16
+    and #$00FF
     plb
     plp
     rtl
 
 ;------------------------------------------------------------------------------
-; void apuReset(void)
+; u8 apuReset(void)
 ;------------------------------------------------------------------------------
 ; Cooperative APU hot-swap: ask the running APU program to return to the
 ; IPL boot ROM, then wait until the IPL is ready again. The APU program
 ; must poll CPUIO0 ($F4) for APU_RESET_MAGIC ($FE) and run the
-; APU_CHECK_RESET idiom (templates/memmap_spc700.inc): silence the DSP,
-; zero its output ports 0/1 (the ack we wait on below), re-enable the
+; APU_CHECK_RESET idiom (templates/memmap_spc700.inc): release and fade
+; out, zero its output ports 0/1 (the ack we wait on below), re-enable the
 ; IPL ROM and jump to $FFC0. On return, upload the next program with
 ; apuUpload()/apuExecute() — do NOT call apuWaitBoot() again.
 ;
 ; No stack args (void). Handshake, in order:
 ;   1. write $FE to IO0            (the request)
 ;   2. wait for IO0 output == $00  (program acked and is jumping to IPL;
-;                                   pre-reset IO0 holds a non-zero
-;                                   command echo, so $00 is unambiguous)
+;                                   pre-reset IO0 usually holds a non-zero
+;                                   command echo; when it already reads 0
+;                                   — the lib driver after a sample load —
+;                                   step 3 does the waiting)
 ;   3. wait for $AA/$BB            (IPL up, same signal as cold boot)
+;
+; Returns 0 when the IPL answered, 1 when steps 2 and 3 together did not
+; end within APU_RESET_PASSES x 65 536 polls. Until 2026-12-02 the waits
+; were unbounded: a program that never polls (or a dead SPC700) froze the
+; game. The bound, 8 passes, is at least 524 288 polls of 66 master cycles
+; (FastROM; 82 from SlowROM; NMIs and refresh only make it longer):
+; 1.61 s NTSC at the least, about 2.0 s from SlowROM. The longest legitimate
+; wait it must cover: the lib driver busy in an echo configuration when the
+; request lands (it does not poll there: 16.5 ms per unit of the old delay,
+; 15 the first time, plus about 9 ms per unit of the new one, 7 at most:
+; some 0.31 s), then APU_CHECK_RESET's release and fade (17.5 ms at most),
+; then the IPL's start-up (some 2.4 ms): about 0.33 s, a fifth of the bound.
+; A program of your own that polls only every few tens of ms is far inside.
+;
+; After a timeout, IO0 is written 0: the request is withdrawn, so a program
+; that wakes up later does not throw itself away behind the caller's back.
+; The APU state is then unknown; apuWaitBoot() says whether an IPL is
+; there (a program that took the request in the last few ms before the
+; withdrawal still goes to the IPL).
 ;------------------------------------------------------------------------------
 apuReset:
     php
@@ -210,25 +285,54 @@ apuReset:
     pea $0000
     plb
     plb                     ; DBR = $00 for $21xx access
+    rep #$10
+    .INDEX 16
     sep #$20
     .ACCU 8
 
     lda #$FE
     sta.w $2140             ; APU_RESET_MAGIC on IO0
+    ldy #APU_RESET_PASSES   ; one budget for the three waits:
+    ldx #$0000              ;   Y passes of 65 536 polls
 @wait_ack:
     lda.w $2140             ; program zeroes its output port 0 = ack
+    beq @acked
+    dex
     bne @wait_ack
+    dey
+    bne @wait_ack
+    bra @timeout
 
+@acked:
     lda #$AA
 @wait_aa:
     cmp.w $2140             ; IPL ready signal on IO0
+    beq @got_aa
+    dex
     bne @wait_aa
+    dey
+    bne @wait_aa
+    bra @timeout
+@got_aa:
     sta.w $2140             ; clear a possible stale $CC (as apuWaitBoot)
     lda #$BB
 @wait_bb:
     cmp.w $2141             ; second ready byte on IO1
+    beq @got_bb
+    dex
     bne @wait_bb
-
+    dey
+    bne @wait_bb
+@timeout:
+    stz.w $2140             ; withdraw the request
+    lda #$01
+    bra @done
+@got_bb:
+    lda #$00
+@done:
+    rep #$20
+    .ACCU 16
+    and #$00FF
     plb
     plp
     rtl

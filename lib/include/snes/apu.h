@@ -21,8 +21,9 @@
  * apuExecute(0x0200);
  * @endcode
  *
- * @warning These calls BLOCK on the APU handshake. Run them at init,
- *   before enabling per-frame work. Do not mix this module with the
+ * @warning These calls BLOCK on the APU handshake (every wait is bounded:
+ *   each returns 1 instead of hanging when the SPC700 does not answer).
+ *   Run them at init, before enabling per-frame work. Do not mix this module with the
  *   snesmod module in one ROM — both own the APU.
  *
  * @author OpenSNES Team
@@ -40,7 +41,7 @@
  * Call once after reset before any upload. consoleInit() does not touch
  * the APU.
  */
-u8 apuWaitBoot(void);   /* 0 = the IPL answered; 1 = no answer in ~7 frames (since 2026-10-03: it waited for ever) */
+u8 apuWaitBoot(void);   /* 0 = the IPL answered; 1 = no answer within 65 536 polls (at least 0.2 s, about 15 frames from SlowROM) */
 
 /**
  * @brief Upload a memory block into APU RAM via the IPL protocol
@@ -49,33 +50,49 @@ u8 apuWaitBoot(void);   /* 0 = the IPL answered; 1 = no answer in ~7 frames (sin
  *                honoured, SUPERFREE sections are fine)
  * @param spcAddr Destination address in APU RAM (e.g. 0x0200)
  * @param size    Byte count
+ * @return 0 when every byte was acknowledged; 1 when the IPL left one
+ *         handshake unanswered for 65 536 polls (at least 0.2 s). The
+ *         IPL session is then lost (apuWaitBoot() says whether an IPL is
+ *         there at all).
  */
-void apuUpload(const u8 *src, u16 spcAddr, u16 size);
+u8 apuUpload(const u8 *src, u16 spcAddr, u16 size);
 
 /**
  * @brief End the upload session and start APU execution
  *
  * @param spcAddr Entry point in APU RAM (typically the upload base)
+ * @return 0 when the IPL acknowledged the jump; 1 when it did not within
+ *         65 536 polls (at least 0.2 s).
  */
-void apuExecute(u16 spcAddr);
+u8 apuExecute(u16 spcAddr);
 
 /**
  * @brief Hot-swap: return a cooperating APU program to the IPL ROM
  *
- * Writes APU_RESET_MAGIC ($FE) to I/O port 0 and blocks until the IPL
+ * Writes APU_RESET_MAGIC ($FE) to I/O port 0 and waits until the IPL
  * boot ROM signals ready again. The running APU program must cooperate
  * by polling for the magic and running the APU_CHECK_RESET idiom from
- * templates/memmap_spc700.inc (silence the DSP, ack on its output
- * ports, jump back to the IPL at $FFC0).
+ * templates/memmap_spc700.inc (key off every voice, let the release and
+ * the echo fade out, ack on its output ports, jump back to the IPL at
+ * $FFC0). The fade makes the swap take 12.5 to 17.5 ms more than the
+ * program takes to see the request.
  *
- * On return, upload the next program with apuUpload()/apuExecute() —
+ * On success, upload the next program with apuUpload()/apuExecute() —
  * do NOT call apuWaitBoot() again (apuReset() already consumed the
  * ready handshake).
  *
- * @warning Blocks forever if the APU program never polls for the magic.
- *   Only call it on programs built with APU_CHECK_RESET in their wait
- *   loops (see examples/audio/apu_switch).
+ * @return 0 when the IPL answered; 1 when the program did not ack and
+ *   the IPL did not answer within 8 x 65 536 polls (at least 1.6 s; the
+ *   lib's audio driver needs 0.33 s at the worst, when the request lands
+ *   during an echo configuration). On a timeout port 0 is written 0, so
+ *   a program that polls later does not reset itself; the APU state is
+ *   unknown, and apuWaitBoot() says whether an IPL came up after all.
+ *
+ * @warning Only call it on programs built with APU_CHECK_RESET in their
+ *   wait loops (see examples/audio/apu_switch); on any other program it
+ *   costs the whole bound and returns 1. On the IPL itself (after
+ *   apuWaitBoot(), before apuExecute()) it returns 1 too.
  */
-void apuReset(void);
+u8 apuReset(void);
 
 #endif /* OPENSNES_APU_H */

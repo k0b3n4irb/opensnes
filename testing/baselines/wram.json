@@ -1,31 +1,31 @@
 {
   "audio_apu_switch": {
-    "stream": "62191ae97b684485d70589e775367ec7f68b097e0fb5bd902caff1de18c3058f",
-    "rom_sha256": "12e96e4fec1d235b33344a04bb68d47ff1104e86c4626d8cdab1cd70473704aa"
+    "stream": "54a3ceef9630d9b051a4a4394a27ba331f94ff40ab8dd6d1dad986d67035463a",
+    "rom_sha256": "b60c4af2e6917de92989552242ea81551ded20afa27211cff3072bb1e3df8359"
   },
   "audio_sample_swap": {
-    "stream": "3443ac517c2be8096bb2dad132d8e504c3f39e459561becad73caa1d4e2abd2e",
-    "rom_sha256": "9a4a16e59e63fc32f7dc64e0e13dee87f3177ea2e2ccea3f3db650688c761ecc"
+    "stream": "47429469760b3c0300c8bfad2cebc109876cd8121e3cd06b363388a2be8afcea",
+    "rom_sha256": "6db27a5cbb912b8afae52c909b7e7f83d6a144688427ce845d7fe80f09b48320"
   },
   "audio_sfx_from_wav": {
-    "stream": "a53931e7381f3228b8adf4fe46991b4bb80ed6e7a637d10c1a05b96e042cedcd",
-    "rom_sha256": "b3fc77d589b9e271d0ff95a3e76d6731fb1710113a5574c441219d50c5b921f3"
+    "stream": "c69069a1956a309aa3da627f2785c699f7f3c13772684750d9444036750961ce",
+    "rom_sha256": "5c0fcc57f49ed16b87d611f3c04ffef6c0a95e04e95c8a10c207290ea677972d"
   },
   "audio_sfx_voices": {
-    "stream": "1b7d02346d079face63b16a4b7d289e12756e924f10eb3752207db1bc3b1042a",
-    "rom_sha256": "805894560082986ae81c20e800fce27f53d514ac00752e83a2cdd191473d65e6"
+    "stream": "c94ebaa65bec1a8df7108223955cd438c39724b3dd827fa7cfd4704a9fff128f",
+    "rom_sha256": "1571f879a0d1c5081fe3a0293006b6d1c9fe215b95c80aaccea4dba5b042635a"
   },
   "audio_snesmod_music": {
     "stream": "a593168c1ae8a68d344bdf4131e256a5d541e88fc671377c36d11920a24df72a",
     "rom_sha256": "169f607f316d78b60b8e36b93f4d4ee19a7a9b60000715addc469284b260c6e1"
   },
   "audio_soundboard": {
-    "stream": "a4ed9857db9901564e051c65d1130fc253c26ec10b7ba0f1d70887455a532fd6",
-    "rom_sha256": "5ad15ff401f4b0b59c5ee320814bb16d61f7d3dd92411649b262696a95ed8ae7"
+    "stream": "6e5320eb36c74374521afe3aeadb82bc3ce4ba270500abd14cb79cd3aff762ab",
+    "rom_sha256": "5d3861f7dc1a89545fd15a3dee3c385b2c104525e2763e4069ccae345cf3b634"
   },
   "audio_speech_synth": {
-    "stream": "d45f08166e8f00cc297e2ba934b3ecf0d838c0b79f8bc4c713a6b6c9894066e0",
-    "rom_sha256": "71114b4524c094a4723acbc5ee2cbd6029de7cfb71b6fb6520e89823a8d230b5"
+    "stream": "a37d30d310de3fa0f011446205d7281e35af9e8bf176305047d40ab42f83f4e9",
+    "rom_sha256": "6eab51c736a367851cf55f3244e2b54db2c65a7a47c5edaa8d9dfead827730c1"
   },
   "backgrounds_mode0": {
     "stream": "db875ec0b5b33205685eb970c936b46ac2740bed2eb07c71df1d64a449707fbe",

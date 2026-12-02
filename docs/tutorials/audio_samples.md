@@ -370,18 +370,36 @@ protocol (worked example: `audio/apu_switch`):
 
 1. Build the APU program with `APU_CHECK_RESET` (from
    `templates/memmap_spc700.inc`) inside its wait loops. The idiom
-   polls CPUIO0 for `APU_RESET_MAGIC`; on match it silences the DSP,
-   acks, re-enables the IPL ROM and jumps to `$FFC0` — the boot ROM is
-   re-entrant.
+   polls CPUIO0 for `APU_RESET_MAGIC` and takes it only when a second
+   read agrees (a port read while the other side writes it can return a
+   wrong value: snesdev wiki, Errata, S-SMP). On match it keys every
+   voice off and waits for the release to end — the envelope falls by 8
+   a sample from at most 2047 (anomie's S-DSP doc, fullsnes; snesdev
+   wiki, DSP envelopes), 256 samples — while it brings both echo volumes
+   to 0 step by step, since the echo buffer is still heard after its
+   writes stop (fullsnes, FLG). Only then does it mute, ack, re-enable
+   the IPL ROM and jump to `$FFC0` — the boot ROM is re-entrant. The
+   swap costs 12.5 to 17.5 ms on top of the program's poll, and no
+   click (`testing/fixtures/stress/apu_reset`, judged by
+   `luna audio-check`). The macro is 70 bytes inline: a wait loop that
+   branches back over it has 56 bytes left for its own code.
 2. On the 65816, call `apuReset()`, then `apuUpload()`/`apuExecute()`
    for the next program — but NOT `apuWaitBoot()` (the reset already
    consumed the ready signal).
 
-Two contract points, both shown by `apu_switch`:
-`apuReset()` blocks forever on a program that never polls for the
-magic, and the next program receives the DSP *dirty* — a residual
-`ADSR1` bit 7 from the previous program silently overrides `GAIN`, so
-every register a voice depends on must be written explicitly.
+Every wait of the `apu` module is bounded and reported: `apuWaitBoot()`,
+`apuUpload()` and `apuExecute()` return 1 when the IPL leaves a
+handshake unanswered for 65 536 polls (at least 0.2 s), `apuReset()`
+when the program neither acks nor reaches the IPL within 8 x 65 536
+polls (at least 1.6 s; the `audio` driver needs 0.33 s at the worst,
+during an echo configuration). After an `apuReset()` timeout port 0 is
+written 0, so a program that polls later does not reset itself; call
+`apuWaitBoot()` to learn whether an IPL came up after all.
+
+The other contract point, shown by `apu_switch`: the next program
+receives the DSP *dirty* — a residual `ADSR1` bit 7 from the previous
+program silently overrides `GAIN`, and the reset leaves `KOFF` at `$FF`
+— so every register a voice depends on must be written explicitly.
 
 ## Debugging audio: luna's spc-dump
 

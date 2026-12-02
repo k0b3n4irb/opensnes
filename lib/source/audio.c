@@ -262,11 +262,13 @@ u8 audioInit(void) {
     if (apuWaitBoot() != 0) {
         return audio_refuse(AUDIO_ERR_TIMEOUT);   /* the IPL is not running: nothing to upload to */
     }
-    apuUpload(audio_driver_blob, SPC_DRIVER_BASE,
-              /* two labels of one asm section, not two objects */
-              /* cppcheck-suppress [comparePointers,subtractPointers] */
-              (u16)(audio_driver_blob_end - audio_driver_blob));
-    apuExecute(SPC_DRIVER_BASE);
+    if (apuUpload(audio_driver_blob, SPC_DRIVER_BASE,
+                  /* two labels of one asm section, not two objects */
+                  /* cppcheck-suppress [comparePointers,subtractPointers] */
+                  (u16)(audio_driver_blob_end - audio_driver_blob)) != 0 ||
+        apuExecute(SPC_DRIVER_BASE) != 0) {
+        return audio_refuse(AUDIO_ERR_TIMEOUT);   /* the IPL stopped answering */
+    }
 
     /* Handshake: the driver answers PING with its version on result0 */
     if (cmd_send(OP_PING, 0, 0) == AUDIO_OK && APU_IO1 == DRIVER_VERSION) {
