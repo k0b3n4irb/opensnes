@@ -4,24 +4,24 @@
     "rom_sha256": "896954807638db5e24add64a1eb2bddd3f19d27dfd50d8d5c62f8b1ca1555c61"
   },
   "audio_sample_swap": {
-    "stream": "47429469760b3c0300c8bfad2cebc109876cd8121e3cd06b363388a2be8afcea",
-    "rom_sha256": "aa45515b7a7dac856623c6a4b1c6744300dfe95f433952b6efee4a36c4240b24"
+    "stream": "ecc7321d5d933a2fff268f70316dd44e236cecfac71b62b2d6aacef1178f155c",
+    "rom_sha256": "6e3297648bb6767e7387f04b8f2298c9daf720ab4e41825d3f5cbfa5da41c49b"
   },
   "audio_sfx_from_wav": {
-    "stream": "c69069a1956a309aa3da627f2785c699f7f3c13772684750d9444036750961ce",
-    "rom_sha256": "d1fba34317e71f13407eba62934fff66eb01b0993a4e5e8b4f737e1955b1ebe1"
+    "stream": "58894a7b3cc87bd8f846bac0770630e5de83bc16ba51906f7bb028fc2e48933c",
+    "rom_sha256": "9972a75191931a42ffe99522809af6e1bc191a0e8e5cbc9d2d2fddbf1d17a766"
   },
   "audio_sfx_voices": {
-    "stream": "c94ebaa65bec1a8df7108223955cd438c39724b3dd827fa7cfd4704a9fff128f",
-    "rom_sha256": "5b2bf7fe7667a287249ab7ccf8d04807c05c7389c452d7250d302c6b49e1793b"
+    "stream": "15790bd1e04719e49c867a2d52aa81d072a6e30498933425f1fe711268cf7fcf",
+    "rom_sha256": "570c4762ea336ed150cad4b52812fd27d44e9c4924b7d46cfeb8d23142afec82"
   },
   "audio_snesmod_music": {
     "stream": "a593168c1ae8a68d344bdf4131e256a5d541e88fc671377c36d11920a24df72a",
     "rom_sha256": "169f607f316d78b60b8e36b93f4d4ee19a7a9b60000715addc469284b260c6e1"
   },
   "audio_soundboard": {
-    "stream": "6e5320eb36c74374521afe3aeadb82bc3ce4ba270500abd14cb79cd3aff762ab",
-    "rom_sha256": "19f0c292c751812a7452aa858524d96d7ccad4b07f6d5b4448ed591c81ecd788"
+    "stream": "529676c6b781059f7b64a0544be64758d88637c23a5c21e3b7e7e0ca57314e6c",
+    "rom_sha256": "4fbf9c89dd0a73d214e1e3c946f6d13223c29b00c9a650c02c0fd14ec8fb7725"
   },
   "audio_speech_synth": {
     "stream": "a37d30d310de3fa0f011446205d7281e35af9e8bf176305047d40ab42f83f4e9",

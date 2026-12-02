@@ -1,0 +1,36 @@
+# The send path when the driver never acknowledges (main.c): the refused
+# send returns AUDIO_ERR_TIMEOUT, counts one refusal, forgets the command and
+# leaves the lock at 0; the queue drain run from an nmiSetLag() callback
+# meanwhile finds the lock set on every run and sends nothing, then sends its
+# order once the wait is over.
+# The wait gives up after 15 frames (measured 2026-12-02 on the C loop of
+# 20 000 polls at 270 master cycles each, the bound the assembly loop of
+# 60 000 polls at 90 keeps): r_wait_frames >= 15 fails a loop that gives up
+# sooner (the assembly loop at 20 000 polls: 5 frames).
+# Shown red on 2026-12-02 by a library without the lock taken around the
+# wait (r_unlocked_during 15, r_sent_during 1, r_pending_after $41) and by
+# the assembly loop at 20 000 polls (r_wait_frames 5); the C library before
+# it passes.
+# Cost of one send: `luna profile --from-frame 30 --until-frame 118`, 32 sends.
+rom = "audio_timeout.sfc"
+frames = 300                     # the run ends near frame 140
+
+[asserts]
+# no wdm_empty: the refused send is a refusal on purpose (one WDM $01)
+
+[asserts.values]                 # u16, little-endian
+"r_done" = { eq = 0xC0DE, width = 2 }
+"r_cost_bad" = { eq = 0, width = 2 }
+"r_rc" = { eq = 4, width = 2 }                 # AUDIO_ERR_TIMEOUT
+"r_errs" = { eq = 1, width = 2 }
+"r_last" = { eq = 4, width = 2 }
+"r_pending_after" = { eq = 0, width = 2 }
+"r_lock_after" = { eq = 0, width = 2 }
+"r_vol_kept" = { eq = 1, width = 2 }
+"r_wait_frames" = { ge = 15, width = 2 }       # measured 15 on the C loop
+"r_runs_during" = { ge = 1, width = 2 }        # measured 15
+"r_unlocked_during" = { eq = 0, width = 2 }
+"r_sent_during" = { eq = 0, width = 2 }
+"r_left" = { eq = 0, width = 2 }
+"r_next_rc" = { eq = 0, width = 2 }
+"r_errs_total" = { eq = 1, width = 2 }

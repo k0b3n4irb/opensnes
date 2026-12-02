@@ -161,58 +161,26 @@ u8 audio_pending;               /* shared with audio_vset.asm */
  * audio_vset.asm. */
 u8 audio_port_lock;
 
-/**
- * @brief Wait (bounded) for the driver to acknowledge the pending command.
- * @return AUDIO_OK (also when nothing is pending) or AUDIO_ERR_TIMEOUT
- */
-static u8 cmd_wait(void) {
-    u16 spin;
-    u8 cmd = audio_pending;
-
-    if (!cmd) {
-        return AUDIO_OK;
-    }
-    audio_pending = 0;
-    for (spin = 0; spin < ACK_SPIN_MAX; spin++) {
-        if (APU_IO0 == cmd) {
-            return AUDIO_OK;
-        }
-    }
-    return AUDIO_ERR_TIMEOUT;   /* not counted here: audioSetEcho() retries this wait */
-}
-
-/**
- * @brief Send one command and return at once; the ack is awaited by the
- *        NEXT command, before it writes the ports.
+/* The wait and the send are in assembly (audio_vset.asm, section
+ * .text.audio_cmd, shared with audioSetVoiceVolumePitch): in C they cost
+ * about 1 970 master cycles a command (2026-12-02).
  *
- * A command used to wait for its own ack, nearly all of it the driver's
- * turn — and a voice in vibrato sends one a frame (2026-10-10). The ports must not change until
- * the driver has taken the command, so the wait is not removed, it is
- * moved to where it is needed: a command sent alone costs the port writes,
- * commands sent in a burst wait for one another as before.
+ * audio_cmd_wait(): wait (bounded: 15 frames) for the driver to acknowledge
+ * the pending command, and forget it. AUDIO_OK (also when nothing is
+ * pending) or AUDIO_ERR_TIMEOUT, not counted: audioSetEcho() retries it.
  *
- * @return AUDIO_OK, or AUDIO_ERR_TIMEOUT when the PREVIOUS command was
- *         never acknowledged (nothing is sent then)
- */
-static u8 cmd_post(u8 op, u8 p0, u16 p1) {
-    u8 cmd;
-
-    audio_port_lock++;
-    if (cmd_wait() != AUDIO_OK) {
-        audio_port_lock--;
-        return audio_refuse(AUDIO_ERR_TIMEOUT);
-    }
-    audio_seq = (u8)(audio_seq >= 3 ? 1 : audio_seq + 1);
-    cmd = (u8)((audio_seq << 6) | op);
-
-    APU_IO1 = p0;
-    APU_IO2 = (u8)p1;
-    APU_IO3 = (u8)(p1 >> 8);
-    APU_IO0 = cmd;
-    audio_pending = cmd;
-    audio_port_lock--;
-    return AUDIO_OK;
-}
+ * audio_cmd_post(): send one command and return at once; the ack is awaited
+ * by the NEXT command, before it writes the ports. A command used to wait
+ * for its own ack, nearly all of it the driver's turn — and a voice in
+ * vibrato sends one a frame (2026-10-10). The ports must not change until
+ * the driver has taken the command, so the wait is not removed, it is moved
+ * to where it is needed: a command sent alone costs the port writes,
+ * commands sent in a burst wait for one another as before. Holds
+ * audio_port_lock around the wait and the writes. AUDIO_OK, or
+ * AUDIO_ERR_TIMEOUT when the PREVIOUS command was never acknowledged:
+ * nothing is sent then, and the refusal is counted as audio_refuse() does. */
+extern u8 audio_cmd_wait(void);
+extern u8 audio_cmd_post(u8 op, u8 p0, u16 p1);
 
 /**
  * @brief Send one command and wait (bounded) for its ack: for a command
@@ -221,10 +189,10 @@ static u8 cmd_post(u8 op, u8 p0, u16 p1) {
  * @return AUDIO_OK or AUDIO_ERR_TIMEOUT
  */
 static u8 cmd_send(u8 op, u8 p0, u16 p1) {
-    if (cmd_post(op, p0, p1) != AUDIO_OK) {
-        return AUDIO_ERR_TIMEOUT;   /* cmd_post counted it */
+    if (audio_cmd_post(op, p0, p1) != AUDIO_OK) {
+        return AUDIO_ERR_TIMEOUT;   /* audio_cmd_post counted it */
     }
-    if (cmd_wait() != AUDIO_OK) {
+    if (audio_cmd_wait() != AUDIO_OK) {
         return audio_refuse(AUDIO_ERR_TIMEOUT);
     }
     return AUDIO_OK;
@@ -282,7 +250,7 @@ u8 audioIsReady(void) {
     return audio_ready;
 }
 
-/* cmd_wait() without the loop: one look at the ack port. No refusal is
+/* audio_cmd_wait() without the loop: one look at the ack port. No refusal is
  * counted and nothing is written to the ports: a 0 is not an error, the
  * caller asks again later. */
 u8 audioCommandDone(void) {
@@ -364,8 +332,8 @@ u8 audioQueueDrain(u8 maxCmds) {
             break;              /* ports in use by the interrupted code, or driver busy */
         }
         e = &aq_ring[aq_tail & (AQ_SIZE - 1)];
-        if (cmd_post(e->op, e->p0, e->p1) != AUDIO_OK) {
-            break;              /* counted by cmd_post; the entry stays */
+        if (audio_cmd_post(e->op, e->p0, e->p1) != AUDIO_OK) {
+            break;              /* counted by audio_cmd_post; the entry stays */
         }
         aq_tail = (u8)(aq_tail + 1);
         maxCmds--;
@@ -382,7 +350,7 @@ u8 audioSetVolume(u8 volume) {
     if (volume > AUDIO_VOL_MAX) {
         volume = AUDIO_VOL_MAX;
     }
-    err = cmd_post(OP_MVOL, volume, 0);
+    err = audio_cmd_post(OP_MVOL, volume, 0);
     if (err == AUDIO_OK) {
         audio_mvol = volume;
     }
@@ -402,7 +370,7 @@ u8 audioStopVoices(u8 mask) {
         return AUDIO_OK;        /* nothing to stop: no command, no handshake */
     }
     /* The driver's KOFF takes a mask: one command for any set of voices. */
-    return cmd_post(OP_KOFF, mask, 0);
+    return audio_cmd_post(OP_KOFF, mask, 0);
 }
 
 u8 audioStopVoice(u8 voice) {
@@ -426,7 +394,7 @@ u8 audioSetVoiceVolume(u8 voice, u8 volumeL, u8 volumeR) {
      * header promises (until 2026-10-03 the byte went through as given). */
     if (volumeL > 127) volumeL = 127;
     if (volumeR > 127) volumeR = 127;
-    err = cmd_post(OP_VVOL, voice, (u16)((u16)volumeR << 8 | volumeL));
+    err = audio_cmd_post(OP_VVOL, voice, (u16)((u16)volumeR << 8 | volumeL));
     if (err == AUDIO_OK) {
         /* mirror keeps the max of both for state reporting */
         audio_voice_mirror[voice].volume = volumeL > volumeR ? volumeL : volumeR;
@@ -444,7 +412,7 @@ u8 audioSetVoicePitch(u8 voice, u16 pitch) {
     if (pitch > 0x3FFF) {
         pitch = 0x3FFF;        /* DSP pitch is 14-bit */
     }
-    err = cmd_post(OP_VPITCH, voice, pitch);
+    err = audio_cmd_post(OP_VPITCH, voice, pitch);
     if (err == AUDIO_OK) {
         audio_voice_mirror[voice].pitch = pitch;
         audio_voice_mirror[voice].sent |= SENT_PITCH;
@@ -459,7 +427,7 @@ u8 audioSetADSR(u8 voice, u8 attack, u8 decay, u8 sustain, u8 release) {
     }
     adsr1 = (u8)(0x80 | ((decay & 0x07) << 4) | (attack & 0x0F));
     adsr2 = (u8)(((sustain & 0x07) << 5) | (release & 0x1F));
-    err = cmd_post(OP_VADSR, voice, (u16)((u16)adsr2 << 8 | adsr1));
+    err = audio_cmd_post(OP_VADSR, voice, (u16)((u16)adsr2 << 8 | adsr1));
     if (err == AUDIO_OK) {
         audio_voice_mirror[voice].env_set = 1;
     }
@@ -472,7 +440,7 @@ u8 audioSetGain(u8 voice, u8 mode) {
         return audio_refuse(AUDIO_ERR_INVALID_ID);
     }
     /* driver also zeroes VxADSR1 so GAIN mode actually applies */
-    err = cmd_post(OP_VGAIN, voice, mode);
+    err = audio_cmd_post(OP_VGAIN, voice, mode);
     if (err == AUDIO_OK) {
         audio_voice_mirror[voice].env_set = 1;
     }
@@ -890,27 +858,27 @@ u8 audioPlaySampleOn(u8 voice, u8 sampleId, u8 volume, u8 pan, u16 pitch) {
         vm->vol_lr = lr;
     }
     if (!(vm->sent & SENT_VOL) || vm->vol_lr != lr) {
-        if (cmd_post(OP_VVOL, voice, lr) != AUDIO_OK) {
+        if (audio_cmd_post(OP_VVOL, voice, lr) != AUDIO_OK) {
             return AUDIO_VOICE_NONE;
         }
         vm->vol_lr = lr;
         vm->sent |= SENT_VOL;
     }
     if (!(vm->sent & SENT_PITCH) || vm->pitch != pitch) {
-        if (cmd_post(OP_VPITCH, voice, pitch) != AUDIO_OK) {
+        if (audio_cmd_post(OP_VPITCH, voice, pitch) != AUDIO_OK) {
             return AUDIO_VOICE_NONE;
         }
         vm->pitch = pitch;
         vm->sent |= SENT_PITCH;
     }
     if (!vm->env_set && !(vm->sent & SENT_ENV)) {
-        if (cmd_post(OP_VADSR, voice,
+        if (audio_cmd_post(OP_VADSR, voice,
                      (u16)(DEFAULT_ADSR2 << 8 | DEFAULT_ADSR1)) != AUDIO_OK) {
             return AUDIO_VOICE_NONE;
         }
         vm->sent |= SENT_ENV;
     }
-    if (cmd_post(OP_KON, voice, sampleId) != AUDIO_OK) {
+    if (audio_cmd_post(OP_KON, voice, sampleId) != AUDIO_OK) {
         return AUDIO_VOICE_NONE;
     }
 
@@ -966,11 +934,11 @@ u8 audioSetEcho(u8 delay, s8 feedback, s8 volumeL, s8 volumeR) {
     sample_ceil = ring;
     /* EFB rides the FIR command as tap index 8 (same signed-byte shape),
      * keeping ECHO_CFG's params free for EDL + both volumes. */
-    err = cmd_post(OP_ECHO_FIR, 8, (u16)(u8)feedback);
+    err = audio_cmd_post(OP_ECHO_FIR, 8, (u16)(u8)feedback);
     if (err != AUDIO_OK) {
         return err;
     }
-    err = cmd_post(OP_ECHO_CFG, delay,
+    err = audio_cmd_post(OP_ECHO_CFG, delay,
                    (u16)((u16)(u8)volumeR << 8 | (u8)volumeL));
     if (err != AUDIO_OK) {
         return err;
@@ -981,7 +949,7 @@ u8 audioSetEcho(u8 delay, s8 feedback, s8 volumeL, s8 volumeR) {
      * clears the new one. That is longer than one bounded wait. */
     for (round = 0; round < 12; round++) {
         audio_pending = (u8)((audio_seq << 6) | OP_ECHO_CFG);
-        if (cmd_wait() == AUDIO_OK) {
+        if (audio_cmd_wait() == AUDIO_OK) {
             return AUDIO_OK;
         }
     }
@@ -994,7 +962,7 @@ u8 audioSetEchoFilter(const s8 fir[8]) {
         return audio_refuse(AUDIO_ERR_INVALID_ID);
     }
     for (i = 0; i < 8; i++) {
-        err = cmd_post(OP_ECHO_FIR, i, (u16)(u8)fir[i]);
+        err = audio_cmd_post(OP_ECHO_FIR, i, (u16)(u8)fir[i]);
         if (err != AUDIO_OK) {
             return err;
         }
@@ -1003,12 +971,12 @@ u8 audioSetEchoFilter(const s8 fir[8]) {
 }
 
 u8 audioEnableEcho(u8 voiceMask) {
-    return cmd_post(OP_ECHO_ON, voiceMask, 0);
+    return audio_cmd_post(OP_ECHO_ON, voiceMask, 0);
 }
 
 u8 audioDisableEcho(void) {
     /* Mask 0 makes the driver also mute EVOL and stop ring writes. */
-    return cmd_post(OP_ECHO_ON, 0, 0);
+    return audio_cmd_post(OP_ECHO_ON, 0, 0);
 }
 
 u8 audioReleaseEcho(void) {

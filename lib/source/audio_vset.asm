@@ -1,5 +1,5 @@
 ;==============================================================================
-; OpenSNES - audioSetVoiceVolumePitch(): volume and pitch of a voice, one command
+; OpenSNES - the audio command send path, and audioSetVoiceVolumePitch()
 ;==============================================================================
 ; u8 audioSetVoiceVolumePitch(u8 voice, u8 volume, u16 pitch)
 ;
@@ -16,10 +16,14 @@
 ;       +1 volume   +2 pan   +4 pitch (16)   +6 vol_lr (left, right)
 ;       +8 sent (SENT_VOL 1, SENT_PITCH 2)   +9 pan_drv
 ;
-; The protocol is audio.c's cmd_post(): wait (bounded) for the ack of the
-; previous command, write p0, p1 low, p1 high to $2141-$2143, then the
-; command byte (sequence << 6 | opcode) to $2140, and return without waiting
-; for its own ack.
+; The protocol is audio_cmd_post(), below, which audio.c calls for every
+; command: wait (bounded) for the ack of the previous command, write p0,
+; p1 low, p1 high to $2141-$2143, then the command byte (sequence << 6 |
+; opcode) to $2140, and return without waiting for its own ack. The wait and
+; the command byte are two routines of that section (audio_ack_wait,
+; audio_cmd_write), called here by jsl: a ROM that never calls
+; audioSetVoiceVolumePitch links that section all the same (audioInit needs
+; it) and nothing of this one.
 ;
 ;   VPAN $11  p0 = voice, p1 low = weight 0..16      only when the pan changed
 ;   VSET $10  p0 = volume | voice bit 2 << 7
@@ -48,7 +52,7 @@
 .endif
 .endif
 
-.DEFINE AV_SPIN     20000       ; polls of one ack before giving up (as audio.c)
+.DEFINE AV_SPIN     60000       ; polls of one ack before giving up (see audio_ack_wait)
 .DEFINE AV_VOLUME   1
 .DEFINE AV_PAN      2
 .DEFINE AV_PITCH    4
@@ -117,7 +121,7 @@ audioSetVoiceVolumePitch:
     lda.w audio_voice_mirror+AV_PAN,x
     cmp.w audio_voice_mirror+AV_PAN_DRV,x
     beq @pan_known
-    jsr @wait
+    jsl audio_ack_wait
     beq +
     brl @timeout
 +   lda.w audio_voice_mirror+AV_PAN,x
@@ -129,10 +133,10 @@ audioSetVoiceVolumePitch:
     lda 9,s                     ; voice
     sta.l $002141
     lda.b #$11                  ; VPAN
-    jsr @send
+    jsl audio_cmd_write
 
 @pan_known:
-    jsr @wait
+    jsl audio_ack_wait
     beq +
     brl @timeout
 +   lda 9,s                     ; voice
@@ -152,7 +156,7 @@ audioSetVoiceVolumePitch:
     ora.b tcc__r1+1
     sta.l $002143
     lda.b #$10                  ; VSET
-    jsr @send
+    jsl audio_cmd_write
 
     ; the mirror: what the driver wrote
     lda.b tcc__r2
@@ -221,26 +225,127 @@ audioSetVoiceVolumePitch:
     adc.b #0
     rts
 
-; Wait (bounded) for the ack of the pending command. Z set: free to send.
-@wait:
+.ENDS
+
+;==============================================================================
+; The command send path of audio.c, and the two routines it shares with
+; audioSetVoiceVolumePitch. One section: every ROM that sends a command links
+; it whole (audioInit sends one).
+;
+; In C it cost about 1 970 master cycles a command (cmd_post 1 420, cmd_wait
+; 550: luna profile, 2026-12-02), the lock's ++ and -- alone a hundred.
+;==============================================================================
+
+.SECTION ".text.audio_cmd" SUPERFREE
+
+; u8 audio_cmd_post(u8 op, u8 p0, u16 p1)
+; Send one command and return at once; the ack is awaited by the NEXT
+; command, before it writes the ports. Holds audio_port_lock (it nests: the
+; sample stream holds it around commands of its own) from before the wait to
+; after the command byte, so that audioQueueDrain() run from an interrupt
+; sends nothing over it. Returns AUDIO_OK, or AUDIO_ERR_TIMEOUT when the
+; PREVIOUS command was never acknowledged: nothing is written then, and the
+; refusal is counted as audio_refuse() counts it (WDM $01, audio_error_count,
+; audio_error_last).
+; With the php below: p1 at 5,s, p0 at 7,s, op at 9,s.
+audio_cmd_post:
+    php
+    rep #$30
+    .ACCU 16
+    .INDEX 16
+    sep #$20
     .ACCU 8
+    inc.w audio_port_lock
+    jsl audio_ack_wait
+    bne @refused
+    lda 7,s                     ; p0
+    sta.l $002141
+    rep #$20
+    .ACCU 16
+    lda 5,s                     ; p1
+    sta.l $002142               ; p1 low to $2142, then p1 high to $2143
+    sep #$20
+    .ACCU 8
+    lda 9,s                     ; op
+    jsl audio_cmd_write
+    dec.w audio_port_lock
+    rep #$20
+    .ACCU 16
+    lda.w #0                    ; AUDIO_OK
+    plp
+    rtl
+
+@refused:
+    .ACCU 8
+    dec.w audio_port_lock
+    jsl audioRefusedTrip        ; WDM $01
+    rep #$20
+    .ACCU 16
+    inc.w audio_error_count
+    sep #$20
+    .ACCU 8
+    lda.b #4                    ; AUDIO_ERR_TIMEOUT
+    sta.w audio_error_last
+    rep #$20
+    .ACCU 16
+    lda.w #4
+    plp
+    rtl
+
+; u8 audio_cmd_wait(void)
+; Wait (bounded) for the ack of the pending command. AUDIO_OK (also when
+; nothing is pending) or AUDIO_ERR_TIMEOUT, not counted: audioSetEcho()
+; retries this wait.
+audio_cmd_wait:
+    php
+    rep #$30
+    .ACCU 16
+    .INDEX 16
+    sep #$20
+    .ACCU 8
+    jsl audio_ack_wait
+    rep #$20
+    .ACCU 16
+    bne @late
+    lda.w #0                    ; AUDIO_OK
+    plp
+    rtl
+@late:
+    lda.w #4                    ; AUDIO_ERR_TIMEOUT
+    plp
+    rtl
+
+; Wait (bounded) for the ack of the pending command, and forget it.
+; In: A 8-bit, X/Y 16-bit. Out: Z set and A = 0: free to send; A = 1: timeout.
+; Clobbers Y.
+;
+; The bound is wall time, the one the C loop it replaced kept: 20 000 polls
+; of 270 master cycles (slow ROM; 214 fast) = 5.4 million, 15 frames. This
+; loop is 90 a poll (72 fast): cmp.l 38, beq not taken 16, dey 14, bne 22.
+; 60 000 polls = 5.4 million. (audioSetVoiceVolumePitch's own loop of
+; 20 000 polls gave up after 5 frames, a third of the C bound, until the two
+; were made one on 2026-12-02.)
+audio_ack_wait:
+    .ACCU 8
+    .INDEX 16
     lda.w audio_pending
-    beq @wait_ok
+    beq @free
     stz.w audio_pending
     ldy.w #AV_SPIN
-@wait_spin:
+@spin:
     cmp.l $002140
-    beq @wait_ok
+    beq @free
     dey
-    bne @wait_spin
+    bne @spin
     lda.b #1
-    rts
-@wait_ok:
+    rtl
+@free:
     lda.b #0
-    rts
+    rtl
 
-; A = the opcode: the next sequence, the command byte to the port
-@send:
+; A (8-bit) = the opcode: the next sequence (1, 2, 3, 1...), the command byte
+; (sequence << 6 | opcode) to $2140 and to audio_pending. Clobbers tcc__r3.
+audio_cmd_write:
     .ACCU 8
     sta.b tcc__r3
     lda.w audio_seq
@@ -248,7 +353,7 @@ audioSetVoiceVolumePitch:
     bcc +
     lda.b #0
 +   inc a
-    sta.w audio_seq             ; 1, 2, 3, 1...
+    sta.w audio_seq
     clc
     ror a
     ror a
@@ -256,6 +361,6 @@ audioSetVoiceVolumePitch:
     ora.b tcc__r3
     sta.l $002140
     sta.w audio_pending
-    rts
+    rtl
 
 .ENDS
