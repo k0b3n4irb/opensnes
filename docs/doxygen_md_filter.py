@@ -137,6 +137,9 @@ def _pages() -> set[str]:
     return _page_files
 
 
+# Images are shown, not followed: Doxygen resolves them through IMAGE_PATH.
+_IMAGES = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")
+
 _LINK = re.compile(r"\]\(([^()\s#]+)(#[^()\s]*)?\)")
 
 
@@ -145,10 +148,11 @@ def _rewrite_links(content: str, filepath: str) -> str:
 
     Doxygen resolves `[text](tutorials/dma.md)` to the empty "dma.md File
     Reference" page, not to the tutorial (419 such links on 2026-10-14). A
-    link to a page becomes `page_id.html` (its anchor kept); a link to a
-    Markdown file that is not a page (ROADMAP.md, CHANGELOG.md, docs/README.md)
-    becomes its URL on GitHub. A link to a directory with a README page goes
-    to that page. Links inside fenced code are left alone; so are absolute
+    link to a page becomes `@ref page_id`, or `page_id.html#anchor` when it
+    has an anchor; a link to any other file or directory of the repository
+    (ROADMAP.md, a header, a folder without a README page) becomes its URL on
+    GitHub, images excepted. A link to a directory with a README page goes to
+    that page. Links inside fenced code are left alone; so are absolute
     URLs and links that do not resolve to a file.
     """
     here = os.path.dirname(os.path.abspath(filepath))
@@ -162,13 +166,16 @@ def _rewrite_links(content: str, filepath: str) -> str:
         path = os.path.normpath(os.path.join(here, link))
         if os.path.isdir(path) and os.path.join(path, "README.md") in pages:
             path = os.path.join(path, "README.md")
-        if not path.endswith(".md") or not os.path.isfile(path):
+        if not os.path.exists(path) or path.lower().endswith(_IMAGES):
             return m.group(0)
         if path in pages:
             head = re.search(r"^#\s+(.+?)(?:\s*\{#([^}]+)\})?\s*$",
                              open(path, encoding="utf-8").read(), re.MULTILINE)
             page = _page_id(os.path.relpath(path), head.group(2) if head else None)
-            return f"]({page}.html{anchor})"
+            # Without an anchor, `page.html` is not enough: Doxygen 1.18 with
+            # MARKDOWN_ID_STYLE=GITHUB reads it as a reference to "html",
+            # warns, and drops the link. With an anchor it is taken as written.
+            return f"]({page}.html{anchor})" if anchor else f"](@ref {page})"
         if path.startswith(root + os.sep):
             return f"]({REPO}{os.path.relpath(path, root)}{anchor})"
         return m.group(0)

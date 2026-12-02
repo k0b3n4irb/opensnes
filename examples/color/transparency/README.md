@@ -152,6 +152,6 @@ mechanism, ensuring scroll updates happen safely during VBlank.
 
 ## What's Next?
 
-**Window Masking:** [Window Example](../window/) - Triangle-shaped HDMA window
+**Window Masking:** [Window Example](../../windows/window/README.md) - Triangle-shaped HDMA window
 
-**HDMA Gradient:** [Gradient Colors](../gradient_colors/) - Per-scanline color effects
+**HDMA Gradient:** [Gradient Colors](../../hdma/gradient_colors/README.md) - Per-scanline color effects
