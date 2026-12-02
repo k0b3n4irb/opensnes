@@ -191,6 +191,13 @@ void setScreenOff(void);
  *          setScreenOff() / setScreenOn() around any upload that is not
  *          comfortably inside the VBlank budget — see dmaCopyVram().
  *
+ * @warning The register is written at the call, not at the next VBlank. A
+ *          call made while the screen is being drawn changes the lines
+ *          still to come, and that frame shows two levels. Call it just
+ *          after WaitForVBlank(). The same holds for the first level that
+ *          fadeOut(), fadeIn() and fadeStart() set, and for every level
+ *          fadeStep() writes: call WaitForVBlank() before them.
+ *
  * @code
  * // Fade in effect
  * for (u8 i = 0; i <= 15; i++) {

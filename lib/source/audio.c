@@ -75,7 +75,8 @@
 #define DRIVER_VERSION 2
 #define SPC_DRIVER_BASE 0x0200
 
-/* Bounded-wait iterations for one ack (~2 frames of slow-ROM loop). */
+/* Bounded-wait iterations for each of the sample stream's two last answers
+ * (about 15 frames of the slow-ROM C loop). */
 #define ACK_SPIN_MAX 20000
 
 /*============================================================================
