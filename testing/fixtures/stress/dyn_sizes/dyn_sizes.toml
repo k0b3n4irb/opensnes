@@ -84,3 +84,15 @@ wdm_empty = true
 "d3l_d0" = 0x0000
 "d3l_d1" = 0x0040
 "d3l_q"  = 12
+
+# an 8x8 draw under OBJ_SIZE32_L64 (no 8x8 half) is refused, takes no slot:
+# the two 32x32 draws after it are the small slots 0 and 1
+"x8_ref"  = 2
+"x8_ref2" = 2
+"x8_n"    = 8
+"x8_hi"   = 0x00
+"x8_t0"   = 0x00
+"x8_t1"   = 0x04
+"x8_d0"   = 0x1000
+"x8_d1"   = 0x1040
+"x8_q"    = 12

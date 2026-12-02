@@ -835,6 +835,30 @@ _vqu_done:
 
 
 ;==============================================================================
+; DYN_SIZE_CHECK bit, refuse - the draw's size must be a half of the pair
+;==============================================================================
+; In: DB = $7E. Jumps to `refuse` when the size (OBJ_SPRITE32/16/8) is
+; neither the small nor the large half of the size pair set at init: the
+; pairs are mode 0 8+16, 1 8+32, 2 8+64, 3 16+32, 4 16+64, 5 32+64, i.e. the
+; mask 6 - mode over the bits 32 = 1, 16 = 2, 8 = 4. Until 2026-12-02 such a
+; draw took the slots of the nearest half and showed at the wrong size (an
+; 8x8 under OBJ_SIZE32_L64 as a 32x32, on the slots of the 32x32 draws).
+; Leaves A 8-bit.
+;==============================================================================
+.MACRO DYN_SIZE_CHECK ARGS bit, refuse
+    sep #$20
+    .ACCU 8
+    lda.l oam_dynamic_size_mode
+    eor #$FF
+    clc
+    adc #7                          ; 6 - mode
+    and #\1
+    bne @szok\@
+    jmp \2
+@szok\@:
+.ENDM
+
+;==============================================================================
 ; DYN_SLOT_CHECK counter, slots, refuse - the bound of every draw
 ;==============================================================================
 ; In: DB = $7E. Jumps to `refuse` when the size's slot counter has reached
@@ -939,6 +963,7 @@ oamDynamic32Draw:
     ; A 32x32 slot left (16, the entries of lkup32idT / lkup32idB, on the
     ; small counter under OBJ_SIZE32_L64, the large one otherwise) and an
     ; OAM entry left? Otherwise the sprite is not drawn (DYN_REFUSE).
+    DYN_SIZE_CHECK OBJ_SPRITE32, _o32d_refuse
     lda.l oam_dynamic_size_mode
     cmp #OBJ_SIZE32_L64
     beq +
@@ -1104,6 +1129,7 @@ oamDynamic16Draw:
     ; A 16x16 slot left (64, the entries of lkup16idT / lkup16idT0 /
     ; lkup16idB, counted on the small or the large counter as below) and an
     ; OAM entry left? Otherwise the sprite is not drawn.
+    DYN_SIZE_CHECK OBJ_SPRITE16, _o16d_refuse
     rep #$20
     .ACCU 16
     lda.w spr16addrgfx
@@ -1248,6 +1274,7 @@ oamDynamic8Draw:
 
     ; An 8x8 slot left (128, the entries of lkup8idT / lkup8idB) and an OAM
     ; entry left? Otherwise the sprite is not drawn.
+    DYN_SIZE_CHECK OBJ_SPRITE8, _o8d_refuse
     DYN_SLOT_CHECK oamnumberspr1, DYN_SLOTS_8, _o8d_refuse
     sep #$20
     .ACCU 8

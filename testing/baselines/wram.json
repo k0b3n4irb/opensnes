@@ -104,8 +104,8 @@
     "rom_sha256": "6b477b093759264376b98fbf0139a17ba10fadb30e88ab6c16c113527e38de44"
   },
   "demos_platform_objects": {
-    "stream": "d9e8f27c5cf2e0577e34825d5aa24e962e8f3d67538c96ce3912550b2c0a9bb9",
-    "rom_sha256": "7737abf64fee16acfef63d3b8590a0d9ea44ad96c40cfbaac794e0d295e4e551"
+    "stream": "f70d520e3a680307ca83945228a52ad19fc8d21ae1cefbd25ca7cb87d29cd792",
+    "rom_sha256": "81c18f87ced1c773b71060c9d81f33202a96b4da80fb4a9cef7cdfa277039365"
   },
   "demos_rpg": {
     "stream": "2eac0d8c642fc4fb0cd64cbe165fef741e3f0a41f455c4b1ef28e059315901d5",
@@ -128,8 +128,8 @@
     "rom_sha256": "a2c910b731267f89a199d9fdd3da61aae6d37c557046b730ca4a7edb691f3abc"
   },
   "games_rooftop_run": {
-    "stream": "e2c1fd7ac0f585197bb683afffc2e9f0d86c47fd19823b6d686c89b64d012ee0",
-    "rom_sha256": "4e72f0c08d11c51d5686e1bc5cdbc812ff3a67b2bd3d7b1f4978f889a847f9af"
+    "stream": "5324f8c035be0e40c68a383e8cde041596172b6e5a044a4f58c31d72005197ea",
+    "rom_sha256": "07bba815d9e59724687c12d9e68c627a2cae62e756cba72efc0acc70476a40d4"
   },
   "games_shard_dash": {
     "stream": "8f50524ca397b6265ec8c0d15e623441def527c9772df04a0fd27bab0fa67803",
@@ -224,8 +224,8 @@
     "rom_sha256": "a0efc4dafd74aabbe7d6d471881e67d16a75e32607037f16848ad46dd48b27b7"
   },
   "sprites_dynamic_sprite": {
-    "stream": "6ed263b0e69767d600c318d806e075777f2067d664200409c22843a8c5001382",
-    "rom_sha256": "ff4251c65f73bdf7e539fd806f33aea1664e55a18997acc81b488e1764686c1b"
+    "stream": "967e83ba00323bdf245de5bfa28b1b99d381daf191e95df6dc29a20a627d2fb1",
+    "rom_sha256": "f16ba8aecf7b283e4b282d6269d7e971bc78f2d92151040b271454756dc4b73c"
   },
   "sprites_simple_sprite": {
     "stream": "e4e843fdf1615a88821e6088737e19e255200e328c4623b6d2d11767bf0ac6d8",

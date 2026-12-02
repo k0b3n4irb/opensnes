@@ -60,6 +60,10 @@ CASE_VARS(c5s);
 CASE_VARS(d3s);
 CASE_VARS(d5s);
 CASE_VARS(d3l);
+CASE_VARS(x8);   /* 8x8 draws then 32x32 draws under OBJ_SIZE32_L64 */
+u16 x8_ref;      /* oam_dynamic_refused after the 8x8 draws: 2 */
+u16 x8_ref2;     /* and after the 32x32 draws: still 2 */
+u16 x8_n;        /* OAM entries used: 2 (the 32x32 only), as bytes 8 */
 u16 r_done;
 
 #define RUN(n, mode, cls) do { \
@@ -80,6 +84,7 @@ u16 r_done;
 } while (0)
 
 extern volatile u16 oamqueuenumber;
+extern u16 oamnumberperframe;
 
 /* Direct draw, no metasprite: the caller's attribute carries no N bit (or a
  * wrong one); the engine owns that bit (small = 1, large = 0). */
@@ -111,6 +116,8 @@ extern volatile u16 oamqueuenumber;
 
 extern void oamDynamic16Draw(u16 id);
 extern void oamDynamic32Draw(u16 id);
+extern void oamDynamic8Draw(u16 id);
+extern u16 oam_dynamic_refused;
 
 int main(void)
 {
@@ -124,6 +131,26 @@ int main(void)
     RUND(d3s, OBJ_SIZE16_L32, oamDynamic16Draw, OBJ_PRIO(3));
     RUND(d5s, OBJ_SIZE32_L64, oamDynamic32Draw, OBJ_PRIO(3));
     RUND(d3l, OBJ_SIZE16_L32, oamDynamic32Draw, OBJ_PRIO(3) | 1);
+    /* mix: 8x8 is no half of OBJ_SIZE32_L64: refused, no slot taken, so the
+     * 32x32 draws that follow get the slots 0 and 1 of the small half */
+    RUND(x8, OBJ_SIZE32_L64, oamDynamic8Draw, OBJ_PRIO(3));
+    x8_ref = oam_dynamic_refused;
+    {
+        u8 i_;
+        for (i_ = 0; i_ < 2; i_++) {
+            oambuffer[i_].oamx = 8 + 40 * i_;
+            oambuffer[i_].oamrefresh = 1;
+            oamDynamic32Draw(i_);
+        }
+    }
+    x8_ref2 = oam_dynamic_refused;
+    x8_n = oamnumberperframe;
+    x8_d0 = (u16)oamQueueEntry[3] | ((u16)oamQueueEntry[4] << 8);
+    x8_d1 = (u16)oamQueueEntry[9] | ((u16)oamQueueEntry[10] << 8);
+    x8_q = oamqueuenumber;
+    x8_t0 = oamMemory[2];
+    x8_t1 = oamMemory[6];
+    x8_hi = oamMemory[512] & 0x0F;
     r_done = 0xC0DE;
     while (1) { }
     return 0;

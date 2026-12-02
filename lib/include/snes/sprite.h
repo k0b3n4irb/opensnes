@@ -849,7 +849,9 @@ void oamDynamicSetSize(u16 id, u8 size);
  * slotSmallInit count as taken (slotLargeInit = 4: twelve 32x32). A draw past them is **refused**: the sprite is not drawn this frame
  * (no OAM entry: hidden), nothing is queued, its oamrefresh flag stays set,
  * and oam_dynamic_refused counts it. The slots go in call order, so the
- * sprites drawn last are the ones refused.
+ * sprites drawn last are the ones refused. A size that is neither half of the
+ * size pair (an 8x8 under OBJ_SIZE32_L64, a 16x16 under OBJ_SIZE8_L32, ...) is
+ * refused the same way, takes no slot, and is counted too.
  *
  * **Uploads.** A sprite whose oamrefresh is set queues its frame's tiles
  * (the flag is then cleared). The NMI hook sends queued frames oldest first,
