@@ -784,7 +784,9 @@ _vqu_done:
 ;==============================================================================
 ; In: A 16-bit, X = oamnumberperframe, Y = oambuffer offset, DB = $7E, the
 ; tile number already stored. Packs X (low byte) and Y into the OAM entry,
-; copies the attribute, and writes the entry's two bits of the high table
+; copies the attribute (its N bit forced: set for a small half, clear for a
+; large one, as the tile number says; a direct draw leaves it to the caller
+; until 2026-12-02), and writes the entry's two bits of the high table
 ; (X bit 8, size) in ONE read-modify-write: oammask clears both, then sets
 ; the X bit if the carry says so, and the size bit if `large` is 1.
 ; Until 2026-11-01 this was a php/plp round trip around an index computation,
@@ -805,6 +807,11 @@ _vqu_done:
     sep #$20
     .ACCU 8
     lda.w oambuffer+OAM_ATTRIBUTE,y
+.IF \1 == 1
+    and #$FE                        ; large: first name table, whatever the caller set
+.ELSE
+    ora #$01                        ; small: second name table (the tile's N bit)
+.ENDIF
     sta.w oamMemory+3,x
     rep #$20
     .ACCU 16

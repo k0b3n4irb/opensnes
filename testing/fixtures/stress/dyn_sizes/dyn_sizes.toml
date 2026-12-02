@@ -59,3 +59,28 @@ wdm_empty = true
 "c5s_d0" = 0x1000
 "c5s_d1" = 0x1040
 "c5s_q"  = 12
+
+# direct draws (no metasprite): the engine owns the N bit
+"d3s_hi" = 0x00
+"d3s_a0" = 0x31
+"d3s_t0" = 0x00
+"d3s_t1" = 0x02
+"d3s_d0" = 0x1000
+"d3s_d1" = 0x1020
+"d3s_q"  = 12
+
+"d5s_hi" = 0x00
+"d5s_a0" = 0x31
+"d5s_t0" = 0x00
+"d5s_t1" = 0x04
+"d5s_d0" = 0x1000
+"d5s_d1" = 0x1040
+"d5s_q"  = 12
+
+"d3l_hi" = 0x0A
+"d3l_a0" = 0x30
+"d3l_t0" = 0x00
+"d3l_t1" = 0x04
+"d3l_d0" = 0x0000
+"d3l_d1" = 0x0040
+"d3l_q"  = 12
