@@ -32,14 +32,14 @@ moment of doubt*.
 
 1. **When writing a hardware claim** — query first:
    ```
-   search(question, exclude_sources=["opensnes-docs", "opensnes-notes-tech"])
+   search(question, exclude_sources=["opensnes-docs"])
    ```
    The exclusion is mandatory for verification queries: our own docs
    are indexed in the corpus, and letting them answer turns the check
    into a confirmation loop (they are the thing being verified).
    Or confront the exact sentence you are about to write:
    ```
-   verify(claim, exclude_sources=["opensnes-docs", "opensnes-notes-tech"])
+   verify(claim, exclude_sources=["opensnes-docs"])
    ```
    A mistyped id in `exclude_sources` is refused since 2026-10-04
    (`corpus search` answers "exclude_sources inconnu(s)… Rien n'a été
