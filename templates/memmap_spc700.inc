@@ -40,11 +40,22 @@
 ;      still output, unless Echo Volume L+R or FIR0..7 are set to zero)"
 ;      (fullsnes, FLG), and the mute only switches the amplifier off, so a
 ;      live echo tail cut by the mute is the same click. 128 steps at most;
-;   4. FLG = mute + echo writes off (the output is 0 by then), zero output
-;      ports 0/1 (the ack apuReset() waits on), re-enable the IPL ROM with
-;      input latches cleared, and jump back to the boot ROM at $FFC0 —
-;      ready for the next apuUpload()/apuExecute(). KOFF stays $FF: every
-;      program clears it in its own start-up, as before.
+;   4. FLG = $E0: soft reset + mute + echo writes off (the output is 0 by
+;      then). The IPL boot ROM never writes FLG, so a program that hands
+;      the APU back to it is asked to leave FLG at $E0 first, the value
+;      FLG takes at power-on and at reset (snesdev wiki, S-DSP registers,
+;      FLG: https://snes.nesdev.org/wiki/S-DSP_registers; fullsnes, FLG):
+;      the next program meets the DSP as a cold boot leaves it. Bit 7 keys
+;      every voice off and sets every envelope to 0 (fullsnes, FLG), but the
+;      echo is still processed under it (snesdev wiki, same page; anomie's
+;      S-DSP doc): it does not replace steps 2 and 3. The macro wrote $60
+;      (no soft reset) until 2026-12-02. Then zero output ports 0/1 (the ack
+;      apuReset() waits on), re-enable the IPL ROM with input latches
+;      cleared, and jump back to the boot ROM at $FFC0, ready for the next
+;      apuUpload()/apuExecute(). KOFF stays $FF and FLG bit 7 stays set:
+;      every program run after the swap must write FLG with bit 7 clear
+;      (and KOFF 0) in its start-up, before any KON, or it stays silent;
+;      the start-up a cold boot already asks for.
 ; The loop: 256 turns of 50 to 70 cycles (12 800 to 17 920 SPC700 cycles,
 ; 400 to 560 samples, 12.5 to 17.5 ms), against the 258 samples the release
 ; needs at most. The IPL clears its zero page before it shows $AA/$BB (some
@@ -94,8 +105,8 @@ _evr_zero\@:
     xcn a
     xcn a
     dbnz y, _fade\@
-    mov $F2, #$6C           ; DSP FLG: mute + disable echo writes
-    mov $F3, #$60
+    mov $F2, #$6C           ; DSP FLG: soft reset + mute + echo writes off
+    mov $F3, #$E0
     mov a, #$00
     mov $F4, a              ; output ports 0/1 = 0: ack to apuReset()
     mov $F5, a

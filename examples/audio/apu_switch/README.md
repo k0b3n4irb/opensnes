@@ -40,8 +40,10 @@ The `apu` module's upload path runs once, at boot. `apuReset()` adds the
 missing capability: it writes `APU_RESET_MAGIC` to I/O port 0; each SPC700
 program polls for it inside its wait loops (the `APU_CHECK_RESET` idiom
 from `templates/memmap_spc700.inc`), keys every voice off and lets the
-release and the echo fade out (12.5 to 17.5 ms, no click), mutes, acks on
-its output ports, and jumps back to the IPL boot ROM at `$FFC0` — which is
+release and the echo fade out (12.5 to 17.5 ms, no click), writes
+`FLG = $E0` (soft reset, mute, echo writes off: the state a cold boot
+leaves, which each program's start-up clears with its first `FLG` write),
+acks on its output ports, and jumps back to the IPL boot ROM at `$FFC0` — which is
 re-entrant, so the full boot handshake works again and the next
 `apuUpload()` / `apuExecute()` proceeds exactly like the first.
 

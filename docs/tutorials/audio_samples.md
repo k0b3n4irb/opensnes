@@ -377,7 +377,10 @@ protocol (worked example: `audio/apu_switch`):
    a sample from at most 2047 (anomie's S-DSP doc, fullsnes; snesdev
    wiki, DSP envelopes), 256 samples — while it brings both echo volumes
    to 0 step by step, since the echo buffer is still heard after its
-   writes stop (fullsnes, FLG). Only then does it mute, ack, re-enable
+   writes stop (fullsnes, FLG). Only then does it write `FLG = $E0`
+   (soft reset, mute, echo writes off: the value FLG takes at power-on,
+   and what a program should leave before it jumps to the IPL, which
+   never writes FLG; snesdev wiki, S-DSP registers, FLG), ack, re-enable
    the IPL ROM and jump to `$FFC0` — the boot ROM is re-entrant. The
    swap costs 12.5 to 17.5 ms on top of the program's poll, and no
    click (`testing/fixtures/stress/apu_reset`, judged by
@@ -386,6 +389,13 @@ protocol (worked example: `audio/apu_switch`):
 2. On the 65816, call `apuReset()`, then `apuUpload()`/`apuExecute()`
    for the next program — but NOT `apuWaitBoot()` (the reset already
    consumed the ready signal).
+3. The next program meets the DSP as a cold boot leaves it: soft reset,
+   mute and `KOFF = $FF`. Its start-up writes `FLG` (`$6C`) with bits 7
+   and 6 clear and `KOFF` (`$5C`) to 0 before its first `KON`, or it
+   stays silent: the DSP polls `FLG` bit 7 every sample and, while it is
+   set, puts every voice back in Release with an envelope of 0, so a
+   `KON` written before the bit clears is lost (fullsnes and anomie's
+   S-DSP doc, KON/KOFF notes).
 
 Every wait of the `apu` module is bounded and reported: `apuWaitBoot()`,
 `apuUpload()` and `apuExecute()` return 1 when the IPL leaves a

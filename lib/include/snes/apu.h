@@ -73,9 +73,20 @@ u8 apuExecute(u16 spcAddr);
  * boot ROM signals ready again. The running APU program must cooperate
  * by polling for the magic and running the APU_CHECK_RESET idiom from
  * templates/memmap_spc700.inc (key off every voice, let the release and
- * the echo fade out, ack on its output ports, jump back to the IPL at
- * $FFC0). The fade makes the swap take 12.5 to 17.5 ms more than the
- * program takes to see the request.
+ * the echo fade out, write DSP FLG = $E0, ack on its output ports, jump
+ * back to the IPL at $FFC0). The fade makes the swap take 12.5 to 17.5 ms
+ * more than the program takes to see the request.
+ *
+ * FLG = $E0 is soft reset + mute + echo writes off, the value FLG holds
+ * at power-on, and what a program should leave before it jumps to the
+ * IPL, which never writes FLG (snesdev wiki, S-DSP registers, FLG). So
+ * the next program must, like any program started from a cold boot,
+ * write FLG ($6C) with bit 7 (soft reset) and bit 6 (mute) clear, and
+ * KOFF ($5C) to 0, in its start-up, before its first KON: the DSP polls
+ * FLG bit 7 every sample and, while it is set, puts every voice back in
+ * Release with an envelope of 0, so a KON written before the bit clears
+ * is lost (fullsnes, KON/KOFF notes). The lib's audio driver, the
+ * SNESMOD driver and every SPC700 program of the examples do so.
  *
  * On success, upload the next program with apuUpload()/apuExecute() —
  * do NOT call apuWaitBoot() again (apuReset() already consumed the

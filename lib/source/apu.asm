@@ -247,8 +247,9 @@ apuExecute:
 ; IPL boot ROM, then wait until the IPL is ready again. The APU program
 ; must poll CPUIO0 ($F4) for APU_RESET_MAGIC ($FE) and run the
 ; APU_CHECK_RESET idiom (templates/memmap_spc700.inc): release and fade
-; out, zero its output ports 0/1 (the ack we wait on below), re-enable the
-; IPL ROM and jump to $FFC0. On return, upload the next program with
+; out, leave DSP FLG = $E0 (soft reset + mute + echo writes off, as at
+; power-on: the next program clears it itself), zero its output ports 0/1
+; (the ack we wait on below), re-enable the IPL ROM and jump to $FFC0. On return, upload the next program with
 ; apuUpload()/apuExecute() — do NOT call apuWaitBoot() again.
 ;
 ; No stack args (void). Handshake, in order:
