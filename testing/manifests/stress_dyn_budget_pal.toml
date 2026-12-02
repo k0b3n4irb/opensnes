@@ -1,7 +1,9 @@
 # The dyn_budget fixture (testing/fixtures/stress/dyn_budget) on a PAL
 # console: a longer blank, a larger default budget for the dynamic sprite
 # engine's NMI hook. Same contract as dyn_budget.toml: nothing outside the
-# blank, every slot on the frame asked, sprites 17 and 18 not drawn.
+# blank, every slot on the frame asked, sprites 17 and 18 not drawn, and the
+# two overscan passes (17 664 VRAM bytes outside the blank on the hook that
+# ignored the overscan).
 rom = "../fixtures/stress/dyn_budget/dyn_budget.sfc"
 region = "pal"
 frames = 1100
@@ -22,3 +24,8 @@ unsafe_writes = 0
 "r_oam" = 0
 "r_budget0" = 11890                # OAM_DYNAMIC_BUDGET_PAL, set by oamDynamicInit
 "r_budget1" = 910                 # oamDynamicSetVBlankBudget(100) raised to OAM_DYNAMIC_COST_32
+"r_bad_o1" = 0                    # overscan on after oamDynamicInit: every slot on the frame asked
+"r_frames_o1" = { le = 300, width = 2 }
+"r_bad_o2" = 0                    # oamDynamicInit with overscan on
+"r_frames_o2" = { le = 300, width = 2 }
+"r_budget_o" = 11890               # OAM_DYNAMIC_BUDGET_PAL, unchanged by overscan

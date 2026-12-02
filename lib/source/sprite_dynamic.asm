@@ -98,6 +98,10 @@
 ; four 32x32 frames on NTSC; on PAL that plus 50 lines of 165 bytes
 .EQU DYN_BUDGET_NTSC        3640
 .EQU DYN_BUDGET_PAL         11890
+; What overscan takes off the budget the hook loads: the 15 lines of 165
+; bytes its blank lacks (it starts at line 240, not 225), on both regions.
+; Same value as OAM_DYNAMIC_BUDGET_OVERSCAN in sprite.h.
+.EQU DYN_OVERSCAN_LINES     2475
 
 ;------------------------------------------------------------------------------
 ; oambuffer structure offsets (16 bytes per entry)
@@ -560,7 +564,8 @@ _endframe_done:
 ;
 ; Sends queued sprite tiles to VRAM, from the NMI hook, oldest entry first,
 ; while each entry's cost (DYN_COST_*) fits what is left of the VBlank
-; budget (oam_dynamic_budget, loaded into oamvblankleft at entry). The first
+; budget (oam_dynamic_budget, less DYN_OVERSCAN_LINES under overscan, loaded
+; into oamvblankleft at entry). The first
 ; entry that does not fit stops it: it and the entries after it stay queued,
 ; in the same order, and go first at the next VBlank. An entry is sent whole
 ; or not at all. The queue is a ring: the head moves, nothing is copied.
@@ -574,6 +579,20 @@ _endframe_done:
 ;==============================================================================
 
 .SECTION ".sprite_dynamic_vram" SUPERFREE
+
+; Out of line, so that a frame without overscan pays only the test above:
+; the budget less the 15 lines overscan takes off the blank, at least one
+; 32x32 frame. In: A 16-bit; out: A = the budget, to _vqu_budget.
+_vqu_overscan:
+    .ACCU 16
+    lda.w oam_dynamic_budget
+    sec
+    sbc #DYN_OVERSCAN_LINES
+    bcc +                           ; below 0
+    cmp #DYN_COST_32
+    bcs ++
++   lda #DYN_COST_32
+++  bra _vqu_budget
 
 oamVramQueueUpdate:
     php
@@ -604,9 +623,20 @@ _vqu_start:
     ; (channel 1) and the game's own HDMA (2-4) were using (audit 1.0, 01-1).
     lda #$1801
     sta.l $4370                     ; word increment to $2118
-    lda.w oam_dynamic_budget        ; the budget, less what the end of frame
-    sec                             ; just spent hiding sprites in the blank
-    sbc.w oamhidecost
+    ; The budget is set for a 224-line frame. Overscan (SETINI bit 2, through
+    ; crt0's setini_shadow: videoSetOverscan) starts the blank at line 240,
+    ; 15 lines later: those lines come off, down to one 32x32 frame (one
+    ; must always fit, or it would wait forever). Read at every VBlank, so
+    ; the order of videoSetOverscan() and oamDynamicInit() does not matter.
+    ; setini_shadow is in bank $00 below $2000: DB = $7E reads its mirror.
+    ; 16-bit read: the high byte is the next sysvar, masked off.
+    lda.w setini_shadow
+    and #$0004
+    bne _vqu_overscan
+    lda.w oam_dynamic_budget
+_vqu_budget:
+    sec                             ; less what the end of frame just
+    sbc.w oamhidecost               ; spent hiding sprites in the blank
     bcs +
     lda #$0000
 +   sta.w oamvblankleft

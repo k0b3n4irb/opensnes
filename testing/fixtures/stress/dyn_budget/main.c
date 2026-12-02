@@ -17,6 +17,13 @@
  *   - r_hid = 2: sprites 17 and 18 have no 32x32 slot (sixteen), so the
  *     engine does not draw them: their OAM entries stay hidden (Y = 240),
  *     and oam_dynamic_refused counts them.
+ * Then the same load twice with overscan on (videoSetOverscan(1): the blank
+ * starts at line 240, 15 lines shorter), every sprite changing frame every
+ * frame (sixteen 32x32 frames a VBlank asked, more than the PAL budget
+ * sends): first with the engine set up before overscan was turned on, then
+ * set up again with overscan already on. Same contract: nothing outside the
+ * blank, r_bad_o1 = r_bad_o2 = 0, the queue drains, and the budget the game
+ * reads (oam_dynamic_budget) unchanged (r_budget_o).
  * Then, in force blank, the engine again under OBJ_SIZE8_L16 and one frame
  * of draws with no upload: 66 sprites of 16x16 (64 slots) then 70 of 8x8
  * (128 OAM entries in all). r_refused2 = 8 (2 without a 16x16 slot, 6 past
@@ -29,6 +36,7 @@
 #define N 18
 #define SLOTS 16
 #define CHANGE_FRAMES 120
+#define OVERSCAN_FRAMES 60
 #define MAX_FRAMES 900
 #define FRAME_BYTES 0x680
 
@@ -48,6 +56,11 @@ u16 r_refused2;     /* draws refused in the 16x16 / 8x8 frame          -> 8 */
 u16 r_oam;          /* wrong OAM entries in that frame                 -> 0 */
 u16 r_budget0;      /* the default budget: 3640 NTSC, 11890 PAL */
 u16 r_budget1;      /* after oamDynamicSetVBlankBudget(100): the floor -> 910 */
+u16 r_bad_o1;       /* as r_bad, overscan on after oamDynamicInit      -> 0 */
+u16 r_frames_o1;    /* as r_frames, the same pass */
+u16 r_bad_o2;       /* as r_bad, oamDynamicInit with overscan on       -> 0 */
+u16 r_frames_o2;    /* as r_frames, the same pass */
+u16 r_budget_o;     /* oam_dynamic_budget after the overscan passes: the default */
 u16 r_done;         /* 0xC0DE at the end */
 
 static u8 want[N];
@@ -95,40 +108,36 @@ void draw_all(void)
     for (i = 0; i < N; i++) oamDynamicDraw(i);
 }
 
-int main(void)
+/* Every slot read back in force blank: the strips not on the frame asked. */
+static u16 bad_slots(void)
 {
-    u16 i, s, frame, quiet;
-
-    consoleInit();
-    setScreenOff();
-    {
-        static const OamDynamicConfig dyn = {
-            .vramLarge = 0x0000, .vramSmall = 0x1000,
-            .slotLargeInit = 0, .slotSmallInit = 0,
-            .sizeMode = OBJ_SIZE16_L32,
-        };
-        oamDynamicInit(&dyn);
+    u16 i, s, bad;
+    bad = 0;
+    r_first_bad = 0xFFFF;
+    for (i = 0; i < SLOTS; i++) {
+        for (s = 0; s < 4; s++) {
+            if (!strip_ok(i, s, (u16)(0x8000 | ((u16)want[i] << 2) | s))) {
+                if (bad == 0) r_first_bad = (u16)((i << 4) | s);
+                bad++;
+            }
+        }
     }
-#ifndef DYN_BEFORE_FIX
-    r_budget0 = oam_dynamic_budget;
-#endif
-    for (i = 0; i < N; i++) {
-        want[i] = 0;
-        oambuffer[i].oamx = (s16)(i * 12);
-        oambuffer[i].oamy = (s16)((i & 7) * 24 + 8);
-        oambuffer[i].oamattribute = OBJ_PRIO(3);
-        set_frame(i);
-    }
-    draw_all();
-    oamDynamicDrainQueue();
-    setScreenOn();
+    return bad;
+}
 
+/* The load, screen on: for `changes` frames every sprite changes frame on
+ * the frames whose number has no bit of `every` set (1: every second frame,
+ * 0: every frame), a row and a column queued each frame and flushed after
+ * WaitForVBlank(); then until the queue is empty. Returns the frames run. */
+static u16 load(u16 changes, u16 every)
+{
+    u16 i, frame, quiet;
     quiet = 0;
     for (frame = 0; frame < MAX_FRAMES; frame++) {
         WaitForVBlank();
         vramQueueFlush();
-        if (frame < CHANGE_FRAMES) {
-            if (!(frame & 1)) {
+        if (frame < changes) {
+            if (!(frame & every)) {
                 for (i = 0; i < N; i++) {
                     want[i] = (u8)((want[i] + 1 + (i & 1)) & 3);
                     set_frame(i);
@@ -143,7 +152,36 @@ int main(void)
         vramQueuePush(map_line, 0x6000, 64, VRAM_QUEUE_COLUMN);
         draw_all();
     }
-    r_frames = frame;
+    return frame;
+}
+
+int main(void)
+{
+    u16 i;
+    static const OamDynamicConfig dyn = {
+        .vramLarge = 0x0000, .vramSmall = 0x1000,
+        .slotLargeInit = 0, .slotSmallInit = 0,
+        .sizeMode = OBJ_SIZE16_L32,
+    };
+
+    consoleInit();
+    setScreenOff();
+    oamDynamicInit(&dyn);
+#ifndef DYN_BEFORE_FIX
+    r_budget0 = oam_dynamic_budget;
+#endif
+    for (i = 0; i < N; i++) {
+        want[i] = 0;
+        oambuffer[i].oamx = (s16)(i * 12);
+        oambuffer[i].oamy = (s16)((i & 7) * 24 + 8);
+        oambuffer[i].oamattribute = OBJ_PRIO(3);
+        set_frame(i);
+    }
+    draw_all();
+    oamDynamicDrainQueue();
+    setScreenOn();
+
+    r_frames = load(CHANGE_FRAMES, 1);
 
     /* One more frame's draws, read before the NMI's end of frame hides
      * whatever this frame did not draw: entries 16 and 17 must not be drawn. */
@@ -158,16 +196,31 @@ int main(void)
 #else
     r_refused1 = oam_dynamic_refused;
 #endif
-    r_bad = 0;
-    r_first_bad = 0xFFFF;
-    for (i = 0; i < SLOTS; i++) {
-        for (s = 0; s < 4; s++) {
-            if (!strip_ok(i, s, (u16)(0x8000 | ((u16)want[i] << 2) | s))) {
-                if (r_bad == 0) r_first_bad = (u16)((i << 4) | s);
-                r_bad++;
-            }
-        }
-    }
+    r_bad = bad_slots();
+
+    /* Overscan, turned on after oamDynamicInit(): the hook reads it at each
+     * VBlank. Every sprite changes frame every frame. */
+    videoSetOverscan(1);
+    setScreenOn();
+    r_frames_o1 = load(OVERSCAN_FRAMES, 0);
+    WaitForVBlank();
+    setScreenOff();
+    r_bad_o1 = bad_slots();
+
+    /* The engine set up again, overscan already on. */
+    oamDynamicInit(&dyn);
+    for (i = 0; i < N; i++) set_frame(i);
+    draw_all();
+    oamDynamicDrainQueue();
+    setScreenOn();
+    r_frames_o2 = load(OVERSCAN_FRAMES, 0);
+    WaitForVBlank();
+    setScreenOff();
+    r_bad_o2 = bad_slots();
+#ifndef DYN_BEFORE_FIX
+    r_budget_o = oam_dynamic_budget;
+#endif
+    videoSetOverscan(0);
 
     /* One frame of 16x16 and 8x8 draws, no upload, all before any NMI end
      * of frame (force blank, no WaitForVBlank: the NMI does no VBlank work).

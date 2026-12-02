@@ -1,19 +1,19 @@
 {
   "audio_apu_switch": {
     "stream": "54a3ceef9630d9b051a4a4394a27ba331f94ff40ab8dd6d1dad986d67035463a",
-    "rom_sha256": "b60c4af2e6917de92989552242ea81551ded20afa27211cff3072bb1e3df8359"
+    "rom_sha256": "896954807638db5e24add64a1eb2bddd3f19d27dfd50d8d5c62f8b1ca1555c61"
   },
   "audio_sample_swap": {
     "stream": "47429469760b3c0300c8bfad2cebc109876cd8121e3cd06b363388a2be8afcea",
-    "rom_sha256": "6db27a5cbb912b8afae52c909b7e7f83d6a144688427ce845d7fe80f09b48320"
+    "rom_sha256": "aa45515b7a7dac856623c6a4b1c6744300dfe95f433952b6efee4a36c4240b24"
   },
   "audio_sfx_from_wav": {
     "stream": "c69069a1956a309aa3da627f2785c699f7f3c13772684750d9444036750961ce",
-    "rom_sha256": "5c0fcc57f49ed16b87d611f3c04ffef6c0a95e04e95c8a10c207290ea677972d"
+    "rom_sha256": "d1fba34317e71f13407eba62934fff66eb01b0993a4e5e8b4f737e1955b1ebe1"
   },
   "audio_sfx_voices": {
     "stream": "c94ebaa65bec1a8df7108223955cd438c39724b3dd827fa7cfd4704a9fff128f",
-    "rom_sha256": "1571f879a0d1c5081fe3a0293006b6d1c9fe215b95c80aaccea4dba5b042635a"
+    "rom_sha256": "5b2bf7fe7667a287249ab7ccf8d04807c05c7389c452d7250d302c6b49e1793b"
   },
   "audio_snesmod_music": {
     "stream": "a593168c1ae8a68d344bdf4131e256a5d541e88fc671377c36d11920a24df72a",
@@ -21,7 +21,7 @@
   },
   "audio_soundboard": {
     "stream": "6e5320eb36c74374521afe3aeadb82bc3ce4ba270500abd14cb79cd3aff762ab",
-    "rom_sha256": "5d3861f7dc1a89545fd15a3dee3c385b2c104525e2763e4069ccae345cf3b634"
+    "rom_sha256": "19f0c292c751812a7452aa858524d96d7ccad4b07f6d5b4448ed591c81ecd788"
   },
   "audio_speech_synth": {
     "stream": "a37d30d310de3fa0f011446205d7281e35af9e8bf176305047d40ab42f83f4e9",
@@ -104,8 +104,8 @@
     "rom_sha256": "6b477b093759264376b98fbf0139a17ba10fadb30e88ab6c16c113527e38de44"
   },
   "demos_platform_objects": {
-    "stream": "f70d520e3a680307ca83945228a52ad19fc8d21ae1cefbd25ca7cb87d29cd792",
-    "rom_sha256": "81c18f87ced1c773b71060c9d81f33202a96b4da80fb4a9cef7cdfa277039365"
+    "stream": "9b7ef56086c6391dde78b742247aec70e2ca9eb0440506e0109cfec402ce87e2",
+    "rom_sha256": "b7e05caeab234178caa6e747f69708537a89460f76a519cfd9fbdef7ee77cdd7"
   },
   "demos_rpg": {
     "stream": "2eac0d8c642fc4fb0cd64cbe165fef741e3f0a41f455c4b1ef28e059315901d5",
@@ -128,8 +128,8 @@
     "rom_sha256": "a2c910b731267f89a199d9fdd3da61aae6d37c557046b730ca4a7edb691f3abc"
   },
   "games_rooftop_run": {
-    "stream": "5324f8c035be0e40c68a383e8cde041596172b6e5a044a4f58c31d72005197ea",
-    "rom_sha256": "07bba815d9e59724687c12d9e68c627a2cae62e756cba72efc0acc70476a40d4"
+    "stream": "6501ccf8e0d813424ab7ce38048e2b96d46e25866c3cf817567b8bb2b685762b",
+    "rom_sha256": "5ce2c0b17df0d4257e34c06bceb6644f8bb9fe20aab730dd91d9dc7fcea15df5"
   },
   "games_shard_dash": {
     "stream": "8f50524ca397b6265ec8c0d15e623441def527c9772df04a0fd27bab0fa67803",
@@ -224,8 +224,8 @@
     "rom_sha256": "a0efc4dafd74aabbe7d6d471881e67d16a75e32607037f16848ad46dd48b27b7"
   },
   "sprites_dynamic_sprite": {
-    "stream": "967e83ba00323bdf245de5bfa28b1b99d381daf191e95df6dc29a20a627d2fb1",
-    "rom_sha256": "f16ba8aecf7b283e4b282d6269d7e971bc78f2d92151040b271454756dc4b73c"
+    "stream": "b5df607b9f3ae5915b4e34b491f40aa6f39c71e62af7c2ed022fa236e3dfeb88",
+    "rom_sha256": "ba00d73b6349301a23673a369d9d58bf0e8cfd0f2bbb49635b1a898b5e58f8e1"
   },
   "sprites_simple_sprite": {
     "stream": "e4e843fdf1615a88821e6088737e19e255200e328c4623b6d2d11767bf0ac6d8",

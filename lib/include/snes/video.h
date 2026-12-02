@@ -216,12 +216,14 @@ void videoSetObjInterlace(u8 on);
  * NTSC). VBlank starts at line 240 instead of 225 — the VBlank budget
  * for DMA shrinks by ~15 lines.
  *
- * @warning The SDK's NMI handler assumes the standard 224-line frame
- *   for its DMA budget guidance; with overscan on, heavy per-frame
- *   VRAM transfers may no longer fit VBlank. The lib does not adjust
- *   anything automatically: the dynamic sprite engine keeps its default
- *   VBlank budget, set for 224 lines; lower it with
- *   oamDynamicSetVBlankBudget() and measure.
+ * @warning The SDK's DMA budget guidance assumes the standard 224-line
+ *   frame; with overscan on, heavy per-frame VRAM transfers may no
+ *   longer fit VBlank. The dynamic sprite engine adjusts itself: while
+ *   overscan is on, its NMI hook takes the 15 lines off its VBlank
+ *   budget (OAM_DYNAMIC_BUDGET_OVERSCAN, sprite.h), at least one 32x32
+ *   frame a VBlank. Nothing else does: what you send yourself (the VRAM
+ *   queue, tilemaps, an NMI callback) has 15 lines less of blank, and
+ *   you measure it.
  *
  * @param on 1 to enable, 0 to disable
  */

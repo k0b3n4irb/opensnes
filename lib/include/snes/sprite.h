@@ -153,6 +153,12 @@
 /** @brief Default budget on PAL: the NTSC one plus the 50 lines PAL's blank
  *  has more (165 bytes a line), so that the same time is left after the hook */
 #define OAM_DYNAMIC_BUDGET_PAL  11890
+/** @brief What overscan takes off the budget at each VBlank: the 15 lines
+ *  (165 bytes each) its blank lacks, starting at line 240 instead of 225.
+ *  The NMI hook loads the budget less this, never below
+ *  OAM_DYNAMIC_COST_32, while videoSetOverscan(1) is on; the budget itself
+ *  (oam_dynamic_budget) is not changed. */
+#define OAM_DYNAMIC_BUDGET_OVERSCAN 2475
 
 /*============================================================================
  * Dynamic Sprite Structure
@@ -888,11 +894,24 @@ extern u16 oam_dynamic_refused;
  * The budget is the engine's share of the blank. The rest of the NMI (the
  * OAM DMA, a tilemap flush, the callback) and what the game sends after
  * WaitForVBlank() (vramQueueFlush()) share the same blank: about 6 000
- * bytes of it on NTSC (37 lines of 165 bytes), with overscan 15 lines fewer.
- * Measured on luna (`make bench-slots`): the NTSC default, a 544-byte OAM
- * DMA and a 288-byte queue flushed after WaitForVBlank() write nothing
- * outside the blank. A game that sends more there, or turns overscan on,
- * lowers it; a game with nothing else to send may raise it, and measures.
+ * bytes of it on NTSC (37 lines of 165 bytes). Measured on luna
+ * (`make bench-slots`, fixture `stress/dyn_budget`): the NTSC default, a
+ * 544-byte OAM DMA and a 288-byte queue flushed after WaitForVBlank() write
+ * nothing outside the blank. A game that sends more there lowers it; a game
+ * with nothing else to send may raise it, and measures.
+ *
+ * The budget is set for a 224-line frame. While overscan is on
+ * (videoSetOverscan(1): the blank starts at line 240, 22 lines on NTSC),
+ * the hook sends within the budget less OAM_DYNAMIC_BUDGET_OVERSCAN, at
+ * least one 32x32 frame: 1 165 bytes from the NTSC default (one 32x32
+ * frame a VBlank), 9 415 from the PAL one. It reads the overscan at every
+ * VBlank, so it does not matter whether videoSetOverscan() comes before or
+ * after oamDynamicInit(). Measured on luna with the same OAM DMA and queue:
+ * nothing outside the blank; under overscan two 32x32 frames a VBlank still
+ * fit on NTSC and three did not (eleven and twelve on PAL), the margin the
+ * 224-line default keeps (five fit, six did not; fourteen, fifteen on PAL).
+ * Under overscan, a budget below OAM_DYNAMIC_COST_32 +
+ * OAM_DYNAMIC_BUDGET_OVERSCAN is taken as OAM_DYNAMIC_COST_32.
  *
  * @param bytes Budget in bytes; raised to OAM_DYNAMIC_COST_32 if lower (a
  *              32x32 frame must fit, or it would wait forever)

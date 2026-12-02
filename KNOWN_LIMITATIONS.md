@@ -277,11 +277,16 @@ stale frame (`make bench-slots`, 16 sprites of 32x32: up to 12 VBlanks, against
 the engine's share of the blank only: the rest of your NMI and what you send
 after `WaitForVBlank()` share the same blank.
 
+With overscan on (15 lines less of blank), the hook sends within the budget
+less those lines (`OAM_DYNAMIC_BUDGET_OVERSCAN`, 2 475 bytes), at least one
+32x32 frame: one 32x32 frame a VBlank from the NTSC default, so the waits
+above grow.
+
 **Mitigation:** refresh only the sprites whose frame changed, and spread a
 burst over a few frames if the wait shows. If you send more than a row and a
-column after `WaitForVBlank()`, or turn overscan on (15 lines less of blank),
-lower the budget with `oamDynamicSetVBlankBudget()`; if you send nothing
-else, you may raise it, and measure.
+column after `WaitForVBlank()`, lower the budget with
+`oamDynamicSetVBlankBudget()`; if you send nothing else, you may raise it,
+and measure.
 
 ### 🟢 The dynamic sprite engine draws at most sixteen 32×32 sprites a frame (refused beyond)
 Its tables hold sixteen 32×32 slots, sixty-four 16×16 and 128 8×8

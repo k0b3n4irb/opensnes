@@ -6,6 +6,12 @@
 # slot and are not drawn (r_hid = 2, counted by oam_dynamic_refused). Then one
 # frame of 66 sprites 16x16 and 70 of 8x8: 2 refused for want of a 16x16 slot,
 # 6 past the 128 OAM entries (r_refused2 = 8), the OAM table intact (r_oam = 0).
+# Between the two, the same load twice with overscan on (the blank starts at
+# line 240), every sprite changing frame every frame: overscan turned on after
+# oamDynamicInit, then the engine set up again with it on. Same contract:
+# nothing outside the blank, r_bad_o1 = r_bad_o2 = 0. On the hook that took
+# its 224-line budget whatever the overscan: 48 128 VRAM bytes (and 102 272
+# OAM bytes) outside the blank, in those two passes alone.
 # Before the fix (built with -DDYN_BEFORE_FIX, which leaves the counters
 # unread): 27 241 VRAM bytes outside the blank, r_bad = 1, r_hid = 0, r_oam = 30.
 rom = "dyn_budget.sfc"
@@ -27,3 +33,8 @@ unsafe_writes = 0
 "r_oam" = 0
 "r_budget0" = 3640                # OAM_DYNAMIC_BUDGET_NTSC, set by oamDynamicInit
 "r_budget1" = 910                 # oamDynamicSetVBlankBudget(100) raised to OAM_DYNAMIC_COST_32
+"r_bad_o1" = 0                    # overscan on after oamDynamicInit: every slot on the frame asked
+"r_frames_o1" = { le = 300, width = 2 }
+"r_bad_o2" = 0                    # oamDynamicInit with overscan on
+"r_frames_o2" = { le = 300, width = 2 }
+"r_budget_o" = 3640                # OAM_DYNAMIC_BUDGET_NTSC, unchanged by overscan
