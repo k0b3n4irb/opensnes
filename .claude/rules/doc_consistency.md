@@ -208,7 +208,8 @@ the code, not code-inside-a-quote:
 A source-side regex can't reliably catch this (a code span *between* two quotes
 looks like one *inside* a quote), so the guard scans the **generated HTML**:
 `make docs && python3 devtools/check_doc_render.py` (wired into the `doc-render`
-CI job). Caught historically as `<tt>WH0</tt>`-style literals across the
+CI job). The same script fails on a dead relative link of the built site
+(missing file or #anchor), which `docs-strict` lets through. Caught historically as `<tt>WH0</tt>`-style literals across the
 window/hdma/math/sram tutorials.
 
 ## When to update each anchor
