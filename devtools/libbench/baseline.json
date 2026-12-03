@@ -104,12 +104,12 @@
       }
     },
     "vramq": {
-      "cycles": 10558,
+      "cycles": 10717,
       "detail": {
-        "vramQueueFlush@next": 142144,
+        "vramQueueFlush@next": 141240,
         "vramQueueFlush@entry": 54880,
-        "vramQueueFlush": 10040,
-        "vramQueueFlush@out": 2880
+        "vramQueueFlush": 12880,
+        "vramQueueFlush@out": 3720
       }
     },
     "worldo": {

@@ -118,7 +118,7 @@ compilers.
 | `worldc` | 19 world-space sprites placed by a loop in C (the same source) | 129,336 | 38,616 | -70.1 % |
 | `world` | the same 19 sprites: `oamPlaceWorld` here, the C loop there | 129,336 | 23,993 | -81.4 % |
 | `vramc` | six 128-byte VRAM transfers, six `dmaCopyVram` calls | 17,395 | 17,233 | -0.9 % |
-| `vramq` | the same six, the part paid in VBlank: one `vramQueueFlush` here, the calls there | 17,395 | 10,558 | -39.3 % |
+| `vramq` | the same six, the part paid in VBlank: one `vramQueueFlush` here, the calls there | 17,395 | 10,717 | -38.4 % |
 | `worldo` | the 19 sprites sorted by depth (an order array): `oamPlaceWorld` here, the C loop there | 136,697 | 28,024 | -79.5 % |
 | `hideeach` | 32 sprites parked off screen, one call each | 46,183 | 25,581 | -44.6 % |
 | `hiderange` | the same 32 sprites in one call: `oamHideRange` here, `oamClear` there | 55,187 | 4,604 | -91.7 % |
