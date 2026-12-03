@@ -49,7 +49,7 @@ The picture does not change: that is the point of the second copy.
 ### The same tiles, compressed
 
 `res/street_lz.png` is the same picture with `lz = true` in its settings
-file: the build stores its tiles LZ77-compressed, **18816 bytes** in ROM for
+file: the build stores its tiles LZ77-compressed, **18552 bytes** in ROM for
 the **28256** of the plain copy. At boot the example decodes them straight
 into VRAM, in force blank:
 

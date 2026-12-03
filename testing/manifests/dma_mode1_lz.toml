@@ -4,7 +4,7 @@
 #
 # mode1 loads its picture twice: bgLoad() DMAs the plain tiles to $0000, and
 # `lzssDecodeVram(street_lz_tiles, $4000)` expands the LZ77 copy of the SAME
-# png (18816 ROM bytes, 28256 of tiles: the rainy street since 2026-10-19)
+# png (18552 ROM bytes, 28256 of tiles: the rainy street since 2026-10-19)
 # through the PPU data port into VRAM that nothing had written. The oracle is
 # free and exact: the two areas must be byte-identical. Verified on
 # 2026-10-19: VRAM bytes $0000-$6E5F equal $8000-$EE5F, and A (bgSetGfxPtr to

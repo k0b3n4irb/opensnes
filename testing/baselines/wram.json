@@ -32,8 +32,8 @@
     "rom_sha256": "6107a8badc5254c1d06c1cc701c1d99cba4c5010339bc4fa03f262dead071bf5"
   },
   "backgrounds_mode1": {
-    "stream": "9a456edc4a2ab52f7bcdb4f98aab2ab2a77f1a656b68c0255ec2f4439aac0927",
-    "rom_sha256": "56a5568435d72c55ec66e96256ac56f0fdf371580aa0fdec9395e7abfcec0c2d"
+    "stream": "58e13f8bd8c0987f5c2b55d1d34f07778af7ac897a358578e0cfee8155fdcbea",
+    "rom_sha256": "eba58ea95ff2646b10c42e2bf7eb9a07710bd456eb3ccfc5245255bdc69c0263"
   },
   "backgrounds_mode2": {
     "stream": "f65082a416e5163b08cce76e95b8b773fd2fc1177fa77d62a86c6de841bf7cd9",
@@ -168,8 +168,8 @@
     "rom_sha256": "166f5538e6035804081951ebc700c3c9f85f369b378914ab31723c442716086c"
   },
   "memory_lzss_ram": {
-    "stream": "ba4f5e571b1775f1b49a9afcc042c1ba2e2c703b98df2a259eb7c142e5a04cf6",
-    "rom_sha256": "3d496445c3d79c6eeb94cf709f4d3529578b3a93b06d0443a31f4c1c92ad9b12"
+    "stream": "73a3de34c865332de7576aacb10949e1b5549369200dfdce4bb12cbab468492f",
+    "rom_sha256": "ed3e8d5792ddfa3cad0347c444d5f3a458c91a32ada938aca374e31ae416c1fe"
   },
   "memory_save_game": {
     "stream": "8ead2c3e1db1806a425706f2aa527cecb9ac76b26cfc83d86fcf14992b5107af",

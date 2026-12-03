@@ -148,6 +148,68 @@ def _indexed_png(rows, ncol=16, palette=None):
             + chunk(b"PLTE", plte) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
 
 
+def lz_stream():
+    """--lz: the stream expands to the plain .pic, has no reference of distance
+    1, and is as short as any split can be (a shortest path written here, over
+    every distance and length of the format)."""
+    def expand(s):
+        n, i, out, near = s[1] | s[2] << 8 | s[3] << 16, 4, bytearray(), 0
+        while len(out) < n:
+            flags, i = s[i], i + 1
+            for bit in range(8):
+                if len(out) >= n:
+                    break
+                if flags & (0x80 >> bit):
+                    v, i = s[i] << 8 | s[i + 1], i + 2
+                    near += (v & 0xFFF) == 0
+                    for _ in range((v >> 12) + 3):
+                        out.append(out[-((v & 0xFFF) + 1)])
+                else:
+                    out.append(s[i])
+                    i += 1
+        return bytes(out), i, near
+
+    def shortest(d):
+        cost = [0] * (len(d) + 1)
+        for i in range(len(d) - 1, -1, -1):
+            longest = 0
+            for back in range(2, min(i, 4096) + 1):
+                m = 0
+                while m < 18 and i + m < len(d) and d[i - back + m] == d[i + m]:
+                    m += 1
+                longest = max(longest, m)
+            cost[i] = min([cost[i + 1] + 9] + [cost[i + m] + 17 for m in range(3, longest + 1)])
+        return 4 + (cost[0] + 7) // 8
+
+    def run():
+        # 32 tiles of a repeating, imperfect pattern: runs, near and far matches
+        rows = [[((x // 3) ^ (y // 5) ^ ((x * y) % 7 == 0)) % 16 for x in range(256)] for y in range(8)]
+        with tempfile.TemporaryDirectory() as td:
+            work = Path(td)
+            (work / "lz.png").write_bytes(_indexed_png(rows))
+            out = {}
+            for name, extra in (("plain", []), ("packed", ["--lz"])):
+                proc = g.run(["convert", "-q", "--colors", "16", "--no-reduce", *extra, "lz.png"], work)
+                if g.failure(proc):
+                    return [g.failure(proc)]
+                out[name] = (work / "lz.pic").read_bytes()
+        data, end, near = expand(out["packed"])
+        errs = []
+        if data != out["plain"]:
+            errs.append("the stream does not expand to the plain .pic")
+        if near:
+            errs.append(f"{near} reference(s) of distance 1")
+        if end != shortest(out["plain"]):
+            errs.append(f"{end} bytes of stream, the shortest split is {shortest(out['plain'])}")
+        if len(out["packed"]) % 4 or any(out["packed"][end:]):
+            errs.append("the stream is not zero-padded to a multiple of 4")
+        return errs
+    return run
+
+
+g.check("convert --lz: the shortest stream of the format, expanding to the plain .pic", "decoder and shortest path written independently", lz_stream())
+
+
 def split_load():
     """A tileset larger than one 32 KB bank is written in parts; the .inc
     declares each and gives <stem>_tiles_load(vram), one dmaCopyVram per part,

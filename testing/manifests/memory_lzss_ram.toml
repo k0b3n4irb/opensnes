@@ -8,7 +8,7 @@
 # against the same png converted without --lz, the hand-built streams against
 # a formula (P(k) = 37k + 11) or a table written by hand (streams.asm).
 #
-#   t7f / t7e   2 bpp tiles, 17856 -> 32768 bytes, into $7F:0000 and a FAR
+#   t7f / t7e   2 bpp tiles, 17516 -> 32768 bytes, into $7F:0000 and a FAR
 #               buffer of bank $7E (the two MVN paths)
 #   lit         4096 literals only (the eight-literal fast path)
 #   ref         32 literals + 224 references of 18 bytes at distance 32

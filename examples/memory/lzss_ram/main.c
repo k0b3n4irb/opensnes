@@ -9,7 +9,7 @@
  * tiles while it plays, then sends them to VRAM by DMA in VBlank.
  *
  * This example decodes, with the screen on, a 2 bpp tile block that
- * opensnes-sprite compressed (32768 bytes from 17856) into bank $7F and into
+ * opensnes-sprite compressed (32768 bytes from 17516) into bank $7F and into
  * a FAR buffer of bank $7E, and compares each copy byte for byte with the
  * same tiles converted without compression. Hand-built streams then check
  * the edge cases: literals only, long references (also into the low 8 KB,

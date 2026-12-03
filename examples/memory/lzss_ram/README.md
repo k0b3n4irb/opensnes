@@ -11,7 +11,7 @@ game decompresses the next tiles with the screen on, then sends them to VRAM by
 DMA in VBlank (`dmaCopyVram`, or the VRAM queue).
 
 The example decodes, screen on, a 2 bpp tile block compressed by
-`opensnes-sprite` (32768 bytes from 17856) into bank $7F and into a `FAR` buffer
+`opensnes-sprite` (32768 bytes from 17516) into bank $7F and into a `FAR` buffer
 of bank $7E, and compares each copy byte for byte with the same tiles converted
 without compression. Hand-built streams (`streams.asm`) then cover what the
 compressor never writes: overlapping references, a reference cut at the end of
@@ -82,7 +82,7 @@ decode run alone, selected by poking `bench_sel`):
 |---|---|---|
 | literals only (4096 bytes) | 104 | 88 |
 | long references (4064 bytes) | 101 | 87 |
-| 2 bpp tiles, 17856 → 32768 bytes | 163 | 139 |
+| 2 bpp tiles, 17516 → 32768 bytes | 160 | 136 |
 
 ```bash
 testing/bin/luna profile examples/memory/lzss_ram/lzss_ram.sfc \
@@ -91,7 +91,7 @@ testing/bin/luna profile examples/memory/lzss_ram/lzss_ram.sfc \
 
 (`bench_sel` = 1 literals, 2 long references, 3 tiles; add the rows whose
 symbol starts with `lzssDecodeRam`.) For comparison, `lzssDecodeVram` measured the
-same way on the 4 bpp tiles of `backgrounds/mode1` (28256 bytes): 709 master cycles per byte. 32 KB of tiles take about 5.4 million
+same way on the 4 bpp tiles of `backgrounds/mode1` (28256 bytes): 714 master cycles per byte. 32 KB of tiles take about 5.2 million
 master cycles, 15 frames: spread over frames, a game decompresses a few KB per
 frame beside its own work. The ROM cost is 376 bytes, for a ROM that calls
 `lzssDecodeRam`; a ROM that only calls `lzssDecodeVram` does not link it.

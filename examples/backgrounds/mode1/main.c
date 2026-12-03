@@ -11,7 +11,7 @@
  *
  * The same picture is also linked a second time, LZ77-compressed by the
  * build (`lz = true` in res/street_lz.png.toml: 28256 bytes of tiles become
- * 18816), and decompressed at boot straight into VRAM by lzssDecodeVram().
+ * 18552), and decompressed at boot straight into VRAM by lzssDecodeVram().
  * A and B point BG1 at one copy or the other: the screen does not change,
  * and that is the lesson — same tiles, two thirds of the ROM. A detailed
  * picture compresses less than a flat one: LZ77 finds repeats, and every

@@ -51,8 +51,8 @@
  *
  * Cost, measured with luna profile on the streams of examples/memory/lzss_ram
  * (master cycles per output byte, SlowROM / FastROM): 530 / 446 for literals
- * only, 665 / 564 for long references, 686 / 581 for a 2 bpp tile block
- * (32768 bytes from 17856): about four times lzssDecodeRam, because every
+ * only, 665 / 564 for long references, 682 / 577 for a 2 bpp tile block
+ * (32768 bytes from 17516): about four times lzssDecodeRam, because every
  * byte sets the VRAM address and every reference byte is read back from VRAM.
  * When a RAM buffer is free, decode with lzssDecodeRam and send the block
  * with dmaCopyVram; keep this function for the case with no buffer.
@@ -86,8 +86,8 @@ void lzssDecodeVram(const u8 *source, u16 address);
  *
  * Cost, measured with luna profile on examples/memory/lzss_ram (master
  * cycles per output byte, SlowROM / FastROM): 104 / 88 for literals only,
- * 101 / 87 for long references, 163 / 139 for a 2 bpp tile block (32768
- * bytes from 17856). 376 bytes of ROM, linked only by a ROM that calls it.
+ * 101 / 87 for long references, 160 / 136 for a 2 bpp tile block (32768
+ * bytes from 17516). 376 bytes of ROM, linked only by a ROM that calls it.
  *
  * @code
  * extern const u8 tiles_lz[];
