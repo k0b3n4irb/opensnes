@@ -36,6 +36,13 @@
  * where the PPU ignores it: no error, missing tiles. vramQueueCost() says
  * what the entries already queued will take, whichever module queued them.
  *
+ * **Lag frames can send too, if you say so.** A step of the main loop that
+ * lasts three frames leaves two VBlanks unused: the NMI finds the main thread
+ * still computing and skips its VBlank work. vramQueuePublish() marks the
+ * entries queued so far as ready; vramQueueFlushLag(), called from your
+ * nmiSetLag() callback, sends them on those frames, as far as each blank
+ * allows. See vramQueuePublish() for the loop and its rules.
+ *
  * Request and first user: issue #165.
  */
 
@@ -75,8 +82,18 @@ extern u16 vram_queue_cost;
  *  Counted whether or not the caller reads the return value; a test reads
  *  it from WRAM. Wraps at 65536. */
 extern u16 vram_queue_refused;
+/** @brief Entries a lag frame may send (vramQueuePublish()); 0: none.
+ *  Written by the main thread only. */
+extern u16 vram_queue_published;
+/** @brief Entries from the head already sent by vramQueueFlushLag(); set
+ *  back to 0 by vramQueueFlush(), vramQueueFlushUntil(), vramQueueReclaim()
+ *  and vramQueueClear(). Written by the lag-frame NMI otherwise. */
+extern u16 vram_queue_sent;
 
-/** @brief Entries still free */
+/** @brief Entries still free
+ *
+ * The entries a lag frame sent (vramQueueFlushLag()) still count as taken
+ * until vramQueueReclaim() or the next flush gives them back. */
 #define vramQueueFree() (VRAM_QUEUE_MAX - vram_queue_count)
 
 /**
@@ -106,7 +123,11 @@ extern u16 vram_queue_refused;
  * @endcode
  *
  * A count written by hand (`vram_queue_count = 0`) leaves it as it was
- * until the next flush.
+ * until the next flush; vramQueueClear() empties the queue and the cost
+ * together.
+ *
+ * The entries a lag frame sent (vramQueueFlushLag()) still count until
+ * vramQueueReclaim() or the next flush takes them out.
  */
 #define vramQueueCost() (vram_queue_cost)
 
@@ -210,8 +231,14 @@ u16 vramQueuePushSpriteWithin(const u8 *src, u16 addr, u16 size_px, u16 budget);
  * it returns at once. VMAIN is left at $80, as the rest of the library
  * leaves it.
  *
- * @warning Not from an NMI callback while the main code may be in the
- *          middle of a vramQueuePush(): the entry would be half written.
+ * Entries a lag frame already sent (vramQueueFlushLag()) are not sent
+ * again. The routine cancels any publication (vramQueuePublish()) before
+ * it reads the queue.
+ *
+ * @warning Main thread only. Not from an NMI callback: the main code may be
+ *          in the middle of a vramQueuePush() (the entry would be half
+ *          written) or of a DMA setup on channel 0. On lag frames, use
+ *          vramQueuePublish() and vramQueueFlushLag().
  */
 void vramQueueFlush(void);
 
@@ -242,16 +269,144 @@ void vramQueueFlush(void);
  *   by halving). Moving what is left takes time after the blank, not in it.
  * - It reads the H/V counter: a Super Scope or light-gun latch read later
  *   in the same frame sees this one.
+ * - Entries a lag frame already sent (vramQueueFlushLag()) are not sent
+ *   again: they leave the queue with the others sent, the budget counted
+ *   after them. The routine cancels any publication before it reads the
+ *   queue; publish again after it if lag frames should send what is left.
  *
- * @param line  Scanline by whose start the transfers must be over
+ * @param line  Scanline by whose start the transfers must be over (0:
+ *              send nothing; the same as vramQueueReclaim())
  * @return      Entries left in the queue
  *
- * @warning Not from an NMI callback while the main code may be in the
- *          middle of a vramQueuePush().
+ * @warning Main thread only, as vramQueueFlush(). On lag frames, use
+ *          vramQueuePublish() and vramQueueFlushLag().
  */
 u16 vramQueueFlushUntil(u16 line);
 
 /** @brief Bytes of the budget vramQueueFlushUntil() spends before its first transfer */
-#define VRAM_QUEUE_UNTIL_COST  64
+#define VRAM_QUEUE_UNTIL_COST  184
+
+/**
+ * @brief Let lag frames send the entries queued so far
+ *
+ * A main loop that waits for the VBlank, flushes, then computes for three
+ * frames uses one VBlank in three: on the two others the NMI finds the main
+ * thread busy and does nothing (a lag frame). Published entries can be sent
+ * on those frames by vramQueueFlushLag(), called from the game's nmiSetLag()
+ * callback. Publishing is one 16-bit store of the count: the entries queued
+ * at that instant, and only those, may go. Publish again to add the ones
+ * pushed since.
+ *
+ * @code
+ * static void on_lag(void) { vramQueueFlushLag(262); }   // 312 in PAL
+ * ...
+ * nmiSetLag(on_lag);
+ * while (1) {
+ *     WaitForVBlank();
+ *     vramQueueFlushUntil(262);   // what lag frames sent is not sent again
+ *     vramQueuePublish();         // what is left may go on lag frames
+ *     long_step();                // three frames: two lag frames send
+ *     vramQueueReclaim();         // their entries leave the queue, and their cost
+ *     push_within_budget();       // guards see only what is really left
+ * }
+ * @endcode
+ *
+ * Which entries get the lag frames' bandwidth: those published. Entries
+ * pushed during the step wait for the next main flush unless the step
+ * publishes again once they are complete (a push and then
+ * vramQueuePublish(), as often as wanted: each publication covers
+ * everything queued so far). The loop above publishes at the top only:
+ * lag frames then send what the top flush left, and what is pushed after
+ * vramQueueReclaim() waits for the next top.
+ *
+ * The contract, while a publication is pending (from this call to the next
+ * vramQueueFlush(), vramQueueFlushUntil(), vramQueueReclaim() or
+ * vramQueueClear()):
+ * - **A published entry's source must be complete**: its bytes may be read
+ *   at any VBlank from now on. Do not change a RAM buffer behind a
+ *   published entry until a main flush has dropped it.
+ * - **The main thread must not write VRAM itself** with the screen on
+ *   (dmaCopyVram(), dmaFillVRAM(), REG_VMDATA...): a lag frame changes
+ *   VMADD and VMAIN, which cannot be read back to be restored. After
+ *   setScreenOff() lag frames send nothing, so a load in force blank is
+ *   safe. It must not use DMA channel 7 nor latch or read the H/V counters
+ *   either (vramQueueFlushLag() latches them).
+ * - **Published tiles may appear before the OAM and scroll of the same
+ *   loop turn**: they reach VRAM on a lag frame, the sprites and scroll
+ *   that use them on the next VBlank the main thread waits for. Publish
+ *   tiles that may show early (new frames in slots nothing displays yet,
+ *   rows outside the visible area), or wait until the OAM and scroll go
+ *   with them.
+ * - vramQueueCost() and vramQueueFree() still count the entries a lag
+ *   frame sent until vramQueueReclaim() or the next flush.
+ * - Empty the queue with vramQueueClear(), not `vram_queue_count = 0`: a
+ *   count written by hand while a publication is pending lets the lag
+ *   frames see entries pushed after it as the published ones once the
+ *   count is back above the publication.
+ *
+ * A project that never calls it behaves as before: vramQueueFlushLag()
+ * sends nothing while nothing is published. Added cost, measured on luna
+ * with six 128-byte entries: about 200 master cycles a vramQueueFlush(),
+ * about 520 a vramQueueFlushUntil().
+ */
+void vramQueuePublish(void);
+
+/**
+ * @brief From the nmiSetLag() callback: send what is published, to a scanline
+ *
+ * Sends, in queue order, the published entries (vramQueuePublish()) not
+ * sent yet that end before scanline @p line begins, on DMA channel 7, with
+ * vramQueueFlushUntil()'s budget (165 bytes of vramQueueCost() a line, less
+ * VRAM_QUEUE_LAG_COST for the routine up to its first transfer). It only
+ * advances `vram_queue_sent`: the count, the cost and the entries are the
+ * main thread's, which may be in the middle of a vramQueuePush(). The next
+ * main flush, or vramQueueReclaim(), drops the entries it sent.
+ *
+ * Sends nothing:
+ * - while nothing is published, or the count is below the publication;
+ * - after setScreenOff() (the library's own record of force blank:
+ *   INIDISP cannot be read back, so a screen turned off by writing
+ *   REG_INIDISP directly, or by an HDMA to INIDISP, is not seen);
+ * - outside the vertical blank (HVBJOY bit 7).
+ *
+ * It reads the H/V counter (STAT78, SLHV, OPVCT). DMA channel 7 is the NMI
+ * handler's (hdma.h: never HDMA), and the main thread may be in the middle
+ * of programming channel 0. VMAIN is left at $80 when something was sent.
+ *
+ * @param line  Scanline by whose start the transfers must be over: 262
+ *              (NTSC) or 312 (PAL) for the whole blank
+ * @return      Entries sent by this call
+ *
+ * @warning From an nmiSetLag() callback only (an nmiSet() callback works
+ *          too, but there the main flush that follows does the same job).
+ *          Never from the main thread.
+ */
+u16 vramQueueFlushLag(u16 line);
+
+/** @brief Bytes of the budget vramQueueFlushLag() spends before its first transfer */
+#define VRAM_QUEUE_LAG_COST  184
+
+/**
+ * @brief Drop the entries lag frames sent; give back their slots and cost
+ *
+ * Cancels the publication first (a lag frame landing anywhere in the call
+ * then sends nothing), drops the entries vramQueueFlushLag() sent, moves
+ * the others to the head of the queue in order, and sets vramQueueCost()
+ * and vramQueueFree() to what is really left. Sends nothing and touches
+ * no PPU register: call it at any time, typically after a long step and
+ * before budget-guarded pushes. Publish again afterwards if lag frames
+ * should go on sending.
+ *
+ * @return Entries left in the queue
+ */
+u16 vramQueueReclaim(void);
+
+/**
+ * @brief Empty the queue, publication included
+ *
+ * Cancels the publication, then sets the count, the cost and the sent
+ * entries to 0. Use it instead of writing `vram_queue_count = 0`.
+ */
+void vramQueueClear(void);
 
 #endif /* OPENSNES_VRAMQUEUE_H */

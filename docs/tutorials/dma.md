@@ -307,8 +307,48 @@ vramQueueFlushUntil(262);   /* NTSC: the blank ends after line 261; 312 in PAL *
 - A kept entry reads its source at a later flush: a RAM buffer behind it
   must not change until then.
 - Measured on luna, 48 entries of 128 bytes queued each frame, `line` 262:
-  25 go per frame, the last DMA byte on line 261 (258 with `USE_FASTROM`),
-  none outside the blank.
+  21 go per frame, none outside the blank.
+
+### Lag frames send too
+
+A main loop that waits for the VBlank, flushes, then computes for three
+frames uses one VBlank in three: on the two others the NMI finds the main
+thread still busy (a lag frame) and does no VBlank work. The queue can use
+them, if the game says which entries are ready:
+
+```c
+static void on_lag(void) { vramQueueFlushLag(262); }   /* 312 in PAL */
+
+nmiSetLag(on_lag);
+while (1) {
+    WaitForVBlank();
+    vramQueueFlushUntil(262);   /* what lag frames sent is not sent again */
+    vramQueuePublish();         /* what is left may go on lag frames */
+    long_step();                /* three frames: two lag frames send */
+    vramQueueReclaim();         /* their entries leave the queue, and their cost */
+    push_within_budget();       /* the guards see only what is really left */
+}
+```
+
+`vramQueuePublish()` covers the entries queued at that instant;
+`vramQueueFlushLag()` sends, from the lag-frame callback, the published
+entries not yet sent that fit before the line, on DMA channel 7, and
+writes nothing of the queue but how far it got. Entries pushed during the
+step go on lag frames only if the step publishes again once they are
+complete. Measured on luna with 128-byte entries: 3 200 bytes (25 entries) on one
+NTSC lag frame, the whole 32-entry queue (4 096 bytes) on one PAL lag
+frame.
+
+While a publication is pending:
+
+- a published entry's source must be complete and stay as it is;
+- published tiles may reach VRAM before the OAM and the scroll of the same
+  loop turn: publish tiles that may show early;
+- the main thread must not write VRAM itself with the screen on, use DMA
+  channel 7, or latch the H/V counters (a lag frame changes VMADD and
+  VMAIN, which cannot be read back). After `setScreenOff()` lag frames send
+  nothing, so a load in force blank is safe;
+- empty the queue with `vramQueueClear()`, not `vram_queue_count = 0`.
 
 ## Lib API tour
 

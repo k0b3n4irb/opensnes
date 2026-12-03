@@ -45,6 +45,7 @@ vramQueueFlush:
     rep #$30
     .ACCU 16
     .INDEX 16
+    stz.w vram_queue_published  ; FIRST: from here on a lag frame sends nothing
     lda.w vram_queue_count
     beq @out
     cmp.l vram_queue_max
@@ -53,13 +54,19 @@ vramQueueFlush:
     lda.l vram_queue_max    ; a count nobody could have pushed: do not run past the arrays
 +   asl a
     sta.b tcc__r9           ; end of the queue, in bytes
+    lda.w vram_queue_sent   ; read after the store above: no lag frame moves it now
+    asl a
+    cmp.b tcc__r9
+    bcc +                   ; start after what lag frames sent
+    beq @sent               ; lag frames sent them all
+    lda.w #0                ; sent > count: the count was emptied by hand, all new
++   tax
     sep #$20
     .ACCU 8
     lda #$01
     sta.w $4300             ; channel 0: two registers, a word at a time
     lda #$18
     sta.w $4301             ; to VMDATAL
-    ldx.w #0
     ; A 8-bit, X/Y 16-bit for the whole loop: the three word registers go
     ; through Y, so no entry pays a rep/sep (619 master cycles an entry
     ; beyond its bytes, 670 with the switches; 2026-10-26)
@@ -86,9 +93,11 @@ vramQueueFlush:
     sta.w $2115             ; VMAIN as the rest of the library leaves it
     rep #$20
     .ACCU 16
+@sent:
     stz.w vram_queue_count
 @out:
     stz.w vram_queue_cost   ; also when the count was emptied by hand
+    stz.w vram_queue_sent
     plb
     plp
     rtl
@@ -111,10 +120,83 @@ vramQueueFlush:
 ; Reading the counter clears the H/V latch flag (STAT78) and latches anew
 ; (SLHV, with WRIO bit 7 set, as crt0 leaves it): snesdev-wiki "PPU
 ; registers", OPVCT and STAT78 (corpus chunk 7a230e740aeb9460).
+;
+; Lag frames: the entries vramQueueFlushLag() already sent (the first
+; vram_queue_sent) are not sent again; they are dropped with the others
+; sent, and their cost goes with them. The publication is cancelled by the
+; routine's first store, before it reads anything: a lag-frame NMI that
+; lands anywhere after it finds vram_queue_published at 0 and sends nothing,
+; so the entries can move (MVN) under it. vram_queue_sent is read after
+; that store, so it counts every entry a lag frame sent, and is set back
+; to 0 at the end.
+;
+; u16 vramQueueReclaim(void)
+; Returns the entries left in the queue.
+;
+; The same routine with nothing to send (it enters with `line` 0): cancels
+; the publication, drops the entries lag frames sent, moves the others to
+; the head and fixes vram_queue_count, vram_queue_cost and vram_queue_cum.
+; It reads neither HVBJOY nor the counter and writes no PPU register: the
+; main thread may call it at any time, as vramQueueFlushUntil(0).
 ;------------------------------------------------------------------------------
-.EQU VRAM_QUEUE_UNTIL_COST 64   ; bytes: the counter, the budget, the search
+.EQU VRAM_QUEUE_UNTIL_COST 184  ; bytes from the counter read to the first entry: 1430 master cycles measured (luna, SlowROM), 1472 here
+
+;------------------------------------------------------------------------------
+; The halving search of vramQueueFlushUntil and vramQueueFlushLag passes at
+; most bits(hi - lo) times; its cost, and that of this count, come off the
+; budget before it runs (the budget counted from the counter read to the
+; first entry's loop otherwise, VRAM_QUEUE_UNTIL_COST). In: tcc__r10 = lo,
+; tcc__r5 = hi, tcc__r9+2 = budget; 16-bit A/X/Y. Clobbers A, Y, tcc__r0.
+; A budget that goes below 0 is 0: nothing beyond lo then fits.
+; Measured on luna (SlowROM, 32 entries of 128 bytes, five passes): 2694
+; master cycles from the counter read to the first entry beyond the 1454 of
+; the path without a search; charged 5 * 64 + 24 bytes = 2752 cycles.
+; Without this charge the search ran on the blank's time: the stress fixture
+; testing/fixtures/stress/vram_lag wrote up to 300 bytes into active display.
+;------------------------------------------------------------------------------
+.EQU VRAM_QUEUE_HALF_COST 64    ; bytes a pass (512 master cycles), the count included
+.EQU VRAM_QUEUE_SEARCH_COST 24  ; bytes, once: the count and its charge
+.MACRO VRAM_QUEUE_CHARGE_SEARCH
+    ldy.w #0                ; before the subtraction: ldy sets Z
+    lda.b tcc__r5
+    sec
+    sbc.b tcc__r10          ; hi - lo
+-   beq +
+    iny
+    lsr a
+    bra -
++   tya
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a                   ; VRAM_QUEUE_HALF_COST (64) a pass
+    clc
+    adc.w #VRAM_QUEUE_SEARCH_COST
+    sta.b tcc__r0
+    lda.b tcc__r9+2
+    sec
+    sbc.b tcc__r0
+    bcs +
+    lda.w #0
++   sta.b tcc__r9+2
+.ENDM
 
 .SECTION ".text.vramQueueFlushUntil" SUPERFREE
+
+vramQueueReclaim:
+    php
+    phb
+    pea.w $0000
+    plb
+    plb                     ; bank $00: the registers and the queue, both by `.w`
+    rep #$30
+    .ACCU 16
+    .INDEX 16
+    stz.w vram_queue_published  ; FIRST: from here on a lag frame sends nothing
+    lda.w #0                ; line 0: send nothing
+    bra vramQueueUntilBody
 
 vramQueueFlushUntil:
     php
@@ -125,6 +207,13 @@ vramQueueFlushUntil:
     rep #$30
     .ACCU 16
     .INDEX 16
+    stz.w vram_queue_published  ; FIRST: from here on a lag frame sends nothing
+    lda 6,s                 ; line
+
+vramQueueUntilBody:         ; A = line (0: send nothing), 16-bit A/X/Y
+    .ACCU 16
+    .INDEX 16
+    sta.b tcc__r0           ; line
     lda.w vram_queue_count
     bne +
     jmp @done               ; nothing queued: 0 left
@@ -133,10 +222,21 @@ vramQueueFlushUntil:
     bcc +
     lda.l vram_queue_max    ; a count nobody could have pushed: do not run past the arrays
 +   sta.b tcc__r10+2        ; entries queued
-    sep #$20
+    lda.w vram_queue_sent   ; read after the store above: no lag frame moves it now
+    cmp.b tcc__r10+2
+    beq +
+    bcc +                   ; the first entry not yet sent
+    lda.w #0                ; sent > count: the count was emptied by hand, all new
++   sta.b tcc__r10          ; s: lo of the search, and k if nothing fits
+    sta.b tcc__r0h          ; s, kept
+    lda.b tcc__r0
+    bne +
+@to_none:
+    brl @none               ; line 0 (vramQueueReclaim): send nothing; and the branches below
++   sep #$20
     .ACCU 8
     lda.w $4212
-    bpl @none               ; HVBJOY: not in the vertical blank, send nothing
+    bpl @to_none            ; HVBJOY: not in the vertical blank, send nothing
     lda.w $213F             ; STAT78: latch flag clear, OPVCT reads its low byte next
     lda.w $2137             ; SLHV: latch the counters
     lda.w $213D             ; OPVCT low
@@ -148,11 +248,11 @@ vramQueueFlushUntil:
     .ACCU 16
     inc a                   ; the line under way is not counted
     sta.b tcc__r9+2
-    lda 6,s                 ; line
+    lda.b tcc__r0           ; line
     sec
     sbc.b tcc__r9+2
-    bcc @none               ; `line` already begun
-    beq @none
+    bcc @to_none            ; `line` already begun
+    beq @to_none
     sta.b tcc__r9+2         ; n lines; 1324 / 8 = 165 bytes each: 165 n = 33 (5 n)
     asl a
     asl a
@@ -168,8 +268,20 @@ vramQueueFlushUntil:
     adc.b tcc__r9+2         ; 165 n (n <= 312: no carry)
     sec
     sbc.w #VRAM_QUEUE_UNTIL_COST
-    bcc @none
+    bcc @to_none
     sta.b tcc__r9+2         ; the budget, in bytes
+    ; what lag frames sent is paid already: the budget counts from cum[s - 1]
+    lda.b tcc__r10
+    beq @based
+    asl a
+    tax
+    lda.w vram_queue_cum-2,x
+    clc
+    adc.b tcc__r9+2
+    bcc +
+    lda.w #$FFFF            ; saturated, like the costs
++   sta.b tcc__r9+2
+@based:
     ; the cut: the largest k with cum[k - 1] <= budget
     lda.b tcc__r10+2
     asl a
@@ -178,10 +290,10 @@ vramQueueFlushUntil:
     cmp.b tcc__r9+2
     bcc @all
     beq @all                ; everything fits: the usual case
-    stz.b tcc__r10          ; lo = 0 fits; hi = count - 1 is the most that may
-    lda.b tcc__r10+2
+    lda.b tcc__r10+2        ; lo = s fits; hi = count - 1 is the most that may
     dec a
     sta.b tcc__r5
+    VRAM_QUEUE_CHARGE_SEARCH
 @half:
     lda.b tcc__r10
     cmp.b tcc__r5
@@ -206,23 +318,27 @@ vramQueueFlushUntil:
 @none:
     rep #$20
     .ACCU 16
-    stz.b tcc__r10          ; k = 0
+    lda.b tcc__r0h
+    sta.b tcc__r10          ; k = s
     bra @cut
 @all:
     lda.b tcc__r10+2
     sta.b tcc__r10          ; k = count
 @cut:
     lda.b tcc__r10
-    beq @keep               ; nothing fits
+    cmp.b tcc__r0h
+    beq @keep               ; nothing fits beyond what lag frames sent
     asl a
     sta.b tcc__r9           ; end of what is sent, in bytes
+    lda.b tcc__r0h
+    asl a
+    tax                     ; from the first entry not yet sent
     sep #$20
     .ACCU 8
     lda #$01
     sta.w $4300             ; channel 0: two registers, a word at a time
     lda #$18
     sta.w $4301             ; to VMDATAL
-    ldx.w #0
 @entry:                     ; vramQueueFlush's loop
     ldy.w vram_queue_size,x
     beq @next
@@ -308,7 +424,257 @@ vramQueueFlushUntil:
 @done:
     rep #$20
     .ACCU 16
+    stz.w vram_queue_sent   ; the publication is cancelled: no lag frame writes it now
     lda.w vram_queue_count
+    plb
+    plp
+    rtl
+
+.ENDS
+
+;------------------------------------------------------------------------------
+; void vramQueuePublish(void)
+; void vramQueueClear(void)
+;
+; vramQueuePublish: the entries queued now may be sent on a lag frame by
+; vramQueueFlushLag(). One 16-bit store of the count: a lag-frame NMI sees
+; the publication before it or after it, never half of it.
+; vramQueueClear: empties the queue; the publication first, so that a lag
+; frame landing between the stores sends nothing.
+;------------------------------------------------------------------------------
+.SECTION ".text.vramQueuePublish" SUPERFREE
+
+vramQueuePublish:
+    php
+    rep #$20
+    .ACCU 16
+    lda.l vram_queue_count
+    sta.l vram_queue_published
+    plp
+    rtl
+
+.ENDS
+
+.SECTION ".text.vramQueueClear" SUPERFREE
+
+vramQueueClear:
+    php
+    rep #$20
+    .ACCU 16
+    lda.w #0
+    sta.l vram_queue_published  ; FIRST
+    sta.l vram_queue_sent
+    sta.l vram_queue_count
+    sta.l vram_queue_cost
+    plp
+    rtl
+
+.ENDS
+
+;------------------------------------------------------------------------------
+; u16 vramQueueFlushLag(u16 line)
+;   6,s line (after php, phb)
+; Returns the entries it sent.
+;
+; For the game's nmiSetLag() callback: sends, in order, the published
+; entries not yet sent (from vram_queue_sent up to vram_queue_published)
+; that end before scanline `line`, on DMA channel 7, and advances
+; vram_queue_sent past them. It writes nothing else of the queue: not the
+; count, not the cost, not the entries (the main thread may be in the
+; middle of a push; vramQueuePush writes an entry before it counts it, so
+; every entry below a published count is complete, and pushes after the
+; publication write above it).
+;
+; Sends nothing when nothing is published, when the count is below the
+; publication (emptied by hand: the entries there are not the published
+; ones), when the screen is off by setScreenOff() (console_force_blanked:
+; INIDISP cannot be read back; a REG_INIDISP written by hand or an HDMA to
+; INIDISP is not seen), or outside the vertical blank (HVBJOY). The budget
+; is vramQueueFlushUntil's: the lines left, 165 bytes each, less
+; VRAM_QUEUE_LAG_COST for this routine up to its first DMA, against
+; vram_queue_cum counted from the first entry not yet sent; the cut by
+; halving, as there.
+;
+; Channel 7, not 0: the main thread may be in the middle of programming
+; channel 0 (dmaCopyVram and every other main-thread DMA helper); channel 7
+; belongs to the NMI handler (its OAM, text and dynamic sprite uploads, the
+; Super FX present step), which never runs during this one, and no game
+; may give it to HDMA (hdma.h). VMADD and VMAIN are not restored: VMAIN is
+; left at $80, as the rest of the library leaves it, only when something
+; was sent.
+;------------------------------------------------------------------------------
+.EQU VRAM_QUEUE_LAG_COST 184    ; bytes, the same measure: 1454 master cycles (luna, SlowROM)
+
+.SECTION ".text.vramQueueFlushLag" SUPERFREE
+
+vramQueueFlushLag:
+    php
+    phb
+    pea.w $0000
+    plb
+    plb                     ; bank $00: the registers and the queue, both by `.w`
+    rep #$30
+    .ACCU 16
+    .INDEX 16
+    lda.w vram_queue_published
+    bne +
+    jmp @nothing            ; nothing published
++   cmp.w vram_queue_count
+    beq +
+    bcc +
+    jmp @nothing            ; published more than queued: emptied by hand
++   cmp.l vram_queue_max
+    beq +
+    bcc +
+    lda.l vram_queue_max    ; do not run past the arrays
++   sta.b tcc__r10+2        ; n: the entries that may go
+    lda.w vram_queue_sent
+    cmp.b tcc__r10+2
+    bcc +
+    jmp @nothing            ; all of them went already
++   sta.b tcc__r10          ; s: lo of the search
+    sta.b tcc__r0h          ; s, kept
+    sep #$20
+    .ACCU 8
+    lda.l console_force_blanked
+    beq +
+    jmp @nothing            ; setScreenOff(): the main thread may be writing VRAM
++   lda.w $4212
+    bmi +
+    jmp @nothing            ; HVBJOY: not in the vertical blank
++   lda.w $213F             ; STAT78: latch flag clear, OPVCT reads its low byte next
+    lda.w $2137             ; SLHV: latch the counters
+    lda.w $213D             ; OPVCT low
+    xba
+    lda.w $213D             ; OPVCT high: bit 8, the rest open bus
+    and #$01
+    xba
+    rep #$20
+    .ACCU 16
+    inc a                   ; the line under way is not counted
+    sta.b tcc__r9+2
+    lda 6,s                 ; line
+    sec
+    sbc.b tcc__r9+2
+    bcs +
+    jmp @nothing            ; `line` already begun
++   bne +
+    jmp @nothing
++   sta.b tcc__r9+2         ; n lines; 165 n = 33 (5 n)
+    asl a
+    asl a
+    clc
+    adc.b tcc__r9+2         ; 5 n
+    sta.b tcc__r9+2
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    clc
+    adc.b tcc__r9+2         ; 165 n (n <= 312: no carry)
+    sec
+    sbc.w #VRAM_QUEUE_LAG_COST
+    bcs +
+    jmp @nothing
++   sta.b tcc__r9+2         ; the budget, in bytes
+    ; counted from cum[s - 1], the cost of what went before
+    lda.b tcc__r10
+    beq @based
+    asl a
+    tax
+    lda.w vram_queue_cum-2,x
+    clc
+    adc.b tcc__r9+2
+    bcc +
+    lda.w #$FFFF
++   sta.b tcc__r9+2
+@based:
+    ; the cut: the largest k with cum[k - 1] <= budget (vramQueueFlushUntil's)
+    lda.b tcc__r10+2
+    asl a
+    tax
+    lda.w vram_queue_cum-2,x
+    cmp.b tcc__r9+2
+    bcc @all
+    beq @all
+    lda.b tcc__r10+2
+    dec a
+    sta.b tcc__r5           ; hi
+    VRAM_QUEUE_CHARGE_SEARCH
+@half:
+    lda.b tcc__r10
+    cmp.b tcc__r5
+    bcs @cut                ; lo = hi
+    clc
+    adc.b tcc__r5
+    inc a
+    lsr a                   ; mid = (lo + hi + 1) / 2
+    tay
+    asl a
+    tax
+    lda.w vram_queue_cum-2,x
+    cmp.b tcc__r9+2
+    beq +
+    bcs @over
++   sty.b tcc__r10          ; lo = mid
+    bra @half
+@over:
+    dey
+    sty.b tcc__r5           ; hi = mid - 1
+    bra @half
+@all:
+    lda.b tcc__r10+2
+    sta.b tcc__r10          ; k = n
+@cut:
+    lda.b tcc__r10
+    cmp.b tcc__r0h
+    beq @nothing            ; not even the next one fits
+    asl a
+    sta.b tcc__r9           ; end of what is sent, in bytes
+    lda.b tcc__r0h
+    asl a
+    tax                     ; from the first entry not yet sent
+    sep #$20
+    .ACCU 8
+    lda #$01
+    sta.w $4370             ; channel 7: two registers, a word at a time
+    lda #$18
+    sta.w $4371             ; to VMDATAL
+@entry:
+    ldy.w vram_queue_size,x
+    beq @next               ; 0 bytes would be 65,536 to the DMA: skip it
+    sty.w $4375
+    ldy.w vram_queue_addr,x
+    sty.w $2116
+    ldy.w vram_queue_src,x
+    sty.w $4372
+    lda.w vram_queue_step,x
+    sta.w $2115
+    lda.w vram_queue_bank,x
+    sta.w $4374
+    lda #$80
+    sta.w $420B             ; channel 7 only
+@next:
+    inx
+    inx
+    cpx.b tcc__r9
+    bcc @entry
+    lda #$80
+    sta.w $2115             ; VMAIN as the rest of the library leaves it
+    rep #$20
+    .ACCU 16
+    lda.b tcc__r10
+    sta.w vram_queue_sent   ; the one store to the queue
+    sec
+    sbc.b tcc__r0h          ; sent by this call
+    plb
+    plp
+    rtl
+@nothing:
+    rep #$20
+    .ACCU 16
+    lda.w #0
     plb
     plp
     rtl

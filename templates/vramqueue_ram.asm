@@ -19,6 +19,11 @@
     vram_queue_count    dsb 2                       ; entries waiting
     vram_queue_cost     dsb 2                       ; bytes + VRAM_QUEUE_ENTRY_COST each
     vram_queue_refused  dsb 2                       ; pushes refused (queue full) since power-on
+    ; Lag frames (vramQueuePublish / vramQueueFlushLag): the main thread
+    ; writes vram_queue_published, the lag-frame NMI only vram_queue_sent.
+    ; Both 0 for a project that never publishes (the WRAM clear at boot).
+    vram_queue_published dsb 2                      ; entries a lag frame may send (0: none)
+    vram_queue_sent     dsb 2                       ; entries from the head a lag frame sent
 .ENDS
 
 .SECTION ".rodata.vram_queue_max" SUPERFREE

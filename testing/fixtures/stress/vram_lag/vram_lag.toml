@@ -1,0 +1,47 @@
+# The VRAM queue on lag frames (main.c): vramQueuePublish(), vramQueueFlushLag()
+# from the nmiSetLag() callback and vramQueueReclaim(), against the main
+# flushes and the pushes, with lag-frame NMIs landing inside each of them.
+# VRAM must equal the shadow the pushes built, in push order (r_bad = 0):
+# no entry sent twice (POISON), none sent unpublished or half written
+# (INCOMPLETE), none lost, none out of order; count and cost right after every
+# main call; nothing sent after the blank (late calls, HVBJOY), with the
+# screen off (the canary written by the CPU across lag frames reads back), or
+# outside the blank at all (unsafe_writes); a count emptied by hand and
+# vramQueueClear() lose nothing. The lag frames really sent (r_lag_entries,
+# r_bw_bytes_max: 25 entries of 128 bytes on one NTSC lag frame).
+rom = "vram_lag.sfc"
+frames = 4000
+
+[asserts]
+wdm_empty = true
+
+[asserts.dma]
+unsafe_writes = 0
+
+[asserts.values]                 # u16, little-endian
+"r_done" = 0xC0DE
+"r_turns" = 420
+"r_bad" = 0
+"r_poison" = 0
+"r_incomplete" = 0
+"r_count_bad" = 0
+"r_cost_bad" = 0
+"r_refused" = 0
+"r_late_sent" = 0
+"r_canary_bad" = 0
+"r_fb_sent" = 0
+"r_hand_bad" = 0
+"r_clear_bad" = 0
+"r_nmi_dup" = 0                   # a lag frame sent an entry already sent
+"r_nmi_incomplete" = 0            # ... one not published
+"r_nmi_torn" = 0                  # ... fields of two entries
+"r_nmi_order" = 0                 # ... out of queue order
+"r_stale_sent" = 0                # sent after a main flush, nothing published since
+"r_hammer_lags" = { ge = 300, width = 2 }    # lag frames landing inside the main calls
+"r_verifies" = { ge = 30, width = 2 }
+"r_lags" = { ge = 1000, width = 2 }
+"r_lag_entries" = { ge = 1000, width = 2 }
+"r_late_calls" = { ge = 100, width = 2 }
+"r_until_skip" = { ge = 20, width = 2 }       # main flushes after a lag frame sent
+"r_reclaimed" = { ge = 1000, width = 2 }
+"r_bw_bytes_max" = { ge = 3072, width = 2 }   # one lag frame, 128-byte entries (3 200 measured)

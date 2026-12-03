@@ -104,7 +104,11 @@ FIXTURES = [(FIXTURES_DIR / "libtests" / "libtest.sfc", "libtest", 260),
             # the dynamic sprite engine under the size pairs 16/64 and 32/64
             (FIXTURES_DIR / "stress" / "dyn_sizes" / "dyn_sizes.sfc", "dyn_sizes", 30),
             # the same pairs on the screen: fbhash at frames 40 and 120
-            (FIXTURES_DIR / "stress" / "dyn_screen" / "dyn_screen.sfc", "dyn_screen", 120)] + [
+            (FIXTURES_DIR / "stress" / "dyn_screen" / "dyn_screen.sfc", "dyn_screen", 120),
+            # the VRAM queue on lag frames, the only caller of vramQueuePublish,
+            # vramQueueFlushLag, vramQueueReclaim and vramQueueClear (the last
+            # in its hand-reset phase, before frame 2500)
+            (FIXTURES_DIR / "stress" / "vram_lag" / "vram_lag.sfc", "vram_lag", 2500)] + [
     (_RT / name / f"{name}.sfc", f"runtime/{name}", 70)
     for name in ("a6_farptr", "a7_32bit", "b2_far_ram", "c_features", "debug_channel", "d_quals", "far_bank7f")
 ]

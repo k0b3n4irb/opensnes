@@ -128,12 +128,12 @@
     "rom_sha256": "a2c910b731267f89a199d9fdd3da61aae6d37c557046b730ca4a7edb691f3abc"
   },
   "games_rooftop_run": {
-    "stream": "6501ccf8e0d813424ab7ce38048e2b96d46e25866c3cf817567b8bb2b685762b",
-    "rom_sha256": "5ce2c0b17df0d4257e34c06bceb6644f8bb9fe20aab730dd91d9dc7fcea15df5"
+    "stream": "3d5d79227d2e76b5a67dcaed15469e427dbe8759f0414c6f559c3708eb836261",
+    "rom_sha256": "64526857b568e66b1dbb9095c30062e8fa19d93b15deaa3759a4a15c0f19f77f"
   },
   "games_shard_dash": {
-    "stream": "8f50524ca397b6265ec8c0d15e623441def527c9772df04a0fd27bab0fa67803",
-    "rom_sha256": "0773ff3e91a7b4770cf3a4a72a6942da614588aacc603d002fac3c4f37f41817"
+    "stream": "b10bd2940100bd442bb325064f0db63658c689f7f434f675e3c39af0df77931b",
+    "rom_sha256": "8aa445907b6bad5a8d67741af2a3d37075c0bffbc1a6aef360a6aec98b261f3b"
   },
   "hdma_gradient_colors": {
     "stream": "8dee6cf2250858ca52a2d07ed4a610eb195b5d2b1f38491a77d487e095ae65e2",
@@ -212,8 +212,8 @@
     "rom_sha256": "492caae498eb59e8775257dcf8f98e5a59117ec563487b1b4dbf15079eee77c2"
   },
   "scrolling_tile_ring": {
-    "stream": "d4c8c356aa37470a434179a4f281881cc25c46107241f3fb6f9c0563c5a40f9c",
-    "rom_sha256": "e85f549dd4953b7d1c2faca62feec9ebf17fa66aafd7ae0935f287466297b35f"
+    "stream": "72868eac1f0c93d633f22a50f8dc5177714ebf771c08848e83227072ed4dae90",
+    "rom_sha256": "cfd970394bf80873121318c9638130413da507ee4bf66c62e44600187fd57e7f"
   },
   "sprites_animated_sprite": {
     "stream": "960c397e38ebe2e93358e40ecca4e62c111e3fa07df9ffc429b22df0ad8b9d8a",

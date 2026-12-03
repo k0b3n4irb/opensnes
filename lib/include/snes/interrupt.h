@@ -129,7 +129,10 @@ void nmiClear(void);
  *            it swaps, a value it writes in one instruction);
  *          - no DMA on a channel the main thread uses: every library DMA
  *            helper uses channel 0, and the library's own VBlank uploads
- *            channel 7; write the registers of a channel of your own;
+ *            channel 7; write the registers of a channel of your own.
+ *            The one library upload made for this callback is
+ *            vramQueueFlushLag() (snes/vramqueue.h, channel 7): it sends the
+ *            VRAM queue's published entries on lag frames;
  *          - no OAM upload: the main thread may be halfway through the
  *            sprite table (oamMemory).
  * @note The library's VBlank work (OAM, text, scroll, joypads) does not run
