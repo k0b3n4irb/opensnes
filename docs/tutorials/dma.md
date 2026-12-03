@@ -339,6 +339,20 @@ complete. Measured on luna with 128-byte entries: 3 200 bytes (25 entries) on on
 NTSC lag frame, the whole 32-entry queue (4 096 bytes) on one PAL lag
 frame.
 
+The bandwidth is paid in the step's time, so measure the pace of the game,
+not only the screen:
+
+- a DMA halts the CPU, 8 master cycles a byte, and the routine adds its own
+  time (about 1 500 master cycles up to its first transfer): 3 200 bytes on
+  a lag frame take more than 25 600 master cycles from the step running
+  under it;
+- what the loop does before publishing runs ahead of the step. After a top
+  flush that fills the vertical blank, filling the queue there happens in
+  active display and the step starts that much later.
+
+A game whose budget already fits in one VBlank a turn gains nothing and
+still pays for what it moved.
+
 While a publication is pending:
 
 - a published entry's source must be complete and stay as it is;
