@@ -133,8 +133,45 @@ void nmiClear(void);
  *            The one library upload made for this callback is
  *            vramQueueFlushLag() (snes/vramqueue.h, channel 7): it sends the
  *            VRAM queue's published entries on lag frames;
- *          - no OAM upload: the main thread may be halfway through the
- *            sprite table (oamMemory).
+ *          - no OAM upload, unless the game knows the sprite table
+ *            (oamMemory) is complete (below): the main thread may be
+ *            halfway through it.
+ *
+ * @par Uploading the sprites on a lag frame
+ * A game whose main loop leaves oamMemory complete between two points it
+ * knows (a flag it writes in one instruction) may send it from this
+ * callback:
+ *   - on a DMA channel of its own, with no HDMA on it;
+ *   - write 0 to the word at $2102 first, as the library's NMI does (or
+ *     your sprite priority rotation), then transfer 544 bytes to $2104;
+ *   - do it first in the callback: the transfer takes 4 352 master cycles
+ *     of the blank. vramQueueFlushLag() after it measures what is left;
+ *   - the main thread must not be in dmaCopyOam() or oamUpdate(), nor
+ *     writing $2102-$2104 itself;
+ *   - every oamSet*() raises oam_update_flag and your upload does not lower
+ *     it: the next frame the main thread waits for sends oamMemory as it is
+ *     then. If that table may already be the next picture's, write
+ *     `oam_update_flag = 0` once it is built and send it yourself at both
+ *     places;
+ *   - the dynamic sprite engine's tiles do not follow: its flush does not
+ *     run on a lag frame.
+ *
+ * @par Scroll and joypads on a lag frame
+ * - Scroll: the callback may write the BG scroll registers itself (low
+ *   byte, then high; a vertical offset as y - 1) for the backgrounds the
+ *   main thread does not mark for the NMI. bgSetScroll(), bgSetScrollX(),
+ *   bgSetScrollY(), bgInit(), a setMode() that enters or leaves modes 2, 4
+ *   and 6 (BG3) and the stop of an HDMA wave on a scroll register mark one,
+ *   and the next frame the main thread waits for writes the library's value
+ *   over yours. bgGetScrollX() / bgGetScrollY() do not see your writes.
+ *   The scroll registers share write latches: the main thread must not be
+ *   writing them, or the Mode 7 matrix, outside the blank with the screen
+ *   on.
+ * - Joypads: padHeld() and padPressed() keep the last read of a frame the
+ *   main thread waited for. The callback may read $4218-$421B itself, once
+ *   REG_HVBJOY bit 0 is clear (the automatic read has started by the time
+ *   the callback runs: it was entered on line 225, dot 291 to 306, on
+ *   NTSC). This changes nothing in what padPressed() reports later.
  * @note The library's VBlank work (OAM, text, scroll, joypads) does not run
  *       on a lag frame, with or without this callback.
  */

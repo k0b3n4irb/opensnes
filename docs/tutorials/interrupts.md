@@ -47,8 +47,11 @@ nmiSetLag(NULL);                 /* lag frames: nothing again */
 The main loop was then interrupted at any instruction, so the rules are
 stricter than `nmiSet()`'s: read only what the main loop has finished
 writing, run no DMA on channel 0 (every library helper's) or 7 (the
-library's VBlank uploads), and never upload the sprite table, which may be
-half written. While none is set, a lag frame costs one test of a flag.
+library's VBlank uploads), and upload the sprite table only if the game
+knows it is complete, since it may be half written. The conditions for
+that upload, for writing a scroll register and for reading the pads there
+are on `nmiSetLag()` in the header. While none is set, a lag frame costs one
+test of a flag.
 
 ## Timer IRQs: code at a chosen scanline
 
