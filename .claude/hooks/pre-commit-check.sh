@@ -6,7 +6,7 @@
 # Output (stdout) : JSON { "decision": "allow"|"block", "reason": "..." }
 #
 # The marker file /tmp/opensnes_tests_passed_YYYY-MM-DD is created automatically
-# by `mark-tests-passed.sh` when the test runner reports `ALL CHECKS PASSED`.
+# by the last step of `make tests` (through `write-test-marker.sh`).
 # It can also be touched manually to bypass for trivial changes (docs, comments).
 
 # No set -euo pipefail — this hook must NEVER crash.
@@ -31,6 +31,6 @@ fi
 
 # Tests not run today in this working tree — block
 cat <<EOF
-{"decision": "block", "reason": "BLOCKED: the OpenSNES test suite has not been run today in THIS working tree.\n\nRun the test suite first (single tool: luna):\n\n  make tests\n\nWhen it prints 'ALL CHECKS PASSED' the marker of this tree is created automatically. A green run in another worktree does not count.\n\nTo bypass for trivial changes (docs, comments), touch this tree's marker:\n\n  touch ${MARKER:-/tmp/opensnes_tests_passed_DATE_TREE}\n\nSee CONTRIBUTING.md for the full testing workflow."}
+{"decision": "block", "reason": "BLOCKED: the OpenSNES test suite has not been run today in THIS working tree.\n\nRun the test suite first (single tool: luna):\n\n  make tests\n\nA run that passes creates the marker of this tree as its last step. A green run in another worktree does not count.\n\nTo bypass for trivial changes (docs, comments), touch this tree's marker:\n\n  touch ${MARKER:-/tmp/opensnes_tests_passed_DATE_TREE}\n\nSee CONTRIBUTING.md for the full testing workflow."}
 EOF
 exit 0

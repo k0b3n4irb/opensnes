@@ -356,12 +356,15 @@ tests: test-compiler
 	@# C against hand-written assembly: no routine may get slower than its baseline.
 	@python3 devtools/gapbench/run.py --check
 	@$(MAKE) -s clean-tmp
+	@# The commit gate of a Claude Code session reads this tree's marker. Written
+	@# here, once every check above has passed, and nowhere else (2026-12-04).
+	@bash .claude/hooks/write-test-marker.sh "$(CURDIR)" || echo "note: pass marker not written"
 	@echo "ALL CHECKS PASSED (luna)"
 
 # What the tests leave in the temporary directory: $(OPENSNES_TMP), the files
 # of QBE's suite that it never removes, and the pass markers of earlier days
-# (written by the Claude Code hook .claude/hooks/mark-tests-passed.sh, one per
-# working tree; today's stay, the pre-commit hook reads this tree's).
+# (written at the end of `make tests` by .claude/hooks/write-test-marker.sh, one
+# per working tree; today's stay, the pre-commit hook reads this tree's).
 clean-tmp:
 	@rm -rf $(OPENSNES_TMP)
 	@rm -f /tmp/qbe.zzzz.*

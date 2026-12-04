@@ -109,6 +109,8 @@ traces, the user-project test) goes under `$OPENSNES_TMP`
 `make tests` ends with `make clean-tmp`, which removes it, QBE's suite files
 and the pass markers of earlier days (2026-10-25). A failed run keeps it all.
 A new harness path goes under `TMP_ROOT`, never a literal `/tmp/...`.
+The pass marker the commit gate reads is written by the last step of
+`make tests` (`.claude/hooks/write-test-marker.sh`), never from a tool's output.
 The differential tests build under `build/difftest/` and keep only the
 project of a failing seed (the reproducer); the reduction's and the probe's
 projects go as soon as their result is printed (`--keep` keeps everything).
