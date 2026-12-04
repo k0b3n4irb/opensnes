@@ -11,7 +11,9 @@
 # Optional variables:
 #   CSRC      - C source files (default: main.c)
 #   ASMSRC    - Additional ASM files to include
-#   CFLAGS    - Additional C compiler flags
+#   CFLAGS    - Additional C compiler flags: -D and -I, all cc65816 accepts.
+#               The clang syntax check reads them too, so it judges the
+#               branches of #if that the compiler compiles
 #
 # Assets (pictures, sprite sheets, sounds, levels, fonts) need no variable:
 # a settings file beside each one (res/hero.png.toml, `tool = "opensnes-..."`)
@@ -644,7 +646,7 @@ LOCAL_HEADERS := $(wildcard *.h *.inc res/*.h res/*.inc res/*/*.h res/*/*.inc \
 %.c.o: %.c $(GEN_HEADERS) $(GSU_HEADERS) $(MEMMAP_DEP) $(LIB_HEADERS) $(LOCAL_HEADERS) .opensnes_config | $(ASSET_STAMPS)
 ifneq ($(SKIP_LINT),1)
 	@if command -v clang >/dev/null 2>&1; then \
-		clang $(CLANG_LINT_FLAGS) -DVRAM_QUEUE_MAX=$(VRAM_QUEUE_MAX) -I $(OPENSNES)/lib/include $< || \
+		clang $(CLANG_LINT_FLAGS) $(ALL_CFLAGS) $< || \
 			{ $(call upgrade_hint,$<); echo "  lint failed for $< — fix the warning or use SKIP_LINT=1 to bypass"; exit 1; }; \
 	fi
 endif

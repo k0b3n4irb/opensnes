@@ -474,7 +474,21 @@ test-project:
 		echo "ERROR: a project without console linked setMode"; exit 1; fi
 	@grep -q 'setMode is in the library module console: add console to LIB_MODULES' $(TEST_PROJECT_DIR)/link.log \
 		|| { cat $(TEST_PROJECT_DIR)/link.log; echo "ERROR: the failed link did not name the console module"; exit 1; }
-	@echo "user-project test story: OK (incl. the FAIL path, a refused ROM, a missing module, release and budget)"
+	@# CFLAGS reaches the clang syntax check as it reaches the compiler
+	@# (2026-12-04: a project configured by -D failed its check on its own
+	@# #error, and a branch behind a -D was never checked).
+	@sed -i 's/^LIB_MODULES *:=.*/LIB_MODULES := console/' $(TEST_PROJECT_DIR)/Makefile
+	@sed -i 's/^include .*common\.mk.*/CFLAGS += -DNEEDED=1\n&/' $(TEST_PROJECT_DIR)/Makefile
+	@printf '#include <snes.h>\n#ifndef NEEDED\n#error NEEDED is not defined\n#endif\n#ifdef TRIAL\nstatic void trial(void) { int unused; }\n#endif\nint main(void) { consoleInit(); for (;;) { WaitForVBlank(); } return 0; }\n' > $(TEST_PROJECT_DIR)/main.c
+	@OPENSNES_HOME=$(CURDIR) $(MAKE) -s -C $(TEST_PROJECT_DIR) > $(TEST_PROJECT_DIR)/lint.log 2>&1 \
+		|| { cat $(TEST_PROJECT_DIR)/lint.log; echo "ERROR: the syntax check did not see the project's -D"; exit 1; }
+	@if command -v clang >/dev/null 2>&1; then \
+		if OPENSNES_HOME=$(CURDIR) $(MAKE) -s -C $(TEST_PROJECT_DIR) CFLAGS="-DNEEDED=1 -DTRIAL" > $(TEST_PROJECT_DIR)/lint.log 2>&1; then \
+			echo "ERROR: the syntax check skipped the branch a -D selects"; exit 1; fi; \
+		grep -q 'unused variable' $(TEST_PROJECT_DIR)/lint.log \
+			|| { cat $(TEST_PROJECT_DIR)/lint.log; echo "ERROR: that build failed for another reason"; exit 1; }; \
+	fi
+	@echo "user-project test story: OK (incl. the FAIL path, a refused ROM, a missing module, release and budget, CFLAGS in the syntax check)"
 
 # Measured lib API coverage on its own (the `tests` target runs the check).
 rom-coverage: fixtures
