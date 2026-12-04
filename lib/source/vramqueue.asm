@@ -364,7 +364,8 @@ vramQueueUntilBody:         ; A = line (0: send nothing), 16-bit A/X/Y
     .ACCU 16
 @keep:
     ; What did not fit moves to the head, in order. This is RAM work and
-    ; needs no blank: the time is the game's, after the VBlank's.
+    ; needs no blank, but it runs before the return: about 1000 mclk an
+    ; entry left, which the caller's blank pays too (vramqueue.h says so).
     lda.b tcc__r10+2
     sec
     sbc.b tcc__r10

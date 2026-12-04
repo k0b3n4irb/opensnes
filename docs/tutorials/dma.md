@@ -301,6 +301,12 @@ vramQueueFlushUntil(262);   /* NTSC: the blank ends after line 261; 312 in PAL *
 /* the game then pushes on top of what is left (vramQueueCost(), vramQueueFree()) */
 ```
 
+- `line` bounds the transfers, not the return. When entries are left, they
+  are moved to the head of the queue before the call returns, about 1 000
+  master cycles each (850 with FastROM): 10 left return 8 lines after the
+  last transfer, often past the blank. Make your own palette, OAM or VRAM
+  transfers before this call, not after it; the counter it reads then
+  accounts for their time.
 - Outside the vertical blank it sends nothing, so a late call in a lag
   frame does not write into active display. In force blank use
   `vramQueueFlush()`.

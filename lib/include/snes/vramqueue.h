@@ -266,7 +266,17 @@ void vramQueueFlush(void);
  *   vramQueueCost() is their cost.
  * - The routine itself costs VRAM_QUEUE_UNTIL_COST bytes of the budget up
  *   to its first transfer, whatever the queue's length (the cut is found
- *   by halving). Moving what is left takes time after the blank, not in it.
+ *   by halving).
+ * - **@p line bounds the transfers, not the return.** When entries are
+ *   left, the routine moves them to the head of the queue after its last
+ *   transfer and before it returns: about 1 000 master cycles an entry left
+ *   (850 with USE_FASTROM). 10 entries left return 8 lines after the last
+ *   transfer, 28 left 20 lines after it: past the blank when the transfers
+ *   ran to its end. With nothing left, or nothing sent, it returns within
+ *   400 cycles. So do not count on any blank after this call: a palette,
+ *   OAM or VRAM transfer of your own goes **before** it (the counter it
+ *   reads then accounts for the time yours took). A lower @p line does not
+ *   help: it sends less and leaves more to move.
  * - It reads the H/V counter: a Super Scope or light-gun latch read later
  *   in the same frame sees this one.
  * - Entries a lag frame already sent (vramQueueFlushLag()) are not sent
