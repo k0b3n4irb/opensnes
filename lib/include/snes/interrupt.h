@@ -39,7 +39,11 @@ typedef void (*VBlankCallback)(void);
  * was waiting for — NOT on lag frames (an NMI that arrives while the main
  * loop is still computing skips all VBlank work, this callback included). It
  * runs AFTER the library's own VBlank work: the OAM upload, the text tilemap
- * flush and the background scroll sync have already used part of VBlank.
+ * flush and the background scroll sync have already used part of VBlank. It
+ * runs BEFORE the handler waits for the automatic joypad read (about 4 200
+ * master cycles from the start of the blank) and reads the pads: padHeld()
+ * and padPressed() in the callback still give the previous read, and what
+ * the callback does before that read ends takes the place of the wait.
  *
  * @param callback Function to call during VBlank, or NULL to disable (same as
  *                 nmiClear())
@@ -171,7 +175,9 @@ void nmiClear(void);
  *   main thread waited for. The callback may read $4218-$421B itself, once
  *   REG_HVBJOY bit 0 is clear (the automatic read has started by the time
  *   the callback runs: it was entered on line 225, dot 291 to 306, on
- *   NTSC). This changes nothing in what padPressed() reports later.
+ *   NTSC). This changes nothing in what padPressed() reports later. The read
+ *   ends about three lines after that entry: a callback that waits for it
+ *   takes those cycles from the main loop on every lag frame.
  * @note The library's VBlank work (OAM, text, scroll, joypads) does not run
  *       on a lag frame, with or without this callback.
  */
