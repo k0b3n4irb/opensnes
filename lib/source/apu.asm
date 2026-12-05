@@ -15,7 +15,18 @@
 ; for the cc65816 ABI.
 ;==============================================================================
 
+; The memory map of the flavour being built: one ROM links objects of one map
+; (this file included memmap.inc alone until 2026-12-05, and no HiROM ROM
+; could link the apu module: "ROMBANKMAPs don't match").
+.ifdef SA1
+.include "memmap_sa1.inc"
+.else
+.ifdef HIROM
+.include "memmap_hirom.inc"
+.else
 .include "memmap.inc"
+.endif
+.endif
 
 ; apuReset(): passes of 65 536 polls its three waits share (see apuReset)
 .DEFINE APU_RESET_PASSES 8
