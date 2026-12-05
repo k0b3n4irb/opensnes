@@ -350,3 +350,164 @@ apuReset:
     rtl
 
 .ENDS
+
+;------------------------------------------------------------------------------
+; u8 apuSend3(const u8 *src, u16 count, u8 index, u8 mask, u16 done)
+;------------------------------------------------------------------------------
+; Streams `count` exchanges of three bytes to a program of one's own on the
+; SPC700: for each, the three bytes on $2141, $2142, $2143, then its index on
+; $2140; the next exchange waits for the SPC700 to echo the index on port 0.
+; Index of exchange 0: `index`; of exchange i + 1: (index_i + 1) & mask. The
+; last exchange is also taken as answered when port 0 reads `done` (0..255;
+; APU_NO_DONE, $0100, accepts its index only). Returns 0 when every exchange
+; was answered, 1 when one wait ran out of 65 536 polls.
+;
+; Its own section: a ROM that does not call it does not link it (-d).
+;
+; Stack after PHP + PHB (cc65816 pushes left to right; a pointer takes four
+; bytes, address then bank then a pad):
+;   1,s     = B (PHB)          6-7,s   = done   (rightmost, pushed last)
+;   2,s     = P (PHP)          8-9,s   = mask
+;   3-5,s   = return address   10-11,s = index
+;                              12-13,s = count
+;                              14-15,s = src low 16, 16,s = src bank
+;
+; Direct-page scratch, as the compiler uses it (relative to D: the main
+; thread's registers, or the NMI's page from a callback):
+;   tcc__r0, tcc__r0h  src (24 bits)
+;   tcc__r1            exchanges left, this one included
+;   tcc__r1h           the index the wait expects; tcc__r1h+1 the mask
+;   tcc__r2            done
+;   tcc__r2h           the offset in src of the exchange after the next
+;   tcc__r3+1          the index of the next exchange
+; and in registers, while a wait runs: X = bytes 0 and 1 of the next
+; exchange, B (the accumulator's high byte) = its byte 2, A = the index
+; expected, Y = the poll counter. The echo seen, the next exchange goes out
+; in 22 CPU cycles (beq, stx, xba, sta, lda, sta).
+;
+; Writes: $2141 and $2142 as one 16-bit store (low byte first, both data);
+; $2143 as an 8-bit store, since a 16-bit store there also writes $2144, a
+; mirror of $2140; $2140 last. Between the write of an index and its echo,
+; the CPU reads the next exchange's three bytes and computes its index (the
+; SPC700 is busy taking the exchange): measured on luna, 931 master cycles
+; an exchange against 1 180 when they are read after the echo (SlowROM,
+; testing/fixtures/stress/apu_send3 built BENCH=1).
+;
+; The polls: `cmp.w $2140 / beq / dey / bne`, 11 CPU cycles, 66 master
+; cycles from FastROM and 82 from SlowROM (a $21xx read is 6 master cycles,
+; every fetch 6 or 8, the internal cycles 6): 65 536 polls are at least
+; 4 325 376 master cycles, 0.20 s NTSC, as apuUpload. The last exchange's
+; wait reads the port once and compares it twice: 19 CPU cycles a poll,
+; 118 master cycles from FastROM, at least 0.36 s. NMIs only lengthen both.
+;------------------------------------------------------------------------------
+
+.SECTION ".text.apuSend3" SUPERFREE
+
+apuSend3:
+    php
+    phb
+    rep #$30
+    .ACCU 16
+    .INDEX 16
+    lda 12,s                ; count
+    bne @have_count
+    plb                     ; count 0: nothing written, nothing waited for
+    plp
+    rtl                     ; A = 0
+@have_count:
+    sta.b tcc__r1
+    lda 14,s                ; src low 16
+    sta.b tcc__r0
+    lda 6,s                 ; done
+    sta.b tcc__r2
+    sep #$20
+    .ACCU 8
+    lda 16,s                ; src bank
+    sta.b tcc__r0h
+    lda 8,s                 ; mask
+    sta.b tcc__r1h+1
+    lda 10,s                ; index
+    sta.b tcc__r3+1
+    pea $0000
+    plb
+    plb                     ; DBR = $00 for the $21xx stores
+
+    ; the first exchange's bytes
+    ldy.w #0
+    rep #$20
+    .ACCU 16
+    lda [tcc__r0],y
+    tax                     ; bytes 0 and 1
+    sep #$20
+    .ACCU 8
+    iny
+    iny
+    lda [tcc__r0],y
+    xba                     ; byte 2 in B
+    iny
+    sty.b tcc__r2h
+
+@send:                      ; A 8 bits, X Y 16 bits; X, B = the bytes
+    stx.w $2141             ; bytes 0 and 1 on $2141 then $2142
+    xba
+    sta.w $2143             ; byte 2, 8 bits (16 would write $2144 = $2140)
+    lda.b tcc__r3+1
+    sta.w $2140             ; the index, last: the SPC700 may take it now
+    sta.b tcc__r1h          ; the echo to wait for
+    ldy.b tcc__r1
+    dey
+    sty.b tcc__r1
+    beq @last
+    inc a                   ; the next index
+    and.b tcc__r1h+1
+    sta.b tcc__r3+1
+    ldy.b tcc__r2h          ; the next exchange's bytes, while the SPC700
+    rep #$20                ; takes this one
+    .ACCU 16
+    lda [tcc__r0],y
+    tax
+    sep #$20
+    .ACCU 8
+    iny
+    iny
+    lda [tcc__r0],y
+    xba
+    iny
+    sty.b tcc__r2h
+    lda.b tcc__r1h
+    ldy.w #0                ; 65 536 polls
+@wait:
+    cmp.w $2140             ; the echo
+    beq @send
+    dey
+    bne @wait
+    bra @timeout
+
+@last:                      ; A = the last index
+    ldx.b tcc__r2
+    cpx.w #$0100
+    bcc +
+    sta.b tcc__r2           ; no done value: compare with the index twice
++   ldx.w #0                ; 65 536 polls
+@wait_last:
+    lda.w $2140             ; one read, two values
+    cmp.b tcc__r1h
+    beq @ok
+    cmp.b tcc__r2
+    beq @ok
+    dex
+    bne @wait_last
+@timeout:
+    lda #$01
+    bra @done
+@ok:
+    lda #$00
+@done:
+    rep #$20
+    .ACCU 16
+    and.w #$00FF
+    plb
+    plp
+    rtl
+
+.ENDS

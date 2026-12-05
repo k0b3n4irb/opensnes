@@ -1,0 +1,86 @@
+# apuSend3() (lib/source/apu.asm) against a receiver of its own
+# (recv.spc700.asm): the bytes and the index of every exchange read back
+# from APU RAM, the return of each case, the frames each timeout took
+# (main.c lists the cases). Each block ends one byte past the last byte the
+# case may write, which must still be 0.
+rom = "apu_send3.sfc"
+frames = 200
+
+[asserts]
+wdm_empty = true
+
+[asserts.values]                 # u16, little-endian
+"r_done" = 0xC0DE
+"r_boot" = 0
+"r_hdr" = 0
+
+"r_c+2" = 0
+"r_c+4" = 0
+"r_c+6" = 0
+"r_c+8" = 0
+"r_c+10" = 0
+"r_c+12" = 0
+"r_c+14" = 0
+"r_c+16" = 0
+"r_c+18" = 0
+"r_c+20" = 1     # a wait ran out
+"r_c+22" = 1     # a wait ran out
+"r_c+24" = 1     # a wait ran out
+"r_c+26" = 0
+"r_c+28" = 0
+"r_c+30" = 0
+# The bounds, in frames counted by the NMI. SlowROM measured 28 (case 10,
+# the last exchange's wait: 19 CPU cycles a poll) and 15, 16 (cases 11 and
+# 12: 11 cycles a poll). The floors are the FastROM figures, 65 536 polls of
+# 118 and 66 master cycles: 0.36 s (21.6 frames) and 0.20 s (12.1 frames).
+"r_f+20" = { ge = 21, le = 34, width = 2 }
+"r_f+22" = { ge = 12, le = 20, width = 2 }
+"r_f+24" = { ge = 12, le = 20, width = 2 }
+"r_main_bad" = 0
+"dpg_rounds" = { ge = 2, width = 2 }
+
+[asserts.blocks]
+# 1: one exchange, and the byte after it
+c1_data = { space = "aram", offset = "1000", hex = "11223300" }
+c1_index = { space = "aram", offset = "1400", hex = "1000" }
+# 2: ten exchanges
+c2_data = { space = "aram", offset = "1800", hex = "0d141b222930373e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d800" }
+#    the index wraps at 0xFF
+c2_index = { space = "aram", offset = "1C00", hex = "fafbfcfdfeff0001020300" }
+# 3: mask 0x03
+c3_data = { space = "aram", offset = "2000", hex = "dfe6edf4fb020910171e252c333a41484f565d646b727980878e9500" }
+c3_index = { space = "aram", offset = "2400", hex = "02030001020300010200" }
+# 4: mask 0x01
+c4_data = { space = "aram", offset = "2800", hex = "b1b8bfc6cdd4dbe2e9f0f7fe050c131a212800" }
+c4_index = { space = "aram", offset = "2C00", hex = "01000100010000" }
+# 5: mask 0x0F from 0x8E (the first index is not masked)
+c5_data = { space = "aram", offset = "3000", hex = "838a91989fa6adb4bbc2c9d0d7dee500" }
+c5_index = { space = "aram", offset = "3400", hex = "8e0f00010200" }
+# 6: 300 exchanges, 900 bytes from ROM bank 7
+c6_data = { space = "aram", offset = "3800", hex = "0d141b222930373e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb020910171e252c333a41484f565d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f0f7fe050c131a21282f363d444b525960676e757c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3dae1e8eff6fd040b121920272e353c434a51585f666d747b828990979ea5acb3bac1c8cfd6dde4ebf2f900070e151c232a31383f464d545b626970777e858c939aa1a8afb6bdc4cbd2d9e0e7eef5fc030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff0610171e252c333a41484f565d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f0f7fe050c131a21282f363d444b525960676e757c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3dae1e8eff6fd040b121920272e353c434a51585f666d747b828990979ea5acb3bac1c8cfd6dde4ebf2f900070e151c232a31383f464d545b626970777e858c939aa1a8afb6bdc4cbd2d9e0e7eef5fc030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff060d141b222930373e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb0209131a21282f363d444b525960676e757c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3dae1e8eff6fd040b121920272e353c434a51585f666d747b828990979ea5acb3bac1c8cfd6dde4ebf2f900070e151c232a31383f464d545b626970777e858c939aa1a8afb6bdc4cbd2d9e0e7eef5fc030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff060d141b222930373e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb020910171e252c333a41484f565d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f0f7fe050c161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3dae1e8eff6fd040b121920272e353c434a51585f666d747b828990979ea5acb3bac1c8cfd6dde4ebf2f900070e151c232a31383f464d545b626970777e858c939aa1a8afb6bdc4cbd2d9e0e7eef5fc030a11181f262d343b424950575e656c737a81888f969da4ab00" }
+c6_index = { space = "aram", offset = "3C00", hex = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b00" }
+# 7: from FAR RAM
+c7_data = { space = "aram", offset = "4000", hex = "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbd00" }
+c7_index = { space = "aram", offset = "4400", hex = "4041424344454647484900" }
+# 8: count 0 sent nothing: the receiver got the next call's two exchanges only
+c8_data = { space = "aram", offset = "4800", hex = "555c636a717800" }
+c8_index = { space = "aram", offset = "4C00", hex = "606100" }
+# 9: last exchange answered 0xE7, done = 0xE7
+c9_data = { space = "aram", offset = "5000", hex = "272e353c434a51585f666d7400" }
+c9_index = { space = "aram", offset = "5400", hex = "7071727300" }
+# 10: the same, done = APU_NO_DONE
+c10_data = { space = "aram", offset = "5100", hex = "272e353c434a51585f666d7400" }
+c10_index = { space = "aram", offset = "5500", hex = "78797a7b00" }
+# 11: first of three answered 0xE7: no second exchange written
+c11_data = { space = "aram", offset = "5200", hex = "f9000700" }
+c11_index = { space = "aram", offset = "5600", hex = "8000" }
+# 12: two exchanges answered, the third taken without answer
+c12_data = { space = "aram", offset = "5800", hex = "cbd2d9e0e7ee00" }
+c12_index = { space = "aram", offset = "5C00", hex = "909100" }
+# 13: from an nmiSetLag() callback
+c13_data = { space = "aram", offset = "6000", hex = "505356595c5f6265686b6e7174777a7d808300" }
+c13_index = { space = "aram", offset = "6400", hex = "30313233343500" }
+# 14: 21 BRR blocks through the bench loop
+c14_data = { space = "aram", offset = "E000", hex = "5a7794b1ceeb0825425f7c99b6d3f00d2a4764819ebbd8f5122f4c6986a3c0ddfa1734516e8ba8c5e2ff1c39567390adcae704213e5b7895b2cfec092643607d9ab7d4f10e2b4865829fbcd9f613304d6a87a4c1defb1835526f8ca9c6e3001d3a577491aecbe805223f5c7996b3d0ed0a2744617e9bb8d5f20f2c496683a0bddaf714314e6b88a5c2dffc193653708daac7e4011e3b587592afcce90623405d7a97b4d1ee0b2845627f9cb9d6f3102d4a6784a1bedbf815324f6c89a600" }
+# 15: port 3 read as soon as the index shows
+c15_data = { space = "aram", offset = "7000", hex = "5a7794b1ceeb0825425f7c99b6d3f00d2a4764819ebbd8f5122f4c6986a3c0ddfa1734516e8ba8c5e2ff1c39567390adcae704213e5b7895b2cfec092643607d9ab7d4f10e2b4865829fbcd9f613304d6a87a4c1defb1835526f8ca9c6e3001d3a577491aecbe805223f5c7996b3d0ed0a2744617e9bb8d5f20f2c496683a0bddaf714314e6b88a5c2dffc193653708daac7e4011e3b587592afcce90623405d7a97b4d1ee0b2845627f9cb9d6f3102d4a6784a1bedbf815324f6c89a600" }

@@ -65,6 +65,7 @@ nothing you do not list is linked (SRAM and SNESMOD are switched on with
 |---|---|---|---|
 | play music from a tracker module | `snesmod*` | `USE_SNESMOD := 1` | [audio/snesmod_music](../examples/audio/snesmod_music/) |
 | play a sound effect | `audioPlaySample` | `audio` | [audio/soundboard](../examples/audio/soundboard/) |
+| run an SPC700 program of my own and stream data to it while it plays (BRR blocks, commands) | `apuUpload`, `apuExecute`, `apuSend3` | `apu` | [audio/speech_synth](../examples/audio/speech_synth/), [raw APU: streaming](tutorials/audio_samples.md#audio_apu_stream) |
 
 ## Effects
 

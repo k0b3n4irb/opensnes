@@ -106,4 +106,60 @@ u8 apuExecute(u16 spcAddr);
  */
 u8 apuReset(void);
 
+/** @brief apuSend3() `done` value: the last exchange is answered by its index only */
+#define APU_NO_DONE 0x100
+
+/**
+ * @brief Stream data to a running APU program, three bytes an exchange
+ *
+ * For a program of your own on the SPC700 (started with apuUpload() and
+ * apuExecute()) that takes data while it runs, BRR blocks for instance.
+ * Exchange i writes its three bytes on $2141, $2142, $2143, THEN its index
+ * k(i) on $2140; the program reads the three bytes and answers by writing
+ * k(i) back on its port 0 ($F4). apuSend3() waits for that echo before it
+ * writes the next exchange, and reads the next exchange's bytes while the
+ * SPC700 takes the current one. The receiver loop the tutorial recommends
+ * (docs/tutorials/audio_samples.md, section Streaming to your own APU
+ * program) takes an exchange in 43 SPC700 cycles, and sets the pace.
+ *
+ * Indices: k(0) = @p index, k(i+1) = (k(i) + 1) & @p mask (k(0) is not
+ * masked). Two conditions the caller keeps, since the echo is told from
+ * the previous one by its value alone:
+ *  - @p mask is 2^n - 1 (0x01, 0x03, ..., 0xFF): consecutive indices then
+ *    always differ (with 0 or a mask such as 0x0E an index can repeat, and
+ *    the old echo would pass for the new one);
+ *  - port 0 does not already read k(0) when the call starts (it shows what
+ *    the program last wrote there: the previous call's last echo, say).
+ *
+ * @param src   The bytes, 3 x @p count (far pointer: ROM in any bank, RAM,
+ *              FAR RAM). They must not run past the end of a bank: in
+ *              LoROM the next address after $xx:FFFF is the RAM and I/O of
+ *              the next bank. At most 21 845 exchanges (the offset is 16 bits).
+ * @param count Exchanges; 0 writes nothing and returns 0.
+ * @param index k(0), the index of the first exchange.
+ * @param mask  The index mask, 2^n - 1 (see above).
+ * @param done  0..255: for the LAST exchange only, this value on port 0 is
+ *              taken as an answer too (a program whose "finished" byte may
+ *              overwrite the last echo before the CPU reads it). It must
+ *              differ from k(count - 2), which port 0 still shows when the
+ *              last exchange is written. APU_NO_DONE: the index only.
+ * @return 0 when every exchange was answered; 1 when one wait ran out of
+ *         65 536 polls: at least 0.2 s (66 master cycles a poll from
+ *         FastROM, 82 from SlowROM; the last exchange's poll is 19 CPU
+ *         cycles, at least 0.36 s). The exchanges before it were taken.
+ *
+ * Cost, measured on luna (testing/fixtures/stress/apu_send3, BENCH=1)
+ * against that receiver: 931 master cycles an exchange from SlowROM, 917
+ * from FastROM (NTSC), of which a quarter to a third is spent polling for
+ * the echo; a plain C loop doing the same takes 1 865 and 1 639.
+ *
+ * Callable from the main thread and from an nmiSet() / nmiSetLag()
+ * callback: its scratch is the compiler's, relative to the direct page.
+ * One sender of the APU ports at a time: a callback that sends while the
+ * main thread is inside apuSend3() (or any other apu call) mixes two
+ * streams. Call it from the SNES CPU, not from the SA-1 CPU (the APU ports
+ * are not on the SA-1's bus).
+ */
+u8 apuSend3(const u8 *src, u16 count, u8 index, u8 mask, u16 done);
+
 #endif /* OPENSNES_APU_H */

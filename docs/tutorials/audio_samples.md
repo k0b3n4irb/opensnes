@@ -411,6 +411,98 @@ receives the DSP *dirty* — a residual `ADSR1` bit 7 from the previous
 program silently overrides `GAIN`, and the reset leaves `KOFF` at `$FF`
 — so every register a voice depends on must be written explicitly.
 
+### Streaming to your own APU program {#audio_apu_stream}
+
+A program of your own that takes data while it runs (BRR blocks for a
+streamed sound, say) receives it through the four ports. `apuSend3()`
+sends it three bytes an exchange: the bytes on `$2141`-`$2143`, then the
+exchange's index on `$2140`; the program reads the three bytes and writes
+the index back on its port 0, and only then does the next exchange go out.
+
+```c
+/* 21 BRR blocks of 9 bytes = 63 exchanges, indices 0, 1, 2, ... */
+if (apuSend3(blocks, 63, 0, 0xFF, APU_NO_DONE)) {
+    /* the program stopped answering for 0.2 s */
+}
+```
+
+The index of exchange i + 1 is (index of i + 1) & `mask`; the mask is
+2^n - 1 (`0xFF` is the usual one), so that two consecutive indices always
+differ, and port 0 must not already show the first index when the call
+starts. The last argument, `done`, is for a program whose "finished" byte
+may overwrite the last echo before the CPU reads it: that value is then
+taken as an answer for the last exchange only (`APU_NO_DONE`: the index
+only). Every wait is bounded: 1 comes back after 65 536 polls without an
+answer, at least 0.2 s. The call works from an `nmiSet()` or `nmiSetLag()`
+callback too, as long as only one place in the program sends on the ports
+at a time.
+
+The receiver loop below takes one BRR block (three exchanges) at a time
+into a buffer at a fixed address; it answers as soon as it has read port
+3, before its last store, so that the CPU can write the next exchange
+while it finishes. It is the loop of `testing/fixtures/stress/apu_send3`
+(`recv.spc700.asm`, mode 4):
+
+```asm
+.MACRO RX3 ARGS OFS             ; X = the index expected, Y = the block's offset
+_w\@:
+    cmp x, $F4                  ; 3  the index expected?
+    bne _w\@                    ; 2
+    mov a, $F5                  ; 3
+    mov !BUF+OFS+y, a           ; 6
+    mov a, $F6                  ; 3
+    mov !BUF+OFS+1+y, a         ; 6
+    mov a, $F7                  ; 3
+    mov $F4, x                  ; 4  answer: the ports are free
+    mov !BUF+OFS+2+y, a         ; 6
+    inc x                       ; 2  next index (mask $FF)
+.ENDM
+
+    mov x, #0                   ; the first index the CPU sends
+    mov y, #0
+block:                          ; one BRR block = three exchanges
+    RX3 0
+    RX3 3
+    RX3 6
+    mov a, y                    ; Y += 9
+    clrc
+    adc a, #9
+    mov y, a
+    cmp y, end                  ; end = 9 x blocks (28 at most: Y is 8 bits)
+    bne block
+```
+
+Comparing port 0 with the index expected, rather than waiting for any
+change, is what makes one read enough: a port read that lands on the other
+side's write can return a wrong value (snesdev wiki, Errata, S-SMP), but
+the only value the CPU writes on port 0 at that moment is the index
+expected, after its three bytes, so a read that matches it never comes
+early. A receiver that waits for a change must read port 0 a second time
+once it sees one.
+
+Its cost, counted from the SPC700 instruction table (snesdev wiki): 38
+cycles an exchange plus 15 a block, 129 a block, 43 an exchange, 902
+master cycles of the console (NTSC). Measured on luna with
+`apuSend3()` on the other side, one exchange takes, call included:
+
+| | NTSC SlowROM | NTSC FastROM | PAL SlowROM | PAL FastROM |
+|---|---|---|---|---|
+| `apuSend3()`, master cycles an exchange | 931 | 917 | 941 | 915 |
+| of which polling for the echo | 246 | 337 | 256 | 335 |
+| the same in a plain C loop | 1 865 | 1 639 | 1 868 | 1 555 |
+| bytes a second, `apuSend3()` | 69 200 | 70 300 | 67 800 | 69 800 |
+| 21 blocks (189 bytes), share of a frame | 16.4 % | 16.2 % | 13.9 % | 13.5 % |
+
+The SPC700 sets the pace: the round trip (917 master cycles from FastROM)
+is within 2 % of the receiver's 902, and the CPU still polls a third of
+the time. A faster CPU side would gain nothing more; a faster receiver
+would. The CPU is busy for the whole transfer, so 21 blocks a 50 Hz tick
+cost about a sixth of an NTSC frame and a seventh of a PAL one. The
+figures come from `make BENCH=1` in that fixture, then
+`luna profile apu_send3.sfc --until-frame 80 --no-render --out p.json`
+(`--force-region pal` for PAL, `USE_FASTROM=1` for FastROM), the
+`apuSend3` labels summed and divided by the 3 150 exchanges of the run.
+
 ## Debugging audio: luna's spc-dump
 
 `luna spc-dump` runs a ROM and exports the complete APU state — 64 KB of
