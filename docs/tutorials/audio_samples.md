@@ -487,7 +487,10 @@ side's write can return a wrong value (snesdev wiki, Errata, S-SMP), but
 the only value the CPU writes on port 0 at that moment is the index
 expected, after its three bytes, so a read that matches it never comes
 early. A receiver that waits for a change must read port 0 a second time
-once it sees one.
+once it sees one. And a branch after `mov dp,a` tests the flags of the
+instruction before it: that store sets none (sneslab wiki, MOV (SPC700)), so
+a loop that ends on a stored value compares it explicitly (`cmp a,#0`)
+first; the loop above only branches after `cmp`.
 
 Its cost, counted from the SPC700 instruction table (snesdev wiki): 38
 cycles an exchange plus 15 a block, 129 a block, 43 an exchange, 902
