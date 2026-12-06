@@ -437,6 +437,15 @@ answer, at least 0.2 s. The call works from an `nmiSet()` or `nmiSetLag()`
 callback too, as long as only one place in the program sends on the ports
 at a time.
 
+The CPU does nothing else while it waits, so what the receiver does
+between two transfers is part of their cost. A program that looks for a new
+request only between two ticks of its own (a music driver, say) keeps the
+CPU waiting for the rest of the tick, and a transfer started late in a
+frame can then run past the next VBlank. Two ways out: look for the request
+from inside the long work as well, or publish on a port the program does
+not otherwise write how far its timer is from the next tick, and start a
+late transfer only when the tick is far enough.
+
 The receiver loop below takes one BRR block (three exchanges) at a time
 into a buffer at a fixed address; it answers as soon as it has read port
 3, before its last store, so that the CPU can write the next exchange
