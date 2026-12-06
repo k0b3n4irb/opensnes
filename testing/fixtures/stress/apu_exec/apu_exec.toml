@@ -1,0 +1,26 @@
+# apuExecute() (lib/source/apu.asm) against a program that clears its port 0
+# as its first act, the call swept across the NMI of line 225 whose lag
+# callback holds the CPU some 2 500 master cycles (main.c). Every round must
+# return 0; r_hits counts the rounds whose NMI took the main thread inside
+# apuExecute's wait (the proof that the sweep reaches the window).
+rom = "apu_exec.sfc"
+frames = 600                     # r_done near frame 250; each round that times out adds 12 to 15
+
+[asserts]
+wdm_empty = true
+
+[asserts.values]                 # u16, little-endian
+"r_done" = 0xC0DE
+"r_find" = 0
+"r_boot" = 0
+"r_size_ok" = 1
+"r_attempts" = 80
+"r_reset_bad" = 0
+"r_upload_bad" = 0
+"r_fail" = 0
+"r_hit_fail" = 0
+# Measured 11 (LoROM, HiROM, SA-1, all SlowROM) and 12 (LoROM and HiROM
+# FastROM). On the library before 2026-12-06 (exact-match wait): 11, 14, 11,
+# 14 and 10 hits (LoROM, FastROM, HiROM, HiROM FastROM, SA-1), of which 11,
+# 12, 11, 12 and 10 returned 1, and no round that was not a hit.
+"r_hits" = { ge = 8, width = 2 }

@@ -60,9 +60,25 @@ u8 apuUpload(const u8 *src, u16 spcAddr, u16 size);
 /**
  * @brief End the upload session and start APU execution
  *
+ * The call takes any change of I/O port 0 from the value it showed before
+ * the call as the answer: the IPL's echo of the command, or the first
+ * write of the program it started, which may come 22 SPC700 cycles after
+ * the echo. Until 2026-12-06 it waited for the echo itself, and an NMI or
+ * IRQ landing in its wait could hold it past an echo that a program
+ * clearing its port 0 at once had already erased: 1 after the whole bound,
+ * with the program running.
+ *
  * @param spcAddr Entry point in APU RAM (typically the upload base)
  * @return 0 when the IPL acknowledged the jump; 1 when it did not within
  *         65 536 polls (at least 0.2 s).
+ *
+ * @warning One case still reads as "not started": a program whose first
+ *   write to its port 0 ($F4) is the very value the port showed before the
+ *   call. After apuUpload() that is the low byte of the last index it sent,
+ *   (size - 1) & 0xFF (0xAA right after apuWaitBoot() or apuReset()). Such
+ *   a program starts, but the call returns 1 after its bound when an
+ *   interrupt hides the IPL's echo from it; write another value first, or
+ *   pad the image so that the last index differs.
  */
 u8 apuExecute(u16 spcAddr);
 

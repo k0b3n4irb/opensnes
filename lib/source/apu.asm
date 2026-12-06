@@ -208,6 +208,24 @@ apuUpload:
 ; 65 536 polls (at least 0.2 s, as apuUpload). On success IO0 is parked at
 ; $00; after a timeout the ports hold the command that went unanswered.
 ;
+; The answer taken is any change of IO0 from the value it showed before
+; the command (the IPL's last echo), not the command itself. The IPL echoes
+; the command on its port 0 and jumps; the echo lives only until the program
+; writes its own port 0. One that does so as its first act (mov $F4,#$00)
+; clears it 22 SPC700 cycles later, some 460 master cycles: about seven
+; polls, and an NMI or an IRQ of longer than that across the echo made the
+; loop miss it, read the program's value for ever and return 1 after the
+; whole bound with the program running (reported by a user of the SDK). The
+; IPL writes its port 0
+; at the echo only, so a changed value proves it took the command, and the
+; program's own first write proves it as well. Left open: a program whose
+; first write is the very value IO0 showed before the call (the last index
+; apuUpload had echoed, (size - 1) & $FF) looks like "not started yet"
+; (testing/fixtures/stress/apu_exec; apu.h says it). And called with no
+; IPL session open, while a program of one's own runs, any change of its
+; port 0 now reads as 0 where only the exact command did (a program that
+; leaves the port alone still gives 1, apu_reset's dead program).
+;
 ; Stack after PHP+PHB: 1,s = B, 2,s = P, 3-5,s = return address,
 ;   6-7,s = spcAddr
 ;------------------------------------------------------------------------------
@@ -231,10 +249,12 @@ apuExecute:
     clc
     adc #$22
     sta.w $2140             ; command
+    sec
+    sbc #$22                ; A = IO0 before the command
     ldx #$0000              ; 65 536 polls
 @wait_exec:
-    cmp.w $2140             ; IPL acknowledges, then jumps
-    beq @started
+    cmp.w $2140             ; any other value: the IPL echoed the command
+    bne @started            ; (or the program it started wrote its port)
     dex
     bne @wait_exec
     lda #$01
