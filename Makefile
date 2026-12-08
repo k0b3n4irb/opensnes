@@ -53,7 +53,7 @@ STRIP ?= strip
 # rom-coverage, test-manifests and test-lib. Until 2026-10-05 the Makefile
 # spelled them out in three places and each list was a different subset.
 FIXTURES_LIB      := libtests libtests_fx libtests_dsp1 libtests_hirom libtests_gsu libtests_snesmod libtests_sa1_sram libtests_aram libtests_dma_channels libtests_console_blank libtests_region libtests_region_pal libtests_bigrom libtests_rng_preinit libtests_ispal_preinit libtests_wram_dma
-FIXTURES_COMPILER := a6_farptr a7_32bit assoc_widen b2_far_ram bswap c_features const_div debug_channel digit_asset digit_stem discard_assets discard_define d_quals eq_swap far_bank7f farptr_dp inline_label_cut jump_table leaf_frame leaf_split link_namespace static_dup
+FIXTURES_COMPILER := a6_farptr a7_32bit assoc_widen b2_far_ram bswap byte_imm c_features const_div debug_channel digit_asset digit_stem discard_assets discard_define d_quals eq_swap far_bank7f farptr_dp inline_label_cut jump_table leaf_frame leaf_split link_namespace static_dup
 FIXTURES_STRESS   := hwmath ppumul openbus bcd sprite_overflow rt32_nmi wait_race koff_hold audio_done audio_nmi audio_note audio_queue audio_timeout race_sweep timing_probe string_block string_nmi world_place dyn_budget dyn_sizes dyn_screen apu_reset apu_send3 apu_exec vram_lag
 # Examples that left the corpus in the 1.0 review (2026-10-15) and keep the
 # manifests that read them: twins of PVSnesLib examples, library coverage.
@@ -229,6 +229,7 @@ lint: lint-docs
 	@python3 devtools/lint_asm.py
 	@$(MAKE) -s test-devtools
 	@python3 devtools/check_bank_reads.py --selftest
+	@python3 devtools/check_accu_width.py --selftest
 	@python3 devtools/check_ci_downloads.py
 	@python3 devtools/check_scheduled_workflows.py
 	@python3 devtools/check_wram_journal.py
@@ -338,6 +339,10 @@ tests: test-compiler
 	@# What each fixture pins is written in testing/fixtures/README.md.
 	@for d in $(FIXTURE_TESTS); do \
 		$(MAKE) -s -C $$d clean && $(MAKE) -s -C $$d && python3 $$d/test_*.py || exit 1; done
+	@# Every immediate of the compiled C at the width the CPU runs it (2026-12-08: `lda.w #sym`
+	@# after a byte store's sep #$20 ran the symbol's high byte as an opcode): every
+	@# example's, the library's and the fixtures' .c.asm, just built above.
+	@python3 devtools/check_accu_width.py
 	@python3 devtools/link_modules.py
 	@python3 testing/bank_spill.py
 	@# L4 static frames (S1, dormant): opensnes-rom place and check --objects on every built example, the

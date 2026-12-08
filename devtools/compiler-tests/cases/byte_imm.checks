@@ -1,0 +1,15 @@
+# An immediate is as wide as the accumulator (emitload, 2026-12-08): no
+# 16-bit A immediate between a `sep #$20` and the `rep #$20` that ends it
+# (the runtime proof is testing/fixtures/compiler/byte_imm; the gate over
+# all generated text is devtools/check_accu_width.py).
+absent sep #\$20\n(?:(?!\trep #\$20)[^\n]*\n)*?\t(?:lda|adc|sbc|cmp|and|ora|eor|bit)\.w #
+in two_stores: present \tlda #4\n\tsta\.l \$004330\n\tlda\.b #<\(tab\)\n\tsta\.l \$004332
+in off_byte: present \tlda\.b #<\(tab\+3\)\n
+in fn_byte: present \tlda\.b #<\(fn_byte\)\n
+in stat_byte: present \tlda\.b #<\(st\)\n
+in plain_store: present \tlda\.b #<\(tab\)\n\tsta\.w st\+2
+# a single byte store loads the address before its sep, at 16 bits
+in one_store: present \tlda\.w #tab\n\tsep #\$20\n\tsta\.l \$004332
+# the high and bank bytes are computed at 16 bits into a slot first
+in hi_byte: present lda\.w #tab\n\txba
+in bank_byte: present lda\.w #:tab
