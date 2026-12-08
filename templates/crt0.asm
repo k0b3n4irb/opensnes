@@ -487,7 +487,9 @@ InitHardware:
     ; Color math - disabled (backdrop color comes from CGRAM[0])
     stz $2130           ; CGWSEL: no clipping, no color math prevention
     stz $2131           ; CGADSUB: no color addition/subtraction
-    stz $2132           ; COLDATA: leave at power-on default (not used)
+    lda #$E0            ; COLDATA: the three planes (bits 7-5), intensity 0:
+    sta $2132           ; fixed colour black. 0 would select no plane and keep
+                        ; the power-on value, unknown (testing/boot_coldata.py)
 
     ; Screen mode
     stz $2133

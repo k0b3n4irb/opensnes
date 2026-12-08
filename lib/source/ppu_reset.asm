@@ -43,12 +43,12 @@
 ; The register writes of InitHardware, in its order: pairs of
 ; (register - $2100, value). Write-twice registers appear twice (the scrolls,
 ; Mode 7). Left out on purpose: the data ports ($2104 OAMDATA, $2118/$2119
-; VMDATA, $2122 CGDATA), which would write OAM, VRAM or CGRAM. One value
-; differs from InitHardware: COLDATA ($2132) gets $E0 (the three planes
-; selected, intensity 0) where crt0 writes 0, which selects no plane and
-; leaves the fixed colour as it was; $E0 is what colorMathInit() writes, and
-; gives black, the fixed colour luna reads at main() (fullsnes, COLDATA: bits 7-5 "0=No
+; VMDATA, $2122 CGDATA), which would write OAM, VRAM or CGRAM. COLDATA
+; ($2132) gets $E0, the three planes selected with intensity 0, as in
+; InitHardware and colorMathInit(): black (fullsnes, COLDATA: bits 7-5 "0=No
 ; change, 1=Apply Intensity"; snesdev-wiki: "Black - 1 write: %111_00000").
+; A write of 0 would select no plane and leave the fixed colour as it was
+; (crt0 wrote 0 until 2026-12-08; testing/boot_coldata.py now holds it at $E0).
 ;------------------------------------------------------------------------------
 ppu_reset_writes:
     .db $00,$8F                         ; INIDISP: forced blank, brightness 15

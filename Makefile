@@ -319,6 +319,9 @@ tests: test-compiler
 	@# PPU drops such a write silently), and gsuPresent's frames whole,
 	@# double-buffered and swapped in blank (2026-09-29).
 	@python3 testing/vram_dma_blank.py
+	@# crt0 writes COLDATA $E0 (fixed colour black): luna powers the fixed colour to 0,
+	@# so only the traced write tells $E0 from 0, which keeps the console's unknown value.
+	@python3 testing/boot_coldata.py
 	@$(MAKE) -s test-manifests
 	@# The per-frame WRAM oracle runs here too, not only in CI. It used to
 	@# be a separate target, so `make tests` could be green on a codegen
