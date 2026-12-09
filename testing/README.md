@@ -52,8 +52,9 @@ examples opt into MULTIPLE capture points via `manifest.toml`
 
 Every runner pass accepts `--power-on zero|ones|random[=seed]`, handed to
 luna as is. `--power-on random=1` boots each ROM from pseudo-random
-WRAM/VRAM/CGRAM/OAM/ARAM with a fixed seed: a ROM that reads memory it
-never initialised fails deterministically instead of passing on luna's
+WRAM/VRAM/CGRAM/OAM/ARAM with a fixed seed, and draws the PPU's
+write-only registers too (luna v1.45.0): a ROM that reads memory, or shows
+through a register, it never initialised fails deterministically instead of passing on luna's
 default zero-fill (the class of the v0.40.0 / v0.41.1 reset-vector fixes,
 which luna could not see before). `make tests` runs the liveness pass
 that way in addition to the default one.

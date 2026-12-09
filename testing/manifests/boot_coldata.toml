@@ -1,0 +1,21 @@
+# boot_coldata — crt0 gives the fixed colour a known value: COLDATA ($2132)
+# is written $E0 (the three planes selected, intensity 0: black).
+#
+# COLDATA's bits 7-5 choose the planes a write applies to, so a write of 0
+# selects none and leaves the fixed colour at its power-on value, which
+# fullsnes leaves unknown. luna's random power-on draws the PPU registers
+# (v1.45.0), so the fixed colour starts at 28/24/31 with this seed and only a
+# write that selects the planes brings it to black. print_string never
+# touches colour math: what is read here is what the startup code left.
+#
+# Negative control (2026-12-08, luna v1.45.0): the ROM patched to write $00
+# fails with coldata 0x1C / 0x18 / 0x1F.
+rom = "../../examples/text/print_string/print_string.sfc"
+power_on = "random"
+seed = 1
+frames = 10
+
+[asserts.ppu]
+coldata_r = 0
+coldata_g = 0
+coldata_b = 0
