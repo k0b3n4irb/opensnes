@@ -15,6 +15,9 @@ counters. With the guard, the receiver is built with its log
     python3 devtools/apustreambench/run.py sweep     # deafness x late x region (30 runs)
     python3 devtools/apustreambench/run.py guard     # the tick guard (8 runs)
     python3 devtools/apustreambench/run.py phase     # the tick phase grid (PH)
+    python3 devtools/apustreambench/run.py hold      # PAL, tick work over the picture's top: the
+                                                     # head hold taken, runs of empty frames <= 6
+                                                     # (exit 1 if not; in make tests)
     python3 devtools/apustreambench/run.py stop      # stopped mid-stream, a header left on
                                                      # port 3: the tick goes on (exit 1 if not)
     ... stop --receiver old_recv.spc700.asm          # the same against another receiver source
@@ -154,7 +157,7 @@ def run(cfg: dict) -> dict:
     if p.returncode != 0:
         return {"cfg": cfg, "error": (p.stdout + p.stderr)[-2000:]}
     peeks = ["r_fin:2", "r_boot:2", "r_done:2", "r_vmax:2", "r_v0:2", "r_vdur:2", "r_vdots:2",
-             "r_stats:8", "r_vcal:2"] + ([f"r_doneframe:#{2 * nent}"] if log else []) \
+             "r_stats:8", "r_vcal:2", "as_held:2"] + ([f"r_doneframe:#{2 * nent}"] if log else []) \
         + (["r_tk0:2", "r_tk1:2"] if cfg["stop"] else []) \
         + ([f"r_pf_code:#{pf}", f"r_pf_rows:#{pf}", f"r_pf_tick:#{pf}", f"r_pf_tline:#{pf}", f"r_pf_from:#{pf}"] if (pf := cfg["perframe"]) else [])
     cmd = [find_luna(), "state", str(work / "apustreambench.sfc"), "--force-region", cfg["region"],
@@ -171,6 +174,7 @@ def run(cfg: dict) -> dict:
     fin, boot, done, vmax, v0, vdur, vdots = (w(v) for v in vals[:7])
     st = vals[7]
     vcal = w(vals[8])
+    held = w(vals[9])
     commits, bad, aborts, empty = (w(st, i) for i in (0, 2, 4, 6))
     a = (work / "aram.bin").read_bytes()
     e = (work / "expect.bin").read_bytes()
@@ -178,7 +182,7 @@ def run(cfg: dict) -> dict:
     res = {"cfg": cfg, "frames": fin, "bpf": len(e) // fin if fin else 0, "data_ok": got == e,
            "diff": sum(x != y for x, y in zip(got, e)), "boot": boot, "done": done, "vmax": vmax,
            "v0max": v0, "vlines": vdur, "vdots": vdots, "vcal": vcal, "commits": commits, "bad": bad,
-           "aborts": aborts, "empty": empty, "total": len(e)}
+           "aborts": aborts, "empty": empty, "total": len(e), "held": held}
     if cfg["stop"]:
         # ticks counted on the receiver's ports over the 120 frames after the stop
         ticks = (w(vals[-1]) - w(vals[-2])) & 0xFFFF
@@ -188,7 +192,7 @@ def run(cfg: dict) -> dict:
         # entries open in seq order, which is the order they are seen done (by
         # frame; within a frame, one table, one bank: push order)
         ent = json.loads((work / "entries.json").read_text())
-        df = [w(vals[9], 2 * k) for k in range(nent)]
+        df = [w(vals[10], 2 * k) for k in range(nent)]
         order = sorted((f, k) for k, f in enumerate(df) if f)
         late, early = [], 0
         for n, (_, k) in enumerate(order):
@@ -234,7 +238,8 @@ def line(r: dict) -> str:
         return head + " ERROR " + r["error"].strip().splitlines()[-1]
     s = (f"{head} frames={r['frames']} B/frame={r['bpf']} data_ok={r['data_ok']} diff={r['diff']} "
          f"boot={r['boot']} done={r['done']:#x} bad={r['bad']} abort={r['aborts']} vmax={r['vmax']} "
-         f"v0max={r['v0max']} vlines={r['vlines']} vdots={r['vdots']} vcal={r['vcal']} commits={r['commits']} empty={r['empty']}")
+         f"v0max={r['v0max']} vlines={r['vlines']} vdots={r['vdots']} vcal={r['vcal']} commits={r['commits']} empty={r['empty']} "
+         f"held={r['held']}")
     if "ticks_ok" in r:
         s = (f"{head} stop_at={c['stop']} stop_hdr={c['stop_hdr']}"
              + (f" receiver={c['receiver']}" if c["receiver"] else "")
@@ -268,6 +273,11 @@ def grid(name: str, a) -> list[dict]:
         # header left on port 3: the tick must go on in every case
         return [base(region=r, stop=s, stop_hdr=h, **extra) for r in ("ntsc", "pal")
                 for h in (0, 1, 2) for s in (10, 23)]
+    if name == "hold":
+        # PAL phases where the tick's work covers the top of the picture for
+        # hundreds of frames: the head hold must be taken (held >= 1) and keep
+        # the runs of empty frames short, APU RAM equal to the stream
+        return [base(region="pal", deaf=d, ph=ph, **{**extra, "perframe": 400}) for d, ph in ((286, 2100), (700, 900))]
     if name == "sweep":
         return [base(region=r, deaf=d, late=lt, **extra) for r in ("ntsc", "pal")
                 for d in (1, 100, 286, 400, 700) for lt in (0, 2, 5)]
@@ -284,7 +294,7 @@ def grid(name: str, a) -> list[dict]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("grid", choices=["sweep", "guard", "phase", "stop", "one"])
+    ap.add_argument("grid", choices=["sweep", "guard", "phase", "stop", "hold", "one"])
     ap.add_argument("--region", default="ntsc")
     ap.add_argument("--deaf", type=int, default=286)
     ap.add_argument("--late", type=int, default=0)
@@ -317,7 +327,21 @@ def main() -> int:
         print(line(r))
     if a.json:
         Path(a.json).write_text(json.dumps(results, indent=1))
-    # a report, except for the stop grid: a tick that stops after the stream is a fault
+    # a report, except for the stop grid (a tick that stops after the stream is a
+    # fault) and the hold grid (no head hold taken, a run of more than 6 empty
+    # frames or APU RAM unlike the stream is a fault)
+    if a.grid == "hold":
+        def longest(r):
+            pf = [x for x in r.get("perframe", []) if x[0] <= r["frames"]]
+            run = best = 0
+            for x in pf[1:]:
+                run = run + 1 if x[1] <= 0 else 0
+                best = max(best, run)
+            return best
+        bad = [r for r in results if "error" in r or not r["data_ok"] or r["held"] < 1 or longest(r) > 6]
+        for r in bad:
+            print("hold FAIL:", line(r).splitlines()[0])
+        return 1 if bad else 0
     return 0 if all("error" not in r and r.get("ticks_ok", True) for r in results) else 1
 
 

@@ -92,9 +92,10 @@
 .DEFINE SZ    6                 ; bytes of a slot per channel
 .DEFINE HL    2                 ; lines a header is held (2 measured; 3 cost)
 .DEFINE HMAX  127               ; the longest head hold: a non-repeat count byte is
-                                ; $01-$80, 1 to 128 lines ($80 by the counter's
-                                ; decrement: anomie-regs, snesdev wiki); 127 keeps off
-                                ; that edge
+                                ; $01-$80, 1 to 128 lines; $80 has bit 7, the repeat
+                                ; flag, set and reads as 128 lines without repeat
+                                ; only by the counter's decrement (anomie-regs,
+                                ; snesdev wiki); 127 keeps off that edge
 .IFNDEF APUSTREAM_HK            ; (a test build gives other values: devtools/apustreambench)
 .DEFINE HK    16                ; alive commits in a row before the head hold steps down,
 .ELSE
@@ -203,6 +204,7 @@
     h_pf:       dsb 2           ; and 1 if its table held seq g_c
     h_hold:     dsb 2           ; lines the next commit's head slot holds its header
     g_hold:     dsb 2           ; the head hold of the committed table
+    as_held:    dsb 2           ; commits whose head slot held its header longer (tests)
 .ENDS
 
 
@@ -471,6 +473,7 @@ apuStreamInit:
     sta.w g_cb
     stz.w h_good
     stz.w h_alv
+    stz.w as_held
     lda #HL
     sta.w h_lo
     sta.w h_pg
@@ -840,9 +843,16 @@ apuStreamUpdate:
     ; third of a line a frame, and that lasted up to 300 pictures in a row
     ; (measured on luna). Then the head slot of the next commits holds its
     ; header longer (h_hold lines, written by the vblank part) and the
-    ; receiver re-arms on it once deaf no more. A dead picture: back to the
-    ; hold before the last step down if there is one, else 4 times as long
-    ; (2, 8, 32, 127). Alive: far above the last hold seen dead (more than
+    ; receiver re-arms on it once deaf no more. A verdict judges the picture
+    ; before the last commit, whose hold was decided one commit earlier still:
+    ; two commits of lag. A dead verdict: back to the hold before the last
+    ; step down if it is longer, else 4 times the hold given now, so the holds
+    ; shown go 2, 2, 8, 32, 127 a picture apart, each decided before the
+    ; verdict on the one before. Escalating from the hold that failed (one
+    ; level every two pictures, never overshooting) measured worse: runs of
+    ; up to 6 empty pictures instead of 4, PAL means 48.1 and 68.4 frames
+    ; against 47.1 and 65.6 (tick work 286 and 700, eight phases); the
+    ; overshoot is undone by the halving below within a few pictures. Alive: far above the last hold seen dead (more than
     ; 2 HSTEP), the gap halves every 3 alive commits; near it, HSTEP lines
     ; down every HK, as the drift moves the deafness's overlap. Every line
     ; held is a row not carried: the hold must come back down (measured: a
@@ -856,25 +866,25 @@ apuStreamUpdate:
     jmp @hk                     ; NTSC: h_hold stays HL
 +
 .ENDIF
-    lda.w h_pf
-    bne +
-    jmp @hk                     ; the last table was empty: no news
+    lda.w h_pf                  ; the last table was empty: no news, and the
+    bne +                       ; hold stays (a stream under the tick guard
+    jmp @hk                     ; has empty tables between its entries)
 +   lda.w g_c
     cmp.w h_pc
     bne @hal
     lda.w g_r
     cmp.w h_pr
     bne @hal
-    stz.w h_alv                 ; dead: the last commit's hold failed
+    stz.w h_alv                 ; dead: the hold of the picture judged (h_pg) failed
     lda.w h_pg
     sta.w h_lo
-    lda.w h_good
-    cmp.w h_hold
+    lda.w h_good                ; a hold that received, longer than the one
+    cmp.w h_hold                ; given now: back to it
     bcc +
     beq +
-    stz.w h_good                ; back to the hold before the step down
+    stz.w h_good
     bra ++
-+   lda.w h_hold                ; else 4 times as long, at most HMAX
++   lda.w h_hold                ; else 4 times the hold given now, at most HMAX
     asl a
     asl a
     cmp #HMAX
@@ -929,6 +939,13 @@ apuStreamUpdate:
     beq +
     inx                         ; the committed table holds g_c (v_lim > g_c)
 +   stx.w h_pf
+    txa
+    beq +
+    lda.w g_hold                ; counted for the tests: the vblank part wrote
+    cmp #HL+1                   ; a longer hold in a table that held g_c
+    bcc +
+    inc.w as_held
++
     ; ---- reach of the committed table: R = last seq starting before line RL.
     ; Its head slot (seq g_c) holds its header g_hold lines
     lda.w g_c

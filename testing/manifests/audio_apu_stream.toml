@@ -7,6 +7,8 @@
 #    frames depends on where the receiver's 50 Hz tick falls against the
 #    picture (any change in the code before the stream starts moves it), so
 #    the bound is loose: the bytes are the test;
+#  * the head hold stays off in NTSC (as_held, the module's count of commits
+#    whose head header was held longer, is 0);
 #  * APU RAM: the file's first bytes, the bytes at an entry boundary
 #    ($2000 + 189 * 42 = $3F02), its last bytes, and the byte after the end,
 #    which no entry may write (the last entry starts earlier instead).
@@ -16,6 +18,7 @@ frames = 300
 [asserts.values]
 stream_error  = { eq = 0, width = 2 }
 stream_frames = { ge = 1, le = 200, width = 2 }
+as_held       = { eq = 0, width = 2 }
 
 [asserts.blocks]
 head        = { space = "aram", offset = "2000", hex = "11365b80a5caef14395e83a8cdf2173c" }
