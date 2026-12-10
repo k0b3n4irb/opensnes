@@ -241,7 +241,11 @@ lint: lint-docs
 	@$(MAKE) lint-cproc-widths
 	@$(MAKE) lint-commits
 
-compiler: submodules verify-toolchain
+# The pins are checked after the submodules are updated, not beside them: as two
+# prerequisites they ran in parallel (-j), and the first build after a pin
+# change read the old checkout and stopped on a drift (2026-12-10).
+compiler: submodules
+	@python3 devtools/verify_toolchain.py
 	$(MAKE) -C $(COMPILER_PATH)
 	$(MAKE) -C $(COMPILER_PATH) install
 
