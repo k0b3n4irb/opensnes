@@ -530,12 +530,12 @@ ignores; nothing is lost.
 | Call | When | What |
 |---|---|---|
 | `apuStreamLoadReceiver()` | once, after boot | uploads the stock receiver to APU RAM `$0200` and starts it |
-| `apuStreamInit(&cfg)` | once | the three channels (1, 2, 3 by default; the number on the highest; 0 and 7 refused), the receiver's handshake |
+| `apuStreamInit(&cfg)` | once, from the main loop | the three channels (1, 2, 3 by default; the number on the highest; 0 and 7 refused), the receiver's handshake; switches the channels on, on an empty table |
 | `apuStreamPush(&entry, tick)` | any time, outside the NMI | queues an entry (64 at most); `tick` holds it until the receiver's tick count reaches it |
 | `apuStreamVblank()` | every frame, in the vblank: from the NMI callback, or first thing after `WaitForVBlank()` | reads the acknowledge, repoints `$43x2` |
 | `apuStreamUpdate()` | every frame, during the picture | marks entries done, builds the next table |
 | `apuStreamDone(ticket)`, `apuStreamPending()`, `apuStreamFree()`, `apuStreamTicks()`, `apuStreamBytes()`, `apuStreamGetStats()` | any time | the state |
-| `apuStreamStop()` | when the stream is over | switches the three channels off |
+| `apuStreamStop()` | when the stream is over, from the main loop | switches the three channels off (the receiver keeps ticking) |
 
 An entry is m rows (1 to 63) to one destination: 3m bytes stored in APU
 RAM as they are in ROM, plus a header record in the same ROM bank.
@@ -547,7 +547,7 @@ What it costs and gives, measured on luna with `devtools/apustreambench`
 (`make bench-apustream`):
 
 - **the vblank part ends by line 236** in NTSC (it starts at 233 after
-  `WaitForVBlank()`) and takes about 1 000 dots, 4 000 master cycles, three lines; the
+  `WaitForVBlank()`) and takes about 1 050 dots, 4 200 master cycles, three lines; the
   active part is a share of the frame that grows with the entries in the
   window;
 - **the bytes a frame** depend on where the receiver's timer tick falls

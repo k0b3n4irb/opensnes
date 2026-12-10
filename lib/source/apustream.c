@@ -13,8 +13,10 @@ u16 apuStreamLoadReceiver(void)
 {
     if (apuWaitBoot())
         return 1;
-    apuUpload(apustream_recv, APUSTREAM_RECEIVER_ADDR,
-              (u16)(apustream_recv_end - apustream_recv));
-    apuExecute(APUSTREAM_RECEIVER_ADDR);
+    if (apuUpload(apustream_recv, APUSTREAM_RECEIVER_ADDR,
+                  (u16)(apustream_recv_end - apustream_recv)))
+        return 2;
+    if (apuExecute(APUSTREAM_RECEIVER_ADDR))
+        return 4;
     return 0;
 }

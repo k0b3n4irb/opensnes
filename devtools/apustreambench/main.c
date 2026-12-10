@@ -9,6 +9,13 @@
  * What run.py reads: r_fin (frames to the last entry done), r_boot, r_done,
  * r_vmax / r_vdur / r_vdots (the vblank part's end line, lines and dots, worst
  * case), the module's counters, and the APU RAM.
+ *
+ * With STOP_AT, the stream is stopped at that frame (apuStreamStop() in the
+ * vblank) and, STOP_HDR 1, the current entry's header code is left on port 3
+ * (as HDMA leaves it when its last line was a header), STOP_HDR 2 another
+ * entry's; then r_tk0 / r_tk1 are the receiver's tick count read on its
+ * ports 2 and 122 frames later: a receiver whose tick goes on counts about
+ * 100 (NTSC) or 120 (PAL) between them.
  */
 #include <snes.h>
 #include <snes/apustream.h>
@@ -19,6 +26,7 @@ extern const u16 bench_thr[];
 
 u16 r_boot, r_fin, r_frames, r_done, r_vmax, r_v0, r_vdur, r_vdots, r_vcal;
 u16 r_pushed;
+u16 r_tk0, r_tk1;
 u16 tickets[NENT];
 u16 r_doneframe[NENT];      /* frame each entry was seen done: the order they opened in */
 ApuStreamStats r_stats;
@@ -59,6 +67,37 @@ static void note_done(void)
     }
     while (seen < r_pushed && r_doneframe[seen])
         seen++;
+}
+#endif
+
+#if STOP_AT
+/* the receiver's tick count, read on its ports ($F5/$F6), high byte checked twice */
+static u16 port_ticks(void)
+{
+    u8 hi, lo;
+    do {
+        hi = REG_APUIO2;
+        lo = REG_APUIO1;
+    } while (hi != REG_APUIO2);
+    return ((u16)hi << 8) | lo;
+}
+
+static void stop_and_count(void)
+{
+    u16 k;
+    u8 code;
+    apuStreamStop();
+    code = REG_APUIO3;                          /* the receiver's current entry code */
+    if (STOP_HDR == 1)
+        REG_APUIO3 = code;
+    else if (STOP_HDR == 2)
+        REG_APUIO3 = 0x80 | ((code + 2) & 0x3F);
+    for (k = 0; k < 2; k++)
+        WaitForVBlank();
+    r_tk0 = port_ticks();
+    for (k = 0; k < 120; k++)
+        WaitForVBlank();
+    r_tk1 = port_ticks();
 }
 #endif
 
@@ -113,6 +152,14 @@ int main(void)
     for (i = 0; i < 900; i++) {
         WaitForVBlank();
         r_frames++;
+#if STOP_AT
+        if (i == STOP_AT) {
+            stop_and_count();
+            r_done = 0xC0DE;
+            while (1)
+                WaitForVBlank();
+        }
+#endif
 #if LATE && !LATE_ACTIVE
         if (i % LATE)                           /* the vblank part missed (an NMI lag) */
             vblank_part();

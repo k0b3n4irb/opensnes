@@ -41,6 +41,12 @@ while (1) {
 }
 ```
 
+The destination must stay at `$0300` or above: below it are the receiver's
+direct page, the SPC700's own registers at `$00F0-$00FF` (a byte stored
+there would set a timer, the DSP address or a port), the stack page and the
+receiver's code at `$0200`. `opensnes-apustream` refuses a lower `aram`.
+`apuStreamInit()` and `apuStreamStop()` are main-thread calls.
+
 ## How fast
 
 The receiver of a real sound driver also does its own work on a timer
@@ -49,7 +55,7 @@ receiver; 0 in this example). While it ticks it hears nothing, and the
 rest of the entry in flight waits for the next frame. So the bytes a frame
 depend on where the tick falls against the picture: on luna, 365 to 590
 bytes a frame without tick work, less with it (`devtools/apustreambench`
-measures the grid). This example takes 41 frames in NTSC and 118 in PAL,
+measures the grid). This example takes 41 frames in NTSC and 115 in PAL,
 where its tick falls inside the picture.
 
 ## How to Build

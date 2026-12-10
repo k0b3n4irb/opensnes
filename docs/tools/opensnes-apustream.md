@@ -27,7 +27,7 @@ aram = "$2000"
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--aram ADDR` | `$1000` | APU RAM address of the file's first byte |
+| `--aram ADDR` | `$1000` | APU RAM address of the file's first byte; `$0300` or above (refused lower: the stock receiver's direct page and code, the SPC700's registers at `$00F0-$00FF`) |
 | `--ring BYTES` | 0 (no ring) | send the file into a ring of BYTES (a multiple of 3) at `--aram`: no entry crosses the ring's end, destinations wrap |
 | `--entry-bytes N` | 189 | bytes an entry, a multiple of 3 from 3 to 189 (63 rows) |
 | `--header-bytes N` | 4 | bytes a header record: 4 (destination, 2m, a pad byte) or 3 |

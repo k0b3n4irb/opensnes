@@ -455,6 +455,44 @@ apuStreamInit:
     sta.w cur_n
     sta.w as_on
     jsl apuStreamUpdate         ; the first B and F, from this empty state
+    ; ---- the channels on now, from the main thread, on an empty table: the
+    ; terminator of region 2, the one the state says is displayed (b0 = bend,
+    ; never written while displayed). The first commit repoints them; the
+    ; vblank part never touches HDMAEN nor hdma_enabled_state.
+    sep #$20
+    .ACCU 8
+    lda #0
+    sta.w as_t1+2*TB
+    sta.w as_t2+2*TB
+    sta.w as_t3+2*TB
+    rep #$20
+    .ACCU 16
+    lda #(as_t1 & $FFFF)+2*TB
+    ldx.w co_p
+    sta.l $004302,x
+    lda #(as_t2 & $FFFF)+2*TB
+    ldx.w co_s
+    sta.l $004302,x
+    lda #(as_t3 & $FFFF)+2*TB
+    ldx.w co_n
+    sta.l $004302,x
+    sep #$20
+    .ACCU 8
+    ; ...in a vblank, so that HDMA initialises them at the top of the next
+    ; frame: switched on in the picture, a channel runs from whatever its
+    ; registers held (seen on luna: in NTSC the stream never started)
+-   lda.l $004212               ; out of a vblank we may be at the end of
+    bmi -
+-   lda.l $004212               ; then the next one begins
+    bpl -
+    lda.l hdma_enabled_state    ; as hdmaEnableMask() does it, from the main thread
+    ora.w as_mask
+    sta.l hdma_enabled_state
+    sta.l $00420C
+    rep #$20
+    .ACCU 16
+    lda #1
+    sta.w as_hen
     lda #0
 @ret:
     rep #$30
@@ -527,12 +565,22 @@ apuStreamVblank:
 +   sty v_bb
     sec
     sbc.w b0,y
-    sta v_tmp
-    asl a
-    adc v_tmp                   ; C = 0 (n small)
+    sta v_tmp                   ; the slot: 0 .. bend - b0 (bend: the terminator,
+    lda.w bend,y                ; an empty table); anything else is a state the
+    sec                         ; design rules out, and committing it would point
+    sbc.w b0,y                  ; HDMA outside the region: commit nothing
+    cmp v_tmp
+    bcs +
+    jmp @abort
++   lda v_tmp
+    asl a                       ; C = 0 (n <= 62)
+    adc v_tmp
     asl a                       ; 6n
     adc.w bbase,y
     sta v_o
+    sei                         ; from V read to the last $43x2/$43x7 write: an
+                                ; IRQ here could push the writes past V = 0
+                                ; (the plp of @ret gives I back)
     AS_READ_V                   ; commit inside the vblank only
     cmp #225
     bcc @abj
@@ -595,17 +643,6 @@ apuStreamVblank:
     sta.w a_cpl
     sty.w g_cb                  ; the two other regions are free for the next B and F
     stz.w g_ready               ; = committed: the active part builds the next B and F
-    lda.w as_hen                ; the first commit switches the channels on: they
-    bne @ret                    ; start at the next frame, from these tables
-    inc.w as_hen
-    sep #$20
-    .ACCU 8
-    lda.l hdma_enabled_state
-    ora.w as_mask
-    sta.l hdma_enabled_state
-    sta.l $00420C
-    rep #$20
-    .ACCU 16
     bra @ret
 @bad:
     inc.w as_bad
@@ -1353,7 +1390,9 @@ apuStreamGetStats:
     rtl
 
 ;------------------------------------------------------------------------------
-; void apuStreamStop(void): the three channels off; the stream ends
+; void apuStreamStop(void): the three channels off; the stream ends. From the
+; main thread only: it updates hdma_enabled_state as hdmaDisableMask() does,
+; and an NMI that did it between such a read and write would be undone
 ;------------------------------------------------------------------------------
 apuStreamStop:
     AS_ENTER

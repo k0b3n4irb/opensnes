@@ -40,8 +40,14 @@
 ;   CPU:      TICK_WORK on ports 1/2, then 1 on port 0 (starts the timer)
 ;   receiver: $5A on port 1;  CPU: 2 on port 0;  receiver: 0 on ports 1/2
 ;
-; APU RAM used: code at $0200 (see the size printed by the lib build),
-; direct page $02-$0D, the stack at $01EF down. Destinations must avoid them.
+; APU RAM used: code at $0200 (225 bytes), direct page $02-$0F; no call nor
+; push, so no stack use beyond what the IPL left. With the SPC700's registers
+; at $00F0-$00FF, destinations must stay at $0300 and above (the tool,
+; opensnes-apustream, refuses lower ones).
+;
+; Every way out of hdr goes through tchk, the timer read: a header code can
+; stay on $F7 for a whole vblank (a table's last line) or for good (a stream
+; stopped on one), and the tick must not wait for it.
 ;==============================================================================
 
 .include "memmap_spc700.inc"
@@ -103,9 +109,10 @@ wait:
     beq row
     mov a, $F7
     bmi hdr
-    mov a, $FD
-    bne tick
-    jmp !wait
+tchk:                       ; every way out of hdr comes through here: a
+    mov a, $FD              ; header code that stays on $F7 (the last line of
+    bne tick                ; a frame, a stream stopped on one) must not
+    jmp !wait               ; stop the tick
 row:
     mov a, $F4
 O1a: mov !$0000+x, a
@@ -146,7 +153,7 @@ hdr:                        ; a = code >= $80
     mov a, x                ; header of the current entry: re-arm where we are
     lsr a
     mov y, a
-    jmp !wait
+    jmp !tchk
 hnot:
     cbne NC, hoff
     cmp x, M2               ; the current entry is complete?
@@ -181,8 +188,10 @@ hnot:
     mov [LOGP]+y, a         ; tick of each entry opened, in order (16 cycles;
     incw LOGP               ; 40 made the receiver miss row 0)
 .ENDIF
-    jmp !wait
+    jmp !tchk               ; measured: straight to wait instead loses 20 %
+                            ; (the next pass meets the header still there and
+                            ; spends the re-arm while row 0 goes by)
 hoff:
     mov y, #OFF
-    jmp !wait
+    jmp !tchk
 recv_end:

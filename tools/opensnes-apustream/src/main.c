@@ -31,6 +31,10 @@
 
 #define PART_BYTES 32768L
 #define ROWS_MAX   63
+/* First APU RAM byte a stream may write: below it the stock receiver's direct
+ * page ($0002-$000F), the SPC700 registers ($00F0-$00FF), the stack page and
+ * its code at $0200 (225 bytes, lib/source/apustream_recv.spc700.asm). */
+#define ARAM_FREE  0x0300
 
 typedef struct {
     long src;          /* offset in the input */
@@ -100,6 +104,12 @@ static int make_plan(cli_ctx *ctx, const char *in, long len, plan *p)
         }
     }
     long span = p->ring ? p->ring : len;
+    if (p->aram < ARAM_FREE) {
+        cli_error(ctx, in, "$%04lX: APU RAM $0000-$%04X is the stock receiver's (direct page, the SPC700 "
+                  "registers $00F0-$00FF, stack, code at $0200): start at $%04X or above",
+                  p->aram, ARAM_FREE - 1, ARAM_FREE);
+        return CLI_REFUSED;
+    }
     if (p->aram + span > 0x10000) {
         cli_error(ctx, in, "$%04lX + %ld bytes passes the end of APU RAM ($10000)", p->aram, span);
         return CLI_REFUSED;

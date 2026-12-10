@@ -770,11 +770,13 @@ bench-slots:
 
 # The apustream module on a generated stream, on luna: bytes a frame, the
 # vblank part's end line and length, APU RAM against the stream, over tick
-# work, late frames and regions; then the tick guard. A report, no gate.
+# work, late frames and regions; then the tick guard (a report, no gate);
+# then a stream stopped on a header, whose tick must go on (exit 1 if not).
 bench-apustream: lib
 	@scripts/install-luna.sh
 	@python3 devtools/apustreambench/run.py sweep
 	@python3 devtools/apustreambench/run.py guard
+	@python3 devtools/apustreambench/run.py stop
 
 # What C costs against assembly written by hand, routine by routine, on luna
 # (devtools/gapbench/README.md). `make tests` runs it with --check.

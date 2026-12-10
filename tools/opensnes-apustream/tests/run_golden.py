@@ -142,6 +142,8 @@ for label, args, data, needle in [
     ("ring with 601 bytes", ["--ring", "300"], pattern(601), "multiple of 3"),
     ("past $FFFF", ["--aram", "$F000"], pattern(5000), "end of APU RAM"),
     ("--aram 12x", ["--aram", "12x"], pattern(600), "a number is expected"),
+    ("over the receiver ($0280)", ["--aram", "$0280"], pattern(600), "stock receiver"),
+    ("over the SPC700 registers ($00F0)", ["--aram", "$00F0"], pattern(30), "$00F0-$00FF"),
 ]:
     g.expect_refused(label, ["pack", "s.bin", *args], write={"s.bin": data}, needles=[needle],
                      nothing_written=["s.aps", "s.inc", "s_data.as"])

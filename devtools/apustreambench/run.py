@@ -15,6 +15,9 @@ counters. With the guard, the receiver is built with its log
     python3 devtools/apustreambench/run.py sweep     # deafness x late x region (30 runs)
     python3 devtools/apustreambench/run.py guard     # the tick guard (8 runs)
     python3 devtools/apustreambench/run.py phase     # the tick phase grid (PH)
+    python3 devtools/apustreambench/run.py stop      # stopped mid-stream, a header left on
+                                                     # port 3: the tick goes on (exit 1 if not)
+    ... stop --receiver old_recv.spc700.asm          # the same against another receiver source
     python3 devtools/apustreambench/run.py one --deaf 286 --region pal [--late 2] [--ph 900] ...
 
     ... one --define APUSTREAM_SEQ0=32640   # the module from its source with a .DEFINE
@@ -93,9 +96,9 @@ def gen(work: Path, seed: int, guard: int, nbanks: int, hdr3: bool) -> int:
     return len(lens)
 
 
-def build_receiver(work: Path, defines: list[str]) -> None:
+def build_receiver(work: Path, defines: list[str], source: str = "") -> None:
     """The receiver from its source, with the bench's defines (the log)."""
-    src = REPO / "lib" / "source" / "apustream_recv.spc700.asm"
+    src = Path(source) if source else REPO / "lib" / "source" / "apustream_recv.spc700.asm"
     dflags = sum((["-D", x] for x in defines), [])
     subprocess.run([str(REPO / "bin" / "wla-spc700"), "-I", str(REPO / "templates"), *dflags,
                     "-o", str(work / "recv.o"), str(src)], check=True, capture_output=True)
@@ -116,23 +119,25 @@ def run(cfg: dict) -> dict:
     log = cfg["guard"] != 0 and not os.environ.get("APUSTREAMBENCH_NOLOG")
     (work / "scenario.h").write_text(
         f"#define TICK_WORK {cfg['deaf']}\n#define LATE {cfg['late']}\n#define LATE_ACTIVE {cfg['late_active']}\n"
-        f"#define PH {cfg['ph']}\n#define NENT {nent}\n#define GUARD_LOG {int(log)}\n")
+        f"#define PH {cfg['ph']}\n#define NENT {nent}\n#define GUARD_LOG {int(log)}\n"
+        f"#define STOP_AT {cfg['stop']}\n#define STOP_HDR {cfg['stop_hdr']}\n")
     mod = [f".DEFINE {d.replace('=', ' ', 1)}" for d in cfg["defs"].split(",") if d]
     make = ["make", "-s", f"OPENSNES={REPO}"]
-    if mod or log:
+    if mod or log or cfg["receiver"]:
         src = (REPO / "lib" / "source" / "apustream.asm").read_text()
         # the project's build wraps its own memory map around every .asm
         i, j = src.index(".ifdef SA1"), src.index(".endif\n.endif\n") + len(".endif\n.endif\n")
         src = src[:i] + src[j:]
         (work / "apustream_mod.asm").write_text("\n".join(mod) + "\n" + src)
         shutil.copy(REPO / "lib" / "source" / "apustream.c", work / "apustream_mod_c.c")
-        build_receiver(work, ["APUSTREAM_LOG"] if log else [])
+        build_receiver(work, ["APUSTREAM_LOG"] if log else [], cfg["receiver"])
         make.append("MODSRC=1")
     p = subprocess.run(make, cwd=work, capture_output=True, text=True)
     if p.returncode != 0:
         return {"cfg": cfg, "error": (p.stdout + p.stderr)[-2000:]}
     peeks = ["r_fin:2", "r_boot:2", "r_done:2", "r_vmax:2", "r_v0:2", "r_vdur:2", "r_vdots:2",
-             "r_stats:8", "r_vcal:2"] + ([f"r_doneframe:#{2 * nent}"] if log else [])
+             "r_stats:8", "r_vcal:2"] + ([f"r_doneframe:#{2 * nent}"] if log else []) \
+        + (["r_tk0:2", "r_tk1:2"] if cfg["stop"] else [])
     cmd = [find_luna(), "state", str(work / "apustreambench.sfc"), "--force-region", cfg["region"],
            "--until-frame", str(FRAMES), "--no-render"]
     for pk in peeks:
@@ -155,6 +160,11 @@ def run(cfg: dict) -> dict:
            "diff": sum(x != y for x, y in zip(got, e)), "boot": boot, "done": done, "vmax": vmax,
            "v0max": v0, "vlines": vdur, "vdots": vdots, "vcal": vcal, "commits": commits, "bad": bad,
            "aborts": aborts, "empty": empty, "total": len(e)}
+    if cfg["stop"]:
+        # ticks counted on the receiver's ports over the 120 frames after the stop
+        ticks = (w(vals[-1]) - w(vals[-2])) & 0xFFFF
+        expect = 120 * 50 // (50 if cfg["region"] == "pal" else 60)
+        res.update(ticks_after_stop=ticks, ticks_expected=expect, ticks_ok=ticks >= expect * 9 // 10)
     if log:
         # entries open in seq order, which is the order they are seen done (by
         # frame; within a frame, one table, one bank: push order)
@@ -183,19 +193,29 @@ def line(r: dict) -> str:
     s = (f"{head} frames={r['frames']} B/frame={r['bpf']} data_ok={r['data_ok']} diff={r['diff']} "
          f"boot={r['boot']} done={r['done']:#x} bad={r['bad']} abort={r['aborts']} vmax={r['vmax']} "
          f"v0max={r['v0max']} vlines={r['vlines']} vdots={r['vdots']} vcal={r['vcal']} commits={r['commits']} empty={r['empty']}")
+    if "ticks_ok" in r:
+        s = (f"{head} stop_at={c['stop']} stop_hdr={c['stop_hdr']}"
+             + (f" receiver={c['receiver']}" if c["receiver"] else "")
+             + f" ticks_after_stop={r['ticks_after_stop']} (expected ~{r['ticks_expected']}) ticks_ok={r['ticks_ok']}")
     if "early" in r:
         s += f" opened={r['opened']} lateness_max_ticks={r['lateness_max']} early={r['early']}"
     return s
 
 
 def base(**kw) -> dict:
-    cfg = dict(region="ntsc", deaf=286, late=0, guard=0, seed=1, banks=2, ph=0, hdr3=0, defs="", late_active=0)
+    cfg = dict(region="ntsc", deaf=286, late=0, guard=0, seed=1, banks=2, ph=0, hdr3=0, defs="", late_active=0,
+               stop=0, stop_hdr=0, receiver="")
     cfg.update(kw)
     return cfg
 
 
 def grid(name: str, a) -> list[dict]:
-    extra = dict(hdr3=a.hdr3, defs=",".join(a.define), late_active=a.late_active)
+    extra = dict(hdr3=a.hdr3, defs=",".join(a.define), late_active=a.late_active, receiver=a.receiver)
+    if name == "stop":
+        # stopped mid-stream, then nothing / the current header / another
+        # header left on port 3: the tick must go on in every case
+        return [base(region=r, stop=s, stop_hdr=h, **extra) for r in ("ntsc", "pal")
+                for h in (0, 1, 2) for s in (10, 23)]
     if name == "sweep":
         return [base(region=r, deaf=d, late=lt, **extra) for r in ("ntsc", "pal")
                 for d in (1, 100, 286, 400, 700) for lt in (0, 2, 5)]
@@ -207,12 +227,12 @@ def grid(name: str, a) -> list[dict]:
         return [base(region=r, deaf=d, late=lt, ph=ph, **extra) for r, d, lt in rows
                 for ph in (0, 300, 900, 1500)]
     return [base(region=a.region, deaf=a.deaf, late=a.late, guard=a.guard, seed=a.seed, banks=a.banks,
-                 ph=a.ph, **extra)]
+                 ph=a.ph, stop=a.stop, stop_hdr=a.stop_hdr, **extra)]
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("grid", choices=["sweep", "guard", "phase", "one"])
+    ap.add_argument("grid", choices=["sweep", "guard", "phase", "stop", "one"])
     ap.add_argument("--region", default="ntsc")
     ap.add_argument("--deaf", type=int, default=286)
     ap.add_argument("--late", type=int, default=0)
@@ -226,6 +246,12 @@ def main() -> int:
     ap.add_argument("--define", action="append", default=[], metavar="NAME=VALUE",
                     help="build the module from its source with this .DEFINE (APUSTREAM_SEQ0=$7F00, "
                          "APUSTREAM_QN=128, APUSTREAM_GAP=1 ...); repeatable")
+    ap.add_argument("--stop", type=int, default=0,
+                    help="stop the stream at this frame and count the receiver's ticks after it")
+    ap.add_argument("--stop-hdr", type=int, default=0,
+                    help="after the stop, leave on port 3: 0 nothing, 1 the current header, 2 another header")
+    ap.add_argument("--receiver", default="",
+                    help="build the receiver from this source instead of the library's (an older one, a fault)")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
     ap.add_argument("--json", help="write the results here too")
     a = ap.parse_args()
@@ -236,7 +262,8 @@ def main() -> int:
         print(line(r))
     if a.json:
         Path(a.json).write_text(json.dumps(results, indent=1))
-    return 0 if all("error" not in r for r in results) else 1
+    # a report, except for the stop grid: a tick that stops after the stream is a fault
+    return 0 if all("error" not in r and r.get("ticks_ok", True) for r in results) else 1
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
 #
 # What this pins (read from `luna state --until-frame 300` on this ROM, PAL):
 #  * the receiver loaded and the handshake answered (stream_error 0);
-#  * every entry acknowledged: stream_frames was 118 on 2026-12-10 (the tick falls inside the
+#  * every entry acknowledged: stream_frames was 115 on 2026-12-10 (the tick falls inside the
 #    picture at this phase). How many
 #    frames depends on where the receiver's 50 Hz tick falls against the
 #    picture (any change in the code before the stream starts moves it), so

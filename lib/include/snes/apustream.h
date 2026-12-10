@@ -19,7 +19,7 @@
  * | Call | When | Cost |
  * |---|---|---|
  * | apuStreamLoadReceiver() | once, at boot (blocks on the IPL) | the upload |
- * | apuStreamInit() | once, after the receiver runs | handshake |
+ * | apuStreamInit() | once, after the receiver runs, main thread | handshake, channels on |
  * | apuStreamPush() | any time in the main loop | a few hundred cycles |
  * | apuStreamVblank() | every frame, in the vblank: from an nmiSet() callback, or right after WaitForVBlank() | ~3 lines |
  * | apuStreamUpdate() | every frame, during the picture, after apuStreamVblank() | 10-30 lines |
@@ -79,9 +79,15 @@
  *
  * @warning While the stream runs, the APU ports $2140-$2143 belong to it:
  *   no apuUpload(), no other driver command. HDMA channels 0 and 7 are
- *   refused (the NMI's DMA uses them). The receiver's code and direct page
- *   ($0002-$000D, $0100-$01EF stack, $0200-$02FF code) must not be a
- *   destination. Tested on luna only, not on a console.
+ *   refused (the NMI's DMA uses them). APU RAM $0000-$02FF must not be a
+ *   destination: the receiver's direct page ($0002-$000F), the SPC700's
+ *   registers ($00F0-$00FF: a byte stored there sets a timer, the DSP
+ *   address, the ports...), the stack page and the receiver's code ($0200,
+ *   225 bytes). Neither this module nor the receiver checks it;
+ *   opensnes-apustream refuses such an --aram. apuStreamInit() and
+ *   apuStreamStop() write hdma_enabled_state: call them from the main
+ *   thread, never from an nmiSet() callback (as hdmaEnableMask()).
+ *   Tested on luna only, not on a console.
  *
  * @author OpenSNES Team
  * @copyright MIT License
@@ -142,15 +148,20 @@ typedef struct ApuStreamStats {
  * Waits for the IPL ROM (apuWaitBoot), uploads, executes. Call once after
  * reset, instead of loading another APU program.
  *
- * @return 0, or 1 when the IPL did not answer
+ * @return 0; 1 the IPL did not answer (apuWaitBoot()); 2 a byte of the
+ *         upload was not acknowledged (apuUpload()); 4 the IPL did not
+ *         acknowledge the jump (apuExecute()). Not 0: do not call
+ *         apuStreamInit().
  */
 u16 apuStreamLoadReceiver(void);
 
 /**
  * @brief Handshake with the receiver, set up the channels, build the first table
  *
- * The channels are switched on by the first apuStreamVblank(), so that they
- * start at the top of a frame.
+ * From the main thread. On success it points the three channels at an
+ * empty table and switches them on (HDMAEN and hdma_enabled_state, as
+ * hdmaEnableMask() does); the first apuStreamVblank() points them at the
+ * stream. The vblank part never writes HDMAEN.
  *
  * @param config the channels and the stock receiver's tick work
  * @return 0; 1 channels refused; 2, 4 or 8 the receiver did not answer
@@ -174,7 +185,9 @@ u16 apuStreamPush(const ApuStreamEntry *entry, u16 tick);
  *
  * In the vblank, every frame: from an nmiSet() callback or right after
  * WaitForVBlank(). Reads $2140/$2143, the V counter (through $2137) and
- * writes $43x2 and $43x7 of the channels. About 3 lines.
+ * writes $43x2 and $43x7 of the channels, IRQs masked from the V read to
+ * the last write. Commits nothing (counted as an abort) when V has left the
+ * vblank or the acknowledged slot is outside its table. About 3 lines.
  */
 void apuStreamVblank(void);
 
@@ -215,7 +228,11 @@ void apuStreamGetStats(ApuStreamStats *out);
 /**
  * @brief Switch the three channels off; the stream ends
  *
- * Call it in the vblank. The receiver keeps running and listening: write
+ * From the main thread, never from an nmiSet() callback: it clears its
+ * bits of hdma_enabled_state as hdmaDisableMask() does, and an NMI doing
+ * that between such a read and its write would be undone. Best right after
+ * WaitForVBlank(), between two frames. The receiver keeps running and
+ * listening (its tick goes on, whatever the ports last held): write
  * nothing to the ports it could take for a row before replacing it.
  * Restarting needs a new receiver (apuStreamLoadReceiver() after apuReset()
  * by a driver that supports it, or a reset).
