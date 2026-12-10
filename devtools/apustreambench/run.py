@@ -32,6 +32,7 @@ the tick's phase (PH) as much as on anything else: compare over phases.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import concurrent.futures as cf
 import json
 import os
@@ -96,19 +97,31 @@ def gen(work: Path, seed: int, guard: int, nbanks: int, hdr3: bool) -> int:
     return len(lens)
 
 
-def build_receiver(work: Path, defines: list[str], source: str = "") -> None:
-    """The receiver from its source, with the bench's defines (the log)."""
-    src = Path(source) if source else REPO / "lib" / "source" / "apustream_recv.spc700.asm"
+def build_receiver(work: Path, defines: list[str], source: str = "") -> str:
+    """The receiver from its source, with the bench's defines (the log); "" or the error.
+
+    Built in the work folder with relative names, so the link file holds a short
+    line whatever the folder's path."""
+    src = Path(source).resolve() if source else REPO / "lib" / "source" / "apustream_recv.spc700.asm"
+    if not src.is_file():
+        return f"receiver {src}: no such file"
     dflags = sum((["-D", x] for x in defines), [])
-    subprocess.run([str(REPO / "bin" / "wla-spc700"), "-I", str(REPO / "templates"), *dflags,
-                    "-o", str(work / "recv.o"), str(src)], check=True, capture_output=True)
-    (work / "recv.link").write_text(f"[objects]\n{work / 'recv.o'}\n")
-    subprocess.run([str(REPO / "bin" / "wlalink"), "-b", str(work / "recv.link"),
-                    str(work / "apustream_recv.spc700.bin")], check=True, capture_output=True)
+    (work / "recv.link").write_text("[objects]\nrecv.o\n")
+    for cmd in ([str(REPO / "bin" / "wla-spc700"), "-I", str(REPO / "templates"), *dflags,
+                 "-o", "recv.o", str(src)],
+                [str(REPO / "bin" / "wlalink"), "-b", "recv.link", "apustream_recv.spc700.bin"]):
+        p = subprocess.run(cmd, cwd=work, capture_output=True, text=True)
+        if p.returncode != 0:
+            out = (p.stdout + p.stderr).strip()[-1500:]
+            return f"receiver {src}: {Path(cmd[0]).name} rc {p.returncode}: {out}"
+    return ""
 
 
 def run(cfg: dict) -> dict:
     name = "".join(ch if ch.isalnum() else "_" for ch in "_".join(f"{k}{v}" for k, v in sorted(cfg.items())))
+    if len(name) > 100:
+        # a receiver path or long defines: keep the folder name short, unique by a hash
+        name = name[:80] + "_" + hashlib.sha1(name.encode()).hexdigest()[:12]
     work = WORK / name
     if work.exists():
         shutil.rmtree(work)
@@ -130,7 +143,9 @@ def run(cfg: dict) -> dict:
         src = src[:i] + src[j:]
         (work / "apustream_mod.asm").write_text("\n".join(mod) + "\n" + src)
         shutil.copy(REPO / "lib" / "source" / "apustream.c", work / "apustream_mod_c.c")
-        build_receiver(work, ["APUSTREAM_LOG"] if log else [], cfg["receiver"])
+        err = build_receiver(work, ["APUSTREAM_LOG"] if log else [], cfg["receiver"])
+        if err:
+            return {"cfg": cfg, "error": err}
         make.append("MODSRC=1")
     p = subprocess.run(make, cwd=work, capture_output=True, text=True)
     if p.returncode != 0:
