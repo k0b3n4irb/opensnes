@@ -24,6 +24,9 @@ counters. With the guard, the receiver is built with its log
                                             # (seqs cross the rebase at $8000; APUSTREAM_QN=256 ...)
     ... sweep --late-active 1                # a late frame skips the active part instead
     ... sweep --hdr3 1                       # 3-byte header records
+    ... one --region pal --ph 2100 --perframe 400
+                                            # each picture's rows and tick line (frames
+                                            # with no row: the receiver deaf all picture)
 
 A report, no gate. The grids are the ones of the probe the module comes
 from, line for line, so the two can be compared. The throughput depends on
@@ -133,7 +136,7 @@ def run(cfg: dict) -> dict:
     (work / "scenario.h").write_text(
         f"#define TICK_WORK {cfg['deaf']}\n#define LATE {cfg['late']}\n#define LATE_ACTIVE {cfg['late_active']}\n"
         f"#define PH {cfg['ph']}\n#define NENT {nent}\n#define GUARD_LOG {int(log)}\n"
-        f"#define STOP_AT {cfg['stop']}\n#define STOP_HDR {cfg['stop_hdr']}\n")
+        f"#define STOP_AT {cfg['stop']}\n#define STOP_HDR {cfg['stop_hdr']}\n#define PERFRAME {cfg['perframe']}\n")
     mod = [f".DEFINE {d.replace('=', ' ', 1)}" for d in cfg["defs"].split(",") if d]
     make = ["make", "-s", f"OPENSNES={REPO}"]
     if mod or log or cfg["receiver"]:
@@ -152,7 +155,8 @@ def run(cfg: dict) -> dict:
         return {"cfg": cfg, "error": (p.stdout + p.stderr)[-2000:]}
     peeks = ["r_fin:2", "r_boot:2", "r_done:2", "r_vmax:2", "r_v0:2", "r_vdur:2", "r_vdots:2",
              "r_stats:8", "r_vcal:2"] + ([f"r_doneframe:#{2 * nent}"] if log else []) \
-        + (["r_tk0:2", "r_tk1:2"] if cfg["stop"] else [])
+        + (["r_tk0:2", "r_tk1:2"] if cfg["stop"] else []) \
+        + ([f"r_pf_code:#{pf}", f"r_pf_rows:#{pf}", f"r_pf_tick:#{pf}", f"r_pf_tline:#{pf}", f"r_pf_from:#{pf}"] if (pf := cfg["perframe"]) else [])
     cmd = [find_luna(), "state", str(work / "apustreambench.sfc"), "--force-region", cfg["region"],
            "--until-frame", str(FRAMES), "--no-render"]
     for pk in peeks:
@@ -194,9 +198,32 @@ def run(cfg: dict) -> dict:
             else:
                 late.append(x)
         res.update(lateness_max=max(late, default=0), early=early, opened=f"{len(order)}/{nent}")
+    if cfg["perframe"]:
+        res["perframe"] = per_frame(work, vals[-5:], cfg["perframe"])
     if not os.environ.get("APUSTREAMBENCH_KEEP"):
         shutil.rmtree(work, ignore_errors=True)
     return res
+
+
+def per_frame(work: Path, v: list[bytes], n: int) -> list[list[int]]:
+    """[frame, rows the picture carried, ticks in it, tick line, watched from] for the first n frames.
+
+    From the receiver's ports read at each vblank's start: the current entry's
+    code ($80 | tag, entry k has tag k + 1, the virtual entry 0 tag 0) and
+    rows, so the rows done so far are the rows of the entries before plus those."""
+    m = [n_ // 3 for n_ in json.loads((work / "entries.json").read_text())["lens"]]
+    code, rows, tick, tline, tfrom = v
+    out, k, prev_total, prev_tick = [], -1, 0, None
+    for f in range(n):
+        tag = code[f] & 0x3F
+        while ((k + 1) & 0x3F) != tag and k + 1 < len(m):
+            k += 1
+        total = sum(m[:k]) + rows[f] if k >= 0 else 0
+        dt = (tick[f] - prev_tick) & 255 if prev_tick is not None else 0
+        # the tick line was watched during picture f + 1 (the frame after this read)
+        out.append([f + 1, total - prev_total, dt, tline[f - 1] if f else 255, tfrom[f - 1] if f else 0])
+        prev_total, prev_tick = total, tick[f]
+    return out
 
 
 def line(r: dict) -> str:
@@ -212,6 +239,15 @@ def line(r: dict) -> str:
         s = (f"{head} stop_at={c['stop']} stop_hdr={c['stop_hdr']}"
              + (f" receiver={c['receiver']}" if c["receiver"] else "")
              + f" ticks_after_stop={r['ticks_after_stop']} (expected ~{r['ticks_expected']}) ticks_ok={r['ticks_ok']}")
+    if "perframe" in r:
+        pf = [x for x in r["perframe"] if x[0] <= r["frames"]]
+        lost = streak = longest = 0
+        for x in pf[1:]:                        # picture 1 precedes the stream
+            streak = streak + 1 if x[1] <= 0 else 0
+            lost += x[1] <= 0
+            longest = max(longest, streak)
+        s += (f"\n  perframe: {len(pf)} frames, {lost} with no row ({longest} in a row); rows/frame: "
+              + " ".join(str(x[1]) for x in pf))
     if "early" in r:
         s += f" opened={r['opened']} lateness_max_ticks={r['lateness_max']} early={r['early']}"
     return s
@@ -219,13 +255,14 @@ def line(r: dict) -> str:
 
 def base(**kw) -> dict:
     cfg = dict(region="ntsc", deaf=286, late=0, guard=0, seed=1, banks=2, ph=0, hdr3=0, defs="", late_active=0,
-               stop=0, stop_hdr=0, receiver="")
+               stop=0, stop_hdr=0, receiver="", perframe=0)
     cfg.update(kw)
     return cfg
 
 
 def grid(name: str, a) -> list[dict]:
-    extra = dict(hdr3=a.hdr3, defs=",".join(a.define), late_active=a.late_active, receiver=a.receiver)
+    extra = dict(hdr3=a.hdr3, defs=",".join(a.define), late_active=a.late_active, receiver=a.receiver,
+                 perframe=a.perframe)
     if name == "stop":
         # stopped mid-stream, then nothing / the current header / another
         # header left on port 3: the tick must go on in every case
@@ -267,6 +304,9 @@ def main() -> int:
                     help="after the stop, leave on port 3: 0 nothing, 1 the current header, 2 another header")
     ap.add_argument("--receiver", default="",
                     help="build the receiver from this source instead of the library's (an older one, a fault)")
+    ap.add_argument("--perframe", type=int, default=0, metavar="N",
+                    help="record the receiver's ports at each vblank for the first N frames (<= 400): "
+                         "the rows each picture carried")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
     ap.add_argument("--json", help="write the results here too")
     a = ap.parse_args()

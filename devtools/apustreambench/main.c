@@ -16,6 +16,11 @@
  * entry's; then r_tk0 / r_tk1 are the receiver's tick count read on its
  * ports 2 and 122 frames later: a receiver whose tick goes on counts about
  * 100 (NTSC) or 120 (PAL) between them.
+ *
+ * With PERFRAME, the first PERFRAME frames are recorded: the receiver's ports
+ * at each vblank (r_pf_*: what the picture carried) and the line where its
+ * tick count changed during the next picture (watched from the end of the
+ * frame's work to line 220).
  */
 #include <snes.h>
 #include <snes/apustream.h>
@@ -29,12 +34,42 @@ u16 r_pushed;
 u16 r_tk0, r_tk1;
 u16 tickets[NENT];
 u16 r_doneframe[NENT];      /* frame each entry was seen done: the order they opened in */
+#if PERFRAME
+/* PERFRAME frames at the start of each vblank: the receiver's code ($2143)
+ * and rows ($2140) of the current entry, and its tick count's low byte
+ * ($2141): what the picture just gone carried */
+u8 r_pf_code[PERFRAME], r_pf_rows[PERFRAME], r_pf_tick[PERFRAME];
+/* and the line where the tick count changed during the picture, watched from
+ * the end of the frame's work (r_pf_from) to line 220; 255: not seen there */
+u8 r_pf_tline[PERFRAME], r_pf_from[PERFRAME];
+static u16 vh_v, vh_h;
+static void read_vh(void);
+
+static void watch_tick(void)
+{
+    u8 t0;
+    u16 f = r_frames - 1;
+    t0 = REG_APUIO1;
+    read_vh();
+    r_pf_from[f] = (u8)vh_v;
+    r_pf_tline[f] = 255;
+    while (vh_v < 220) {
+        if (REG_APUIO1 != t0) {
+            r_pf_tline[f] = (u8)vh_v;
+            break;
+        }
+        read_vh();
+    }
+}
+#endif
 ApuStreamStats r_stats;
 
 static const ApuStreamConfig cfg = { 1, 2, 3, 0, TICK_WORK };
 
 /* V and H counters, latched together */
+#if !PERFRAME
 static u16 vh_v, vh_h;
+#endif
 static void read_vh(void)
 {
     u16 v, h;
@@ -151,6 +186,17 @@ int main(void)
     refill();
     for (i = 0; i < 900; i++) {
         WaitForVBlank();
+#if PERFRAME
+        if (r_frames < PERFRAME) {
+            u8 c;
+            do {
+                c = REG_APUIO3;
+                r_pf_rows[r_frames] = REG_APUIO0;
+            } while (c != REG_APUIO3);
+            r_pf_code[r_frames] = c;
+            r_pf_tick[r_frames] = REG_APUIO1;
+        }
+#endif
         r_frames++;
 #if STOP_AT
         if (i == STOP_AT) {
@@ -176,6 +222,10 @@ int main(void)
         note_done();
 #endif
         refill();
+#if PERFRAME
+        if (r_frames <= PERFRAME)
+            watch_tick();
+#endif
         if (!r_fin && r_pushed == NENT && !apuStreamPending())
             r_fin = r_frames;
     }
