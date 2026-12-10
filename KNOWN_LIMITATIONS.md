@@ -268,7 +268,14 @@ the only program on the SPC700 unless a driver embeds it. The bytes a
 frame depend on where the receiver's 50 Hz tick falls against the
 picture, for the whole run: from 146 to 590 bytes a frame in PAL for the
 same stream on luna, depending only on when the receiver started
-(`docs/tutorials/audio_samples.md`). Nothing checks a destination: an entry
+(`docs/tutorials/audio_samples.md`). In PAL the slow figures are a run of
+frames that carry nothing at all: when the tick's busy time covers the
+first line of the picture, the receiver misses the header there and waits
+the whole picture, and a 50 Hz tick against a 50.007 Hz frame moves about
+a third of a line a frame on luna, so the run lasts up to 300 frames (6 s)
+with a tick work of 700. How long it lasts on a console depends on its APU
+clock, which was not measured (`devtools/apustreambench`, `--perframe`).
+Nothing checks a destination: an entry
 written below `$0300` lands on the receiver itself or on the SPC700's
 registers (`$00F0-$00FF`). `apuStreamInit()` and `apuStreamStop()` update
 `hdma_enabled_state` the way `hdmaEnableMask()` does, so like it they belong
