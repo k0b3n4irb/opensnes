@@ -1,0 +1,4 @@
+tool = "opensnes-apustream"
+
+[pack]
+aram = "$2000"

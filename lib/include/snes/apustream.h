@@ -1,0 +1,225 @@
+/**
+ * @file apustream.h
+ * @brief Stream data from ROM to APU RAM with HDMA, during the picture
+ *
+ * The IPL upload (apu.h) and a driver's own transfer loop keep the CPU busy
+ * for every byte. This module hands the job to three HDMA channels: on every
+ * line of the picture they write one *row* (three data bytes and a row
+ * number) to the APU ports, and a receiver on the SPC700 stores the rows it
+ * is waiting for. The CPU only rewrites the HDMA tables, once a frame, from
+ * the receiver's acknowledge: about 3 scanlines in the vblank, and the
+ * table build during the picture. Measured on luna (devtools/apustreambench):
+ * 365 to 418 bytes a frame in NTSC, 479 to 590 in PAL, with a receiver that
+ * does no work of its own; less when a driver's tick keeps it deaf, and how
+ * much less depends on where the tick falls against the picture (146 to 590
+ * in PAL with 2 860 SPC700 cycles of work a tick).
+ *
+ * ## Who calls what, and when
+ *
+ * | Call | When | Cost |
+ * |---|---|---|
+ * | apuStreamLoadReceiver() | once, at boot (blocks on the IPL) | the upload |
+ * | apuStreamInit() | once, after the receiver runs | handshake |
+ * | apuStreamPush() | any time in the main loop | a few hundred cycles |
+ * | apuStreamVblank() | every frame, in the vblank: from an nmiSet() callback, or right after WaitForVBlank() | ~3 lines |
+ * | apuStreamUpdate() | every frame, during the picture, after apuStreamVblank() | 10-30 lines |
+ *
+ * A frame where apuStreamVblank() is not called, or comes too late (after
+ * line 258 NTSC / 308 PAL), or where apuStreamUpdate() has not finished,
+ * simply replays the previous table: the stream slows down, it does not
+ * break.
+ *
+ * @code
+ * #include <snes/apustream.h>
+ * #include "voice.inc"             // opensnes-apustream output: voice_entries[]
+ *
+ * static const ApuStreamConfig cfg = { 1, 2, 3, 0, 0 };
+ *
+ * apuStreamLoadReceiver();
+ * apuStreamInit(&cfg);
+ * for (i = 0; i < VOICE_ENTRIES; i++)
+ *     apuStreamPush(&voice_entries[i], 0);
+ * while (1) {
+ *     WaitForVBlank();
+ *     apuStreamVblank();
+ *     apuStreamUpdate();
+ *     // game logic
+ * }
+ * @endcode
+ *
+ * ## Entries
+ *
+ * An entry is m rows (1 to 63) to one destination: 3m bytes stored at
+ * D..D+3m-1 in APU RAM. In ROM it is those 3m bytes as they are, and a
+ * header record (D, 2m, and a pad byte the module never reads: 4 bytes, or 3)
+ * in the same ROM bank. Entries with the same
+ * destination and length share one header. `opensnes-apustream` cuts a file
+ * into entries and writes the ROM data, the headers and an ApuStreamEntry
+ * table (docs/tools/opensnes-apustream.md); a transfer of n bytes needs
+ * n >= 3 (the last entry overlaps its neighbour instead of writing past the end).
+ *
+ * The tick guard: apuStreamPush(entry, tick) holds the entry until the
+ * receiver's tick count (apuStreamTicks()) reaches `tick` (compared modulo
+ * 65536 as a signed difference). Use it so that a buffer still being played
+ * is not overwritten. It is checked on the CPU, never sent.
+ *
+ * Entries go out in push order within a ROM bank; a table carries one bank,
+ * so entries of two banks interleave by frames.
+ *
+ * ## The receiver
+ *
+ * apuStreamLoadReceiver() uploads the stock receiver (lib/source/
+ * apustream_recv.spc700.asm) to APU RAM $0200. A sound driver that streams
+ * its samples embeds that receiver instead and does its own work at the
+ * point marked DRIVER TICK; the stock one stands in for it with a timer at
+ * 50 Hz and ApuStreamConfig.tickWork busy iterations a tick. While the
+ * receiver is in its tick it does not see the rows: the rest of that frame's
+ * rows are lost (they come again next frame), which is why the throughput
+ * depends on where the tick falls in the frame.
+ *
+ * @warning While the stream runs, the APU ports $2140-$2143 belong to it:
+ *   no apuUpload(), no other driver command. HDMA channels 0 and 7 are
+ *   refused (the NMI's DMA uses them). The receiver's code and direct page
+ *   ($0002-$000D, $0100-$01EF stack, $0200-$02FF code) must not be a
+ *   destination. Tested on luna only, not on a console.
+ *
+ * @author OpenSNES Team
+ * @copyright MIT License
+ */
+
+#ifndef OPENSNES_APUSTREAM_H
+#define OPENSNES_APUSTREAM_H
+
+#include <snes/types.h>
+
+/** @brief APU RAM address the stock receiver is uploaded to and run from */
+#define APUSTREAM_RECEIVER_ADDR 0x0200
+
+/** @brief Entries the queue holds (pushed and not yet done) */
+#define APUSTREAM_QUEUE_MAX 64
+
+/** @brief Most rows of one entry (3 bytes a row) */
+#define APUSTREAM_ROWS_MAX 63
+
+/**
+ * @brief One entry of a stream, as opensnes-apustream writes it in ROM
+ *
+ * Six bytes, in this order (the assembly reads them by offset).
+ */
+typedef struct ApuStreamEntry {
+    u16 header;   /**< address of the header record (D lo, D hi, 2m, 0) in `bank` */
+    u16 data;     /**< address of the 3m data bytes in `bank` */
+    u8  bank;     /**< ROM bank of the header and the data */
+    u8  rows;     /**< m, 1 to 63 */
+} ApuStreamEntry;
+
+/**
+ * @brief The three HDMA channels and the stock receiver's simulated work
+ *
+ * HDMA serves channels in increasing order on each line; the number must be
+ * written last, so `channelNumber` is above the two others. 1, 2, 3 is the
+ * usual choice. Channels 0 and 7 are refused.
+ */
+typedef struct ApuStreamConfig {
+    u8  channelPairs;    /**< mode 1 to $2140-41 (default 1) */
+    u8  channelSingles;  /**< mode 0 to $2142 (default 2) */
+    u8  channelNumber;   /**< mode 0 to $2143, highest of the three (default 3) */
+    u8  reserved;        /**< 0 */
+    u16 tickWork;        /**< stock receiver: busy iterations per 50 Hz tick (10 SPC700 cycles each), 0 = none */
+} ApuStreamConfig;
+
+/** @brief Counters for diagnostics (apuStreamGetStats) */
+typedef struct ApuStreamStats {
+    u16 commits;   /**< tables committed (one a frame when on time) */
+    u16 bad;       /**< acknowledges refused (not a code of the window): table kept */
+    u16 aborts;    /**< commits refused because V had left the vblank: table kept */
+    u16 empty;     /**< empty tables committed while entries were queued (guarded or in another bank) */
+} ApuStreamStats;
+
+/**
+ * @brief Upload the stock receiver to APU RAM $0200 and start it
+ *
+ * Waits for the IPL ROM (apuWaitBoot), uploads, executes. Call once after
+ * reset, instead of loading another APU program.
+ *
+ * @return 0, or 1 when the IPL did not answer
+ */
+u16 apuStreamLoadReceiver(void);
+
+/**
+ * @brief Handshake with the receiver, set up the channels, build the first table
+ *
+ * The channels are switched on by the first apuStreamVblank(), so that they
+ * start at the top of a frame.
+ *
+ * @param config the channels and the stock receiver's tick work
+ * @return 0; 1 channels refused; 2, 4 or 8 the receiver did not answer
+ *         (step 1, 2 or 3 of the handshake)
+ */
+u16 apuStreamInit(const ApuStreamConfig *config);
+
+/**
+ * @brief Queue an entry
+ *
+ * @param entry the entry in ROM (it is copied: the table may be anywhere)
+ * @param tick  send it only once the receiver's tick count has reached this
+ *              value (0 at the start: no wait)
+ * @return a ticket for apuStreamDone() (never 0), or 0 when the queue is
+ *         full or the entry has 0 or more than 63 rows
+ */
+u16 apuStreamPush(const ApuStreamEntry *entry, u16 tick);
+
+/**
+ * @brief The vblank part: commit the table of the acknowledged position
+ *
+ * In the vblank, every frame: from an nmiSet() callback or right after
+ * WaitForVBlank(). Reads $2140/$2143, the V counter (through $2137) and
+ * writes $43x2 and $43x7 of the channels. About 3 lines.
+ */
+void apuStreamVblank(void);
+
+/**
+ * @brief The picture part: mark the entries done and build the next tables
+ *
+ * During the picture, after apuStreamVblank(), every frame. Does nothing if
+ * no table was committed since its last run.
+ */
+void apuStreamUpdate(void);
+
+/**
+ * @brief Whether the entry of a ticket is stored in APU RAM
+ *
+ * A ticket names its queue place: it stays valid for the next 1 023 pushes
+ * (APUSTREAM_QUEUE_MAX places, 65 536 / 64 tickets), plenty for an entry
+ * waited on; an older one may answer for a later entry of the same place.
+ *
+ * @return 1 done, 0 not yet
+ */
+u16 apuStreamDone(u16 ticket);
+
+/** @brief Entries pushed and not yet done */
+u16 apuStreamPending(void);
+
+/** @brief Free places in the queue (APUSTREAM_QUEUE_MAX - entries held) */
+u16 apuStreamFree(void);
+
+/** @brief The receiver's tick count, as read by the last apuStreamUpdate() */
+u16 apuStreamTicks(void);
+
+/** @brief Bytes of the entries done since apuStreamInit() */
+u32 apuStreamBytes(void);
+
+/** @brief Copy the diagnostic counters */
+void apuStreamGetStats(ApuStreamStats *out);
+
+/**
+ * @brief Switch the three channels off; the stream ends
+ *
+ * Call it in the vblank. The receiver keeps running and listening: write
+ * nothing to the ports it could take for a row before replacing it.
+ * Restarting needs a new receiver (apuStreamLoadReceiver() after apuReset()
+ * by a driver that supports it, or a reset).
+ */
+void apuStreamStop(void);
+
+#endif /* OPENSNES_APUSTREAM_H */

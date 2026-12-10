@@ -199,6 +199,6 @@ taught; read the one your game needs.
   @ref examples_windows_window_multi_hdma.
 - **More Mode 7** — @ref examples_mode7_extbg (a second layer from the same
   plane), @ref examples_mode7_dsp1_ground (the DSP-1's projection).
-- **More sound** — @ref examples_audio_apu_switch,
+- **More sound** — @ref examples_audio_apu_switch, @ref examples_audio_apu_stream,
   @ref examples_audio_speech_synth.
 - **More chips** — the DSP-1 is in Mode 7: @ref examples_mode7_dsp1_ground.

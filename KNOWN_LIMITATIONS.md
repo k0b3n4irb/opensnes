@@ -258,6 +258,23 @@ and the next two inside it.
 `examples/audio/snesmod_music` does; a shorter echo delay in the tracker
 gives more room. `snesmodLoadModule()` frees every effect: load them after it.
 
+### 🟡 The apustream module owns the APU ports and three HDMA channels while it runs
+Between `apuStreamInit()` and `apuStreamStop()`, HDMA writes `$2140-$2143`
+on every line of the picture, and the module enables its three channels
+(1, 2 and 3 by default) in `HDMAEN`: a write of your own to the APU ports
+is overwritten, an `audio` or `snesmod` command in that time is not
+received, and another HDMA effect needs other channels. The receiver is
+the only program on the SPC700 unless a driver embeds it. The bytes a
+frame depend on where the receiver's 50 Hz tick falls against the
+picture, for the whole run: from 146 to 590 bytes a frame in PAL for the
+same stream on luna, depending only on when the receiver started
+(`docs/tutorials/audio_samples.md`). The module was measured on luna only;
+it has not run on a console.
+
+**Mitigation:** stop the stream (`apuStreamStop()`, once `apuStreamPending()`
+is 0) before talking to the SPC700 any other way; pick the channels with
+`ApuStreamConfig`; plan the transfer on the slow figure, not the fast one.
+
 ### 🟢 The dynamic sprite engine sends a budget per VBlank: a frame may wait
 The engine's NMI hook runs before the OAM DMA and sends queued sprite frames,
 oldest first and each one whole, while their cost fits a byte budget

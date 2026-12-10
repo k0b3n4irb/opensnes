@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+"""run.py — the apustream module on a generated stream, on luna.
+
+Each run builds one ROM under build/apustreambench/<run>/ from main.c and a
+stream generated here: 23 KB of a fixed byte pattern in entries of 18 to 189
+bytes (9 x 2..21, a random draw from SEED), each entry in one of two ROM
+banks at random, destinations back to back from APU RAM $1000, the tick
+guard at GUARD bytes a tick (0: every entry ready at once). The ROM runs 950
+frames; the line says the frames to the last entry done, the bytes a frame,
+whether APU RAM $1000.. equals the stream (data_ok, diff = bytes that
+differ), the vblank part's worst end line / lines / dots, the module's
+counters. With the guard, the receiver is built with its log
+(APUSTREAM_LOG): each entry's opening tick against its threshold.
+
+    python3 devtools/apustreambench/run.py sweep     # deafness x late x region (30 runs)
+    python3 devtools/apustreambench/run.py guard     # the tick guard (8 runs)
+    python3 devtools/apustreambench/run.py phase     # the tick phase grid (PH)
+    python3 devtools/apustreambench/run.py one --deaf 286 --region pal [--late 2] [--ph 900] ...
+
+    ... one --define APUSTREAM_SEQ0=32640   # the module from its source with a .DEFINE
+                                            # (seqs cross the rebase at $8000; APUSTREAM_QN=256 ...)
+    ... sweep --late-active 1                # a late frame skips the active part instead
+    ... sweep --hdr3 1                       # 3-byte header records
+
+A report, no gate. The grids are the ones of the probe the module comes
+from, line for line, so the two can be compared. The throughput depends on
+the tick's phase (PH) as much as on anything else: compare over phases.
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures as cf
+import json
+import os
+import random
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent.parent
+sys.path.insert(0, str(REPO / "testing"))
+from lib import find_luna  # noqa: E402
+
+WORK = REPO / "build" / "apustreambench"
+TOTAL = 22950
+FRAMES = 950
+ARAM0 = 0x1000
+
+
+def gen(work: Path, seed: int, guard: int, nbanks: int, hdr3: bool) -> int:
+    """The probe's generator, same draws: lengths, banks, thresholds."""
+    rnd = random.Random(seed)
+    lens: list[int] = []
+    while sum(lens) < TOTAL:
+        lens.append(9 * rnd.randint(2, 21))
+    total = sum(lens)
+    d = bytes((29 * i + 0x5A + (i >> 8)) & 255 for i in range(total))
+    blobs = [bytearray(), bytearray()]
+    off, bank, dest, thr = [], [], [], []
+    cum = 0
+    for n in lens:
+        b = rnd.randint(0, 1) if nbanks == 2 else 0
+        off.append(len(blobs[b]))
+        bank.append(b)
+        dest.append(ARAM0 + cum)
+        thr.append(cum // guard if guard else 0)
+        blobs[b] += d[cum:cum + n]
+        cum += n
+    hdr = []
+    for k, n in enumerate(lens):
+        b = bank[k]
+        rec = bytes([dest[k] & 255, dest[k] >> 8, 2 * (n // 3)]) + (b"" if hdr3 else b"\x00")
+        hdr.append(len(blobs[b]))
+        blobs[b] += rec
+    for b, name in ((0, "blobA.bin"), (1, "blobB.bin")):
+        (work / name).write_bytes(blobs[b] + bytes(max(0, 17000 - len(blobs[b]))))
+    (work / "expect.bin").write_bytes(d)
+    lab = ["blobB" if b else "blobA" for b in bank]
+    out = ['ASSET_SECTION "bench_blobA"', 'blobA: .incbin "blobA.bin"', ".ENDS",
+           'ASSET_SECTION "bench_blobB"', 'blobB: .incbin "blobB.bin"', ".ENDS",
+           'ASSET_SECTION "bench_entries"', "bench_entries:"]
+    for k, n in enumerate(lens):
+        out.append(f"    .dw {lab[k]}+{hdr[k]}, {lab[k]}+{off[k]}")
+        out.append(f"    .db :{lab[k]}, {n // 3}")
+    out.append("bench_thr:")
+    for i in range(0, len(thr), 16):
+        out.append("    .dw " + ",".join(str(x) for x in thr[i:i + 16]))
+    out.append(".ENDS")
+    (work / "stream.asm").write_text("\n".join(out) + "\n")
+    (work / "entries.json").write_text(json.dumps({"dest": dest, "thr": thr, "lens": lens}))
+    return len(lens)
+
+
+def build_receiver(work: Path, defines: list[str]) -> None:
+    """The receiver from its source, with the bench's defines (the log)."""
+    src = REPO / "lib" / "source" / "apustream_recv.spc700.asm"
+    dflags = sum((["-D", x] for x in defines), [])
+    subprocess.run([str(REPO / "bin" / "wla-spc700"), "-I", str(REPO / "templates"), *dflags,
+                    "-o", str(work / "recv.o"), str(src)], check=True, capture_output=True)
+    (work / "recv.link").write_text(f"[objects]\n{work / 'recv.o'}\n")
+    subprocess.run([str(REPO / "bin" / "wlalink"), "-b", str(work / "recv.link"),
+                    str(work / "apustream_recv.spc700.bin")], check=True, capture_output=True)
+
+
+def run(cfg: dict) -> dict:
+    name = "".join(ch if ch.isalnum() else "_" for ch in "_".join(f"{k}{v}" for k, v in sorted(cfg.items())))
+    work = WORK / name
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+    for f in ("main.c", "Makefile"):
+        shutil.copy(HERE / f, work / f)
+    nent = gen(work, cfg["seed"], cfg["guard"], cfg["banks"], cfg["hdr3"])
+    log = cfg["guard"] != 0 and not os.environ.get("APUSTREAMBENCH_NOLOG")
+    (work / "scenario.h").write_text(
+        f"#define TICK_WORK {cfg['deaf']}\n#define LATE {cfg['late']}\n#define LATE_ACTIVE {cfg['late_active']}\n"
+        f"#define PH {cfg['ph']}\n#define NENT {nent}\n#define GUARD_LOG {int(log)}\n")
+    mod = [f".DEFINE {d.replace('=', ' ', 1)}" for d in cfg["defs"].split(",") if d]
+    make = ["make", "-s", f"OPENSNES={REPO}"]
+    if mod or log:
+        src = (REPO / "lib" / "source" / "apustream.asm").read_text()
+        # the project's build wraps its own memory map around every .asm
+        i, j = src.index(".ifdef SA1"), src.index(".endif\n.endif\n") + len(".endif\n.endif\n")
+        src = src[:i] + src[j:]
+        (work / "apustream_mod.asm").write_text("\n".join(mod) + "\n" + src)
+        shutil.copy(REPO / "lib" / "source" / "apustream.c", work / "apustream_mod_c.c")
+        build_receiver(work, ["APUSTREAM_LOG"] if log else [])
+        make.append("MODSRC=1")
+    p = subprocess.run(make, cwd=work, capture_output=True, text=True)
+    if p.returncode != 0:
+        return {"cfg": cfg, "error": (p.stdout + p.stderr)[-2000:]}
+    peeks = ["r_fin:2", "r_boot:2", "r_done:2", "r_vmax:2", "r_v0:2", "r_vdur:2", "r_vdots:2",
+             "r_stats:8", "r_vcal:2"] + ([f"r_doneframe:#{2 * nent}"] if log else [])
+    cmd = [find_luna(), "state", str(work / "apustreambench.sfc"), "--force-region", cfg["region"],
+           "--until-frame", str(FRAMES), "--no-render"]
+    for pk in peeks:
+        cmd += ["--peek", pk]
+    cmd += ["--dump-aram", str(work / "aram.bin"), "--out", str(work / "o.json")]
+    p = subprocess.run(cmd, capture_output=True, text=True)
+    if p.returncode != 0:
+        return {"cfg": cfg, "error": p.stderr[-2000:]}
+    j = json.loads((work / "o.json").read_text())
+    vals = [bytes.fromhex(x["bytes_hex"]) for x in j["peeks"]]
+    w = lambda b, i=0: b[i] + 256 * b[i + 1]  # noqa: E731
+    fin, boot, done, vmax, v0, vdur, vdots = (w(v) for v in vals[:7])
+    st = vals[7]
+    vcal = w(vals[8])
+    commits, bad, aborts, empty = (w(st, i) for i in (0, 2, 4, 6))
+    a = (work / "aram.bin").read_bytes()
+    e = (work / "expect.bin").read_bytes()
+    got = a[ARAM0:ARAM0 + len(e)]
+    res = {"cfg": cfg, "frames": fin, "bpf": len(e) // fin if fin else 0, "data_ok": got == e,
+           "diff": sum(x != y for x, y in zip(got, e)), "boot": boot, "done": done, "vmax": vmax,
+           "v0max": v0, "vlines": vdur, "vdots": vdots, "vcal": vcal, "commits": commits, "bad": bad,
+           "aborts": aborts, "empty": empty, "total": len(e)}
+    if log:
+        # entries open in seq order, which is the order they are seen done (by
+        # frame; within a frame, one table, one bank: push order)
+        ent = json.loads((work / "entries.json").read_text())
+        df = [w(vals[9], 2 * k) for k in range(nent)]
+        order = sorted((f, k) for k, f in enumerate(df) if f)
+        late, early = [], 0
+        for n, (_, k) in enumerate(order):
+            x = (a[0x7000 + n] - ent["thr"][k]) & 255
+            if x > 200:
+                early += 1
+            else:
+                late.append(x)
+        res.update(lateness_max=max(late, default=0), early=early, opened=f"{len(order)}/{nent}")
+    if not os.environ.get("APUSTREAMBENCH_KEEP"):
+        shutil.rmtree(work, ignore_errors=True)
+    return res
+
+
+def line(r: dict) -> str:
+    c = r["cfg"]
+    head = (f"{c['region']} banks={c['banks']} deaf={c['deaf']} late_every={c['late']} guard={c['guard']} "
+            f"ph={c['ph']}" + (" late_active" if c["late_active"] else "") + (" hdr3" if c["hdr3"] else "") + (f" defs={c['defs']}" if c["defs"] else ""))
+    if "error" in r:
+        return head + " ERROR " + r["error"].strip().splitlines()[-1]
+    s = (f"{head} frames={r['frames']} B/frame={r['bpf']} data_ok={r['data_ok']} diff={r['diff']} "
+         f"boot={r['boot']} done={r['done']:#x} bad={r['bad']} abort={r['aborts']} vmax={r['vmax']} "
+         f"v0max={r['v0max']} vlines={r['vlines']} vdots={r['vdots']} vcal={r['vcal']} commits={r['commits']} empty={r['empty']}")
+    if "early" in r:
+        s += f" opened={r['opened']} lateness_max_ticks={r['lateness_max']} early={r['early']}"
+    return s
+
+
+def base(**kw) -> dict:
+    cfg = dict(region="ntsc", deaf=286, late=0, guard=0, seed=1, banks=2, ph=0, hdr3=0, defs="", late_active=0)
+    cfg.update(kw)
+    return cfg
+
+
+def grid(name: str, a) -> list[dict]:
+    extra = dict(hdr3=a.hdr3, defs=",".join(a.define), late_active=a.late_active)
+    if name == "sweep":
+        return [base(region=r, deaf=d, late=lt, **extra) for r in ("ntsc", "pal")
+                for d in (1, 100, 286, 400, 700) for lt in (0, 2, 5)]
+    if name == "guard":
+        return [base(region=r, late=lt, guard=125 if r == "ntsc" else 104, banks=b, **extra)
+                for r in ("ntsc", "pal") for lt in (0, 2) for b in (2, 1)]
+    if name == "phase":
+        rows = [("ntsc", 700, 2), ("pal", 286, 0), ("pal", 700, 0)]
+        return [base(region=r, deaf=d, late=lt, ph=ph, **extra) for r, d, lt in rows
+                for ph in (0, 300, 900, 1500)]
+    return [base(region=a.region, deaf=a.deaf, late=a.late, guard=a.guard, seed=a.seed, banks=a.banks,
+                 ph=a.ph, **extra)]
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("grid", choices=["sweep", "guard", "phase", "one"])
+    ap.add_argument("--region", default="ntsc")
+    ap.add_argument("--deaf", type=int, default=286)
+    ap.add_argument("--late", type=int, default=0)
+    ap.add_argument("--late-active", type=int, default=0,
+                    help="a late frame skips the active part (the next vblank commits nothing), not the vblank part")
+    ap.add_argument("--guard", type=int, default=0)
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--banks", type=int, default=2)
+    ap.add_argument("--ph", type=int, default=0)
+    ap.add_argument("--hdr3", type=int, default=0, help="3-byte header records")
+    ap.add_argument("--define", action="append", default=[], metavar="NAME=VALUE",
+                    help="build the module from its source with this .DEFINE (APUSTREAM_SEQ0=$7F00, "
+                         "APUSTREAM_QN=128, APUSTREAM_GAP=1 ...); repeatable")
+    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
+    ap.add_argument("--json", help="write the results here too")
+    a = ap.parse_args()
+    cfgs = grid(a.grid, a)
+    with cf.ThreadPoolExecutor(max_workers=a.jobs) as ex:
+        results = list(ex.map(run, cfgs))
+    for r in results:
+        print(line(r))
+    if a.json:
+        Path(a.json).write_text(json.dumps(results, indent=1))
+    return 0 if all("error" not in r for r in results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

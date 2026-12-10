@@ -1,6 +1,6 @@
 # Browse Examples by Category {#examples_by_category}
 
-All 66 examples organized by topic. For a progressive learning path, see
+All 67 examples organized by topic. For a progressive learning path, see
 @ref learning_path.
 
 ---
@@ -155,6 +155,7 @@ Tracker music (SNESMOD), the raw-APU engine from C, and DSP tricks.
 | @subpage examples_audio_sfx_voices | Effects voice by voice: looped waveform with per-frame pitch, stop+play in one frame, piecewise sample load, with the scanline cost of each |
 | @subpage examples_audio_sample_swap | Samples at addresses the game chooses: a resident set, a swap area replaced during play, the refusals, the silence a replacement needs |
 | @subpage examples_audio_apu_switch | Hot-swapping APU programs at runtime |
+| @subpage examples_audio_apu_stream | 16 KB to APU RAM by HDMA during the picture: the apustream module and opensnes-apustream |
 | @subpage examples_audio_speech_synth | BRR speech playback: the SNES says "OPEN SNES" (krom port) |
 
 ---

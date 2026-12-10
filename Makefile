@@ -86,7 +86,7 @@ OPENSNES_TMP ?= /tmp/opensnes-tests
 export OPENSNES_TMP
 
 .DEFAULT_GOAL := all
-.PHONY: all clean clean-examples install compiler tools lib examples cli tests test-compiler test-difftest test-tools test-sanitizers test-sanitizers-pass coverage-host coverage-host-pass luna-bench test-toolchain-suites test-link-modules test-bank-spill test-torture fuzz fuzz-replay test-manifests test-pal test-nmi-budget test-wram test-project rom-coverage bench bench-sdk bench-lib bench-twins bench-slots bench-gap bench-place count-sframe count-a1 count-i1 count-i1-calib test-sframe budget asset-budget submodules verify-toolchain hooks check-clean-export clean-tmp lint-commits lint-cproc-widths lint-docs lint-asm-abi lint-vram lint-cppcheck lint docs docs-strict help release release-smoke clean-release clean-all hardware-kit hardware-preflight check-upgrade audio-assets art-assets
+.PHONY: all clean clean-examples install compiler tools lib examples cli tests test-compiler test-difftest test-tools test-sanitizers test-sanitizers-pass coverage-host coverage-host-pass luna-bench test-toolchain-suites test-link-modules test-bank-spill test-torture fuzz fuzz-replay test-manifests test-pal test-nmi-budget test-wram test-project rom-coverage bench bench-sdk bench-lib bench-twins bench-slots bench-apustream bench-gap bench-place count-sframe count-a1 count-i1 count-i1-calib test-sframe budget asset-budget submodules verify-toolchain hooks check-clean-export clean-tmp lint-commits lint-cproc-widths lint-docs lint-asm-abi lint-vram lint-cppcheck lint docs docs-strict help release release-smoke clean-release clean-all hardware-kit hardware-preflight check-upgrade audio-assets art-assets
 
 #------------------------------------------------------------------------------
 # Main targets
@@ -545,6 +545,7 @@ test-tools:
 	@python3 tools/opensnes-image/tests/run_golden.py
 	@python3 tools/opensnes-save/tests/run_golden.py
 	@python3 tools/opensnes-tilering/tests/run_golden.py
+	@python3 tools/opensnes-apustream/tests/run_golden.py
 	@python3 tools/opensnes/tests/run_golden.py
 
 # Host-side sanitizer pass (gaps review H3, 2026-09-12). Rebuilds cproc-qbe,
@@ -767,6 +768,14 @@ bench-slots:
 	@python3 devtools/slotbench/run.py
 	@python3 devtools/slotbench/scale.py
 
+# The apustream module on a generated stream, on luna: bytes a frame, the
+# vblank part's end line and length, APU RAM against the stream, over tick
+# work, late frames and regions; then the tick guard. A report, no gate.
+bench-apustream: lib
+	@scripts/install-luna.sh
+	@python3 devtools/apustreambench/run.py sweep
+	@python3 devtools/apustreambench/run.py guard
+
 # What C costs against assembly written by hand, routine by routine, on luna
 # (devtools/gapbench/README.md). `make tests` runs it with --check.
 bench-gap:
@@ -981,6 +990,7 @@ help:
 	@echo "  bench-lib - The same library calls through both SDKs, timed on luna (needs PVSNESLIB_HOME)"
 	@echo "  bench-twins - The examples both SDKs have, side by side on luna (needs PVSNESLIB_HOME)"
 	@echo "  bench-slots - Sprites at fixed VRAM slots against the dynamic engine, on luna"
+	@echo "  bench-apustream - The apustream module (HDMA to APU RAM) on a generated stream, on luna"
 	@echo "  bench-gap - What C costs against hand-written assembly, twelve routines, on luna"
 	@echo "  bench-place - oamPlaceWorld() against its previous body, same batches, on luna"
 	@echo "  count-sframe - L4 S0: the static-frame count (every .c.asm carries the side table since S1)"

@@ -166,6 +166,7 @@ topic without naming most of the API.
 |---|---|---|
 | `anim.h` | [Animation](tutorials/animation.md) | ✅ |
 | `apu.h` | [Samples and the raw APU](tutorials/audio_samples.md) | ✅ |
+| `apustream.h` | [Samples and the raw APU](tutorials/audio_samples.md) | ✅ |
 | `audio.h` | [Samples and the raw APU](tutorials/audio_samples.md) | ✅ |
 | `background.h` | [Scrolling](tutorials/scrolling.md), [Graphics](tutorials/graphics.md) | ✅ |
 | `collision.h` | [Collision](tutorials/collision.md) | ✅ |

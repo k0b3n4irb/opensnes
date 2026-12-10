@@ -77,7 +77,8 @@ FILTER_PATTERNS        = *.md="python3 doxygen_md_filter.py"
 # collide in the flat output. This list is generated from the README references;
 # check_doc_drift.py's IMAGE_PATH check fails the build if an example's
 # screenshot dir is missing here.
-IMAGE_PATH             = ../examples/audio/sfx_from_wav \
+IMAGE_PATH             = ../examples/audio/apu_stream \
+                         ../examples/audio/sfx_from_wav \
                          ../examples/audio/snesmod_music \
                          ../examples/basics/aim_target \
                          ../examples/basics/collision_demo \

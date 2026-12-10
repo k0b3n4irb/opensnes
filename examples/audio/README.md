@@ -25,6 +25,7 @@ everything else is plain C:
 |---------|--------------------|
 | [soundboard](soundboard/) | How do I drive the whole audio-v2 engine from C — samples, envelopes, echo? |
 | [apu_switch](apu_switch/) | How do I write S-DSP programs of my own — noise drums, hardware vibrato — and hot-swap them at runtime? |
+| [apu_stream](apu_stream/) | How do I send kilobytes to APU RAM during the picture without the CPU copying them, so a driver can stream its samples? |
 | [speech_synth](speech_synth/) | How do I play BRR speech? |
 
 ## The idea in one screen
@@ -36,5 +37,6 @@ driver exposes voices, ADSR, BRR samples and the echo unit as C calls
 (`audioLoadSample`, `audioPlaySampleEx`, `audioSetEcho`…). Both share the same
 64 KB of ARAM, so samples, the echo ring and the driver all compete for it.
 
-*(Audio examples have no screenshot — the lesson is audible. Run them with
+*(Audio examples have no screenshot — the lesson is audible; apu_stream, which
+prints its progress, is the exception. Run them with
 sound.)*

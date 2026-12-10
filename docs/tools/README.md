@@ -22,6 +22,7 @@ beside it naming the tool, and `make` converts it; the generated `.inc`
 | a Tiled level `res/level.tmj` | `res/level.tmj.toml`: `tool = "opensnes-level"`, `[convert]` with `tileset` | the map data `mapLoad()` reads |
 | a font picture `res/font.png` | `res/font.png.toml`: `tool = "opensnes-text"`, `[font]` | text tiles for the text module |
 | a sound `res/jump.wav` | `res/jump.wav.toml`: `tool = "opensnes-sample"`, `[encode]` | a BRR sample for `audioLoadSample()` |
+| data to stream into APU RAM `res/voice.bin` | `res/voice.bin.toml`: `tool = "opensnes-apustream"`, `[pack]` with `aram` | an `ApuStreamEntry` table for `apuStreamPush()` |
 | music `music/song.it` | no settings file: `USE_SNESMOD := 1` and `SOUNDBANK_SRC := music/song.it` in the Makefile | `soundbank.h`, one constant per module and effect |
 
 The starter project (`opensnes init my-game --template game`) has one:
@@ -43,6 +44,7 @@ you tried by hand.
 | @subpage tools_opensnes_music | Impulse Tracker `.it` modules | a SNESMOD soundbank; a standalone `.spc` |
 | @subpage tools_opensnes_rom | a linked ROM | the post-link checks, its header, its budget |
 | @subpage tools_opensnes_tilering | a map picture with more than 1,024 distinct characters | characters (mirrors merged), a 16-bit map, the worst window, for `tilering` |
+| @subpage tools_opensnes_apustream | a file to send into APU RAM during the picture | entries of up to 189 bytes with their header records, for `apustream` |
 | @subpage tools_opensnes_save | a ROM or a `.srm` | a battery save file, read or patched |
 | @subpage tools_opensnes | your project | `init`, `build`, `clean`, `run`, `test`, `budget`, `release`, `doctor`, `upgrade` |
 

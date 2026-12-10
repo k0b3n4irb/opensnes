@@ -26,6 +26,7 @@ tools/opensnes-palette/opensnes-palette
 tools/opensnes-image/opensnes-image
 tools/opensnes-save/opensnes-save
 tools/opensnes-tilering/opensnes-tilering
+tools/opensnes-apustream/opensnes-apustream
 tools/opensnes/opensnes
 
 # Generated documentation
@@ -55,6 +56,8 @@ examples/audio/sfx_voices/res/*.brr
 *.trh
 *.tpl
 examples/**/res/*.chr
+# opensnes-apustream outputs (ROM parts with their header records)
+*.aps
 
 # WLA-DX
 linkfile
@@ -147,6 +150,7 @@ testing/fixtures/compiler/digit_asset/res/*_anim.h
 lib/source/audio_driver.spc700.bin
 lib/source/sm_spc.spc700.bin
 testing/fixtures/**/*.spc700.bin
+lib/source/apustream_recv.spc700.bin
 # Build-config stamp written by make/common.mk (2026-09-26)
 .opensnes_config
 .opensnes_config.tmp

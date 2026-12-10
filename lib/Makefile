@@ -84,7 +84,7 @@ C_SOURCES = $(wildcard $(SRCDIR)/*.c)
 # Exclude crt0 (per-ROM), sm_spc (included by snesmod), superfx (SuperFX-only),
 # audio_driver.spc700 and sm_spc.spc700 (SPC700 sources — built by wla-spc700
 # into the blobs audio_blob.asm and sm_spc.asm incbin, NOT 65816 sources)
-ASM_SOURCES = $(filter-out $(SRCDIR)/crt0.asm $(SRCDIR)/sm_spc.asm $(SRCDIR)/superfx.asm $(SRCDIR)/audio_driver.spc700.asm $(SRCDIR)/sm_spc.spc700.asm, $(wildcard $(SRCDIR)/*.asm)) \
+ASM_SOURCES = $(filter-out $(SRCDIR)/crt0.asm $(SRCDIR)/sm_spc.asm $(SRCDIR)/superfx.asm $(SRCDIR)/audio_driver.spc700.asm $(SRCDIR)/sm_spc.spc700.asm $(SRCDIR)/apustream_recv.spc700.asm, $(wildcard $(SRCDIR)/*.asm)) \
               $(wildcard $(CONTRIBDIR)/*.asm)
 ASM_SOURCES_SUPERFX_ONLY = $(SRCDIR)/superfx.asm
 
@@ -242,6 +242,30 @@ $(BUILDDIR_SUPERFX)/snesmod-asm.o: $(SM_SPC_BIN)
 
 # The blob wrapper must re-assemble whenever the driver binary changes
 # (dependency merged into the pattern rules of each variant).
+# The apustream receiver (apustream.asm incbins it), built the same way.
+# Code at $0200: snes/apustream.h tells a user to keep $0200-$02FF free of
+# destinations, so it may not pass 256 bytes.
+APUSTREAM_RECV_BIN = $(SRCDIR)/apustream_recv.spc700.bin
+APUSTREAM_RECV_BUDGET = 256
+$(APUSTREAM_RECV_BIN): $(SRCDIR)/apustream_recv.spc700.asm ../templates/memmap_spc700.inc
+	@echo "[SPC] $< -> $@"
+	@tmp=$(SRCDIR)/apustream_recv.tmp$$$$; \
+	$(SPC_AS) -I ../templates -o $$tmp.o $< && \
+	printf '[objects]\n%s\n' $$tmp.o > $$tmp.link && \
+	$(LD) -b $$tmp.link $$tmp.bin; st=$$?; \
+	rm -f $$tmp.o $$tmp.link; \
+	if [ $$st -ne 0 ]; then rm -f $$tmp.bin; exit $$st; fi; \
+	size=$$(wc -c < $$tmp.bin | tr -d ' '); \
+	if [ $$size -gt $(APUSTREAM_RECV_BUDGET) ]; then \
+		echo "FAIL: apustream receiver is $$size bytes > $(APUSTREAM_RECV_BUDGET)"' ($$0200-$$02FF)'; \
+		rm -f $$tmp.bin; exit 1; \
+	fi; \
+	mv -f $$tmp.bin $@
+$(BUILDDIR_LOROM)/apustream-asm.o: $(APUSTREAM_RECV_BIN)
+$(BUILDDIR_HIROM)/apustream-asm.o: $(APUSTREAM_RECV_BIN)
+$(BUILDDIR_SA1)/apustream-asm.o: $(APUSTREAM_RECV_BIN)
+$(BUILDDIR_SUPERFX)/apustream-asm.o: $(APUSTREAM_RECV_BIN)
+
 $(BUILDDIR_LOROM)/audio_blob-asm.o: $(DRIVER_BIN)
 $(BUILDDIR_HIROM)/audio_blob-asm.o: $(DRIVER_BIN)
 $(BUILDDIR_SA1)/audio_blob-asm.o: $(DRIVER_BIN)

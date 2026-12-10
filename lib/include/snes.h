@@ -24,6 +24,7 @@
  * - `<snes/anim.h>` — declarative animation player
  * - `<snes/fixed32.h>` — 16.16 fixed-point math
  * - `<snes/apu.h>` — raw APU access: upload and run your own SPC700 program
+ * - `<snes/apustream.h>` — data to APU RAM by HDMA during the picture
  * - `<snes/snesmod.h>` — SNESMOD tracker music and sound effects
  * - `<snes/object.h>` — game object engine (contrib module)
  * - `<snes/profile.h>` — performance profiling
@@ -157,6 +158,7 @@
  *   #include <snes/anim.h>      // declarative animation player
  *   #include <snes/fixed32.h>   // 16.16 fixed-point math
  *   #include <snes/apu.h>       // raw APU access: your own SPC700 program
+ *   #include <snes/apustream.h> // data to APU RAM by HDMA during the picture
  *   #include <snes/snesmod.h>   // SNESMOD tracker music and sound effects
  *   #include <snes/object.h>    // game object engine (contrib module)
  *   #include <snes/profile.h>   // performance profiling

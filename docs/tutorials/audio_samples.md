@@ -515,6 +515,60 @@ figures come from `make BENCH=1` in that fixture, then
 (`--force-region pal` for PAL, `USE_FASTROM=1` for FastROM), the
 `apuSend3` labels summed and divided by the 3 150 exchanges of the run.
 
+### Streaming during the picture, by HDMA (apustream) {#audio_apustream}
+
+`apuSend3()` keeps the CPU busy for the whole transfer. The `apustream`
+module (`snes/apustream.h`) gives the bytes to HDMA instead: three channels
+in indirect mode write one row of three bytes to the APU ports on every
+line of the picture (a pair to `$2140-41`, a single to `$2142`, the row
+number to `$2143`), and a receiver on the SPC700 stores the rows it is
+waiting for and acknowledges them on its ports. Every frame the CPU reads
+that acknowledge and points the channels at the first row not yet
+received, so a frame where the CPU is late replays rows the receiver
+ignores; nothing is lost.
+
+| Call | When | What |
+|---|---|---|
+| `apuStreamLoadReceiver()` | once, after boot | uploads the stock receiver to APU RAM `$0200` and starts it |
+| `apuStreamInit(&cfg)` | once | the three channels (1, 2, 3 by default; the number on the highest; 0 and 7 refused), the receiver's handshake |
+| `apuStreamPush(&entry, tick)` | any time, outside the NMI | queues an entry (64 at most); `tick` holds it until the receiver's tick count reaches it |
+| `apuStreamVblank()` | every frame, in the vblank: from the NMI callback, or first thing after `WaitForVBlank()` | reads the acknowledge, repoints `$43x2` |
+| `apuStreamUpdate()` | every frame, during the picture | marks entries done, builds the next table |
+| `apuStreamDone(ticket)`, `apuStreamPending()`, `apuStreamFree()`, `apuStreamTicks()`, `apuStreamBytes()`, `apuStreamGetStats()` | any time | the state |
+| `apuStreamStop()` | when the stream is over | switches the three channels off |
+
+An entry is m rows (1 to 63) to one destination: 3m bytes stored in APU
+RAM as they are in ROM, plus a header record in the same ROM bank.
+`opensnes-apustream` cuts a file into entries and writes the table
+(@ref tools_opensnes_apustream); `examples/audio/apu_stream` sends 16 KB
+that way.
+
+What it costs and gives, measured on luna with `devtools/apustreambench`
+(`make bench-apustream`):
+
+- **the vblank part ends by line 236** in NTSC (it starts at 233 after
+  `WaitForVBlank()`) and takes about 1 000 dots, 4 000 master cycles, three lines; the
+  active part is a share of the frame that grows with the entries in the
+  window;
+- **the bytes a frame** depend on where the receiver's timer tick falls
+  against the picture: while a driver does its tick work the receiver hears
+  nothing and the entry in flight waits for the next frame. Over eight tick
+  phases, with no tick work: 365 to 418 bytes a frame in NTSC, 479 to 590
+  in PAL; with 2 860 SPC700 cycles of work a tick (`tickWork` 286): 270 to
+  338 in NTSC, 146 to 590 in PAL. A phase is fixed by when the receiver
+  starts, so a given ROM is fast or slow from one run to the next in the
+  same way.
+
+The receiver (`lib/source/apustream_recv.spc700.asm`) is written to be
+embedded: a sound driver that streams its samples does its own work at the
+point marked `DRIVER TICK` and keeps the rest. The ports `$2140-$2143`
+belong to the stream between `apuStreamInit()` and `apuStreamStop()`.
+
+`$43x7` (the indirect bank) is written as a 16-bit store, which also
+writes `$43x8`; that is harmless because `$43x2/3` are copied into `$43x8`
+at the start of every frame for each active HDMA channel (anomie-regs,
+`$43x8`).
+
 ## Debugging audio: luna's spc-dump
 
 `luna spc-dump` runs a ROM and exports the complete APU state — 64 KB of

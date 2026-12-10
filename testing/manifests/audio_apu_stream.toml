@@ -1,0 +1,24 @@
+# examples/audio/apu_stream - 16 000 bytes sent to APU RAM $2000 by HDMA
+# during the picture (the apustream module, its stock receiver).
+#
+# What this pins (read from `luna state --until-frame 300` on this ROM, NTSC):
+#  * the receiver loaded and the handshake answered (stream_error 0);
+#  * every entry acknowledged: stream_frames was 41 on 2026-12-10. How many
+#    frames depends on where the receiver's 50 Hz tick falls against the
+#    picture (any change in the code before the stream starts moves it), so
+#    the bound is loose: the bytes are the test;
+#  * APU RAM: the file's first bytes, the bytes at an entry boundary
+#    ($2000 + 189 * 42 = $3F02), its last bytes, and the byte after the end,
+#    which no entry may write (the last entry starts earlier instead).
+rom = "../../examples/audio/apu_stream/apu_stream.sfc"
+frames = 300
+
+[asserts.values]
+stream_error  = { eq = 0, width = 2 }
+stream_frames = { ge = 1, le = 200, width = 2 }
+
+[asserts.blocks]
+head        = { space = "aram", offset = "2000", hex = "11365b80a5caef14395e83a8cdf2173c" }
+boundary    = { space = "aram", offset = "3F00", hex = "4f7499bee3082d52779cc1e60b30557a" }
+tail        = { space = "aram", offset = "5E70", hex = "bde2072c51769bc0e50a2f54799ec3e8" }
+past_end    = { space = "aram", offset = "5E80", hex = "00" }
