@@ -31,7 +31,7 @@ reformat without updating the script.
 |------|-----|--------|
 | compiler/cproc | 18eecca664b0f348f7f06c467bd11ea9328aeb31 | github.com/k0b3n4irb/cproc:feat/b2-far-qualifier |
 | compiler/qbe | 09ad85686748f7bf0172662821d0575911fa8da0 | github.com/k0b3n4irb/qbe:feat/b2-far-qualifier |
-| compiler/wla-dx | b9a358979b6d56107f130a2dc7915b64fed8e6a8 | github.com/k0b3n4irb/wla-dx:opensnes/discard-semisuperfree (v10.7 + 9) |
+| compiler/wla-dx | 08c7bcfc42d360d1c5e83f360a07a292bcf6bb5d | github.com/k0b3n4irb/wla-dx:opensnes/linkfile-long-lines (v10.7 + 10) |
 <!-- END PINS -->
 
 ## Local patches carried on top of upstream
@@ -236,9 +236,10 @@ These commits implement the cycle reductions documented in
 `~/.claude/.../memory/compiler_optimizations.md` (Phases 1 through 7a, total
 −22% vs PVSnesLib baseline). Lose them and benchmarks regress.
 
-### compiler/wla-dx — 9 patches since the v10.7 release (-d keeps what a .DEFINE inside a section names, 2026-11-30; namespace fallback only for a known namespace, 2026-11-30; -d discards SEMISUPERFREE, 2026-11-30; stable section sort, 2026-11-10; chantier #127.3, 2026-09-07; sanitizer job H3, 2026-09-12; HiROM RAM pointers, 2026-09-20; HiROM .sym RAM listing, 2026-09-29; no-room message, 2026-10-14)
+### compiler/wla-dx — 10 patches since the v10.7 release (link file lines read whole, 2026-12-10; -d keeps what a .DEFINE inside a section names, 2026-11-30; namespace fallback only for a known namespace, 2026-11-30; -d discards SEMISUPERFREE, 2026-11-30; stable section sort, 2026-11-10; chantier #127.3, 2026-09-07; sanitizer job H3, 2026-09-12; HiROM RAM pointers, 2026-09-20; HiROM .sym RAM listing, 2026-09-29; no-room message, 2026-10-14)
 
 ```
+08c7bcf wlalink: a link file line is read whole up to MAX_NAME_LENGTH + 1024 characters, and a longer line or a longer name is refused instead of being cut into two lines
 b9a3589 wlalink: -d keeps the section of a label named by a .DEFINE written inside a section, and refuses a live value read from a discarded label
 f8ce89f wlalink: a dotted name falls back to its suffix only for a namespace the link knows, and -d resolves it the same way
 f6f3ba7 wlalink: -d discards an unreferenced SEMISUPERFREE section too, counts _sizeof_label and :label for label, and the discard line gives the section's size
@@ -249,6 +250,19 @@ f6f3ba7 wlalink: -d discards an unreferenced SEMISUPERFREE section too, counts _
 9c784dc Fix two sanitizer findings: a one-byte read before g_tmp on short macro labels, and a signed shift overflow in wlalink's READ_T
 86df331 wlalink: .BASE does not apply to RAMSECTION labels on the 65816
 ```
+
+`08c7bcf` (2026-12-10): `load_files()` read the link file with `fgets(tmp, 255, …)`: a line of 255 characters or more
+was cut in silence, its rest read as the next line. `make/common.mk` writes the library's objects by absolute path, so a
+project in a deep directory got `LOAD_FILE_DATA: Could not read all … bytes of "…/dir/"` (a path of 251 characters plus
+the object's name), and the rest of a cut line could have named an object of the current directory or changed a
+`[definitions]` value. The three reads (the main loop, `[sectionwriteorder]`, `[ramsectionwriteorder]`) now take a
+line of up to `MAX_NAME_LENGTH + 1024` characters (3 071; a CR counts) and refuse a longer one
+(`file:line: LOAD_FILES: line longer than 3071 characters.`, exit 1); a token longer than `MAX_NAME_LENGTH` on a line
+that fits is refused too (`a name longer than 2047 characters`), since every buffer it is copied to (`token`, the
+label and section names, `banks`, `slot_name`) holds `MAX_NAME_LENGTH + 1`. `tmp_token` (the link file's or the
+libdir's path plus the token) is sized from `g_ext_libdir` and `token`; `files.c` declared `g_ext_libdir` one byte
+shorter than `main.c` defines it. The 67 example ROMs are byte-identical. Fixture
+`testing/fixtures/compiler/link_long_line`.
 
 `b9a3589` (2026-11-30): `discard_iteration` counted the labels of a calculation only when the section the calculation
 is written in was alive. A definition (`.DEFINE X label+1`, a plain alias `.DEFINE X label`, a chain `.DEF Y label+1` /
