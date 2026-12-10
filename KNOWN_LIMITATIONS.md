@@ -415,6 +415,18 @@ enum constants and macros. Nor is a definition that nothing in its file uses
 **Mitigation:** drop the leading underscore (`t`, `tbl_`); for a symbol
 written in assembly, give its label a name without one.
 
+### 🟢 A link file line holds at most 3 071 characters (refused beyond)
+`wlalink` reads a line of the link file whole up to 3 071 characters
+(`MAX_NAME_LENGTH` 2 047 plus 1 024), and one name on it (a path, a
+section, a definition) up to 2 047. A longer line stops the link with
+`linkfile:N: LOAD_FILES: line longer than 3071 characters.`, a longer
+name with `a name longer than 2047 characters` (before 2026-12-10 a line
+of 255 characters or more was cut in two in silence). `make/common.mk`
+writes one object per line, by absolute path for the library's.
+
+**Mitigation:** keep the project and the SDK in a directory whose path
+is shorter than about 2 000 characters.
+
 ### 🟠 cc65816 pushes function args **LEFT-TO-RIGHT**
 PVSnesLib (tcc816) pushes args right-to-left, the C convention. cc65816 pushes
 **left-to-right**. ASM functions ported from PVSnesLib without changing the stack
