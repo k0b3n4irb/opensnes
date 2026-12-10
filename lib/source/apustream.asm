@@ -22,7 +22,8 @@
 ;                      WaitForVBlank): reads the acknowledge, checks it,
 ;                      picks the slot of the acknowledged entry in the
 ;                      table built during the last picture, rewrites that
-;                      slot's rows record if the entry resumes, checks that
+;                      slot's rows record if the entry resumes (and its
+;                      header's line count, under a head hold), checks that
 ;                      V is still in the vblank, then points $43x2 at it.
 ;                      About 3 lines (measured on luna: devtools/apustreambench).
 ;   apuStreamUpdate()  during the picture: marks the entries done, works out
@@ -41,6 +42,17 @@
 ;     change and the current bank starves the other;
 ;   - a sequence number, once the receiver may have seen it (<= R), is never
 ;     given to another entry (RL = 240 >= the lines HDMA runs);
+;   - the head hold (PAL): when a picture received nothing (the commit
+;     resumes where the one before did, from a table that held that seq),
+;     the receiver's tick fell just before line 0 and its deafness covered
+;     the 2-line header; a 50 Hz tick against a 50.007 Hz frame kept that up
+;     for up to 300 pictures in a row. The head slot of the next commits
+;     then holds its header longer (8, 32, 127 lines, then back down by
+;     halving the gap to the last hold seen dead, and HSTEP lines every HK
+;     alive commits near it), and the receiver re-arms on it once deaf no
+;     more. The decision is taken during the picture; the vblank part only
+;     writes the hold byte of the slot it commits. The reach counts the
+;     hold of the committed head. Off in NTSC, where it costs (measured);
 ;   - V is checked before the commit: outside 225 <= V < 259 (NTSC) or 309
 ;     (PAL) nothing is written and the table stays as it was (safe);
 ;   - $43x7 is written 16-bit, which also writes $43x8: the hardware reloads
@@ -79,6 +91,25 @@
 .DEFINE TB    376               ; bytes of one table region per channel: 62 slots + terminator
 .DEFINE SZ    6                 ; bytes of a slot per channel
 .DEFINE HL    2                 ; lines a header is held (2 measured; 3 cost)
+.DEFINE HMAX  127               ; the longest head hold: a non-repeat count byte is
+                                ; $01-$80, 1 to 128 lines ($80 by the counter's
+                                ; decrement: anomie-regs, snesdev wiki); 127 keeps off
+                                ; that edge
+.IFNDEF APUSTREAM_HK            ; (a test build gives other values: devtools/apustreambench)
+.DEFINE HK    16                ; alive commits in a row before the head hold steps down,
+.ELSE
+.DEFINE HK    APUSTREAM_HK
+.ENDIF
+.IFNDEF APUSTREAM_HSTEP
+.DEFINE HSTEP 8                 ; by this many lines
+.ELSE
+.DEFINE HSTEP APUSTREAM_HSTEP
+.ENDIF
+.IFNDEF APUSTREAM_HNTSC
+.DEFINE HNTSC 0                 ; 1: the head hold in NTSC too (it costs there: measured)
+.ELSE
+.DEFINE HNTSC APUSTREAM_HNTSC
+.ENDIF
 .DEFINE RL    240               ; lines HDMA may run: the reach
 .DEFINE SPIN  $FFFF             ; polls of a handshake step before giving up
 
@@ -163,6 +194,15 @@
     bbank:      dsb 6           ; bank byte for $43x7,
     bbase:      dsb 6           ; byte offset of the region in a table,
     bkbase:     dsb 6           ; byte offset in as_bk
+    h_good:     dsb 2           ; the hold before the last step down (0: none)
+    h_alv:      dsb 2           ; alive commits since the last step
+    h_lo:       dsb 2           ; the last hold seen dead
+    h_pg:       dsb 2           ; the last commit's head hold
+    h_pc:       dsb 2           ; the last commit's g_c,
+    h_pr:       dsb 2           ; g_r,
+    h_pf:       dsb 2           ; and 1 if its table held seq g_c
+    h_hold:     dsb 2           ; lines the next commit's head slot holds its header
+    g_hold:     dsb 2           ; the head hold of the committed table
 .ENDS
 
 
@@ -429,7 +469,17 @@ apuStreamInit:
     sta.w bkbase+4
     lda #2
     sta.w g_cb
+    stz.w h_good
+    stz.w h_alv
+    lda #HL
+    sta.w h_lo
+    sta.w h_pg
+    stz.w h_pf
+    lda #HL
+    sta.w h_hold
+    sta.w g_hold
     lda #$FFFF
+    sta.w h_pc
     sta.w fstart
     ldx #0
 -   sta.w as_qseq,x             ; no slot committed
@@ -617,7 +667,26 @@ apuStreamVblank:
     lda #0
 @nop:
     sta.w g_r
-    lda v_o
+    lda.w h_hold                ; the head slot holds its header h_hold lines
+    sta.w g_hold                ; (HL, as add wrote it, unless the last
+    cmp #HL                     ; pictures received nothing)
+    beq ++
+    ldy v_bb
+    lda.w bend,y
+    sec
+    sbc.w b0,y
+    cmp v_tmp
+    beq ++                      ; never over the terminator (an empty table)
+    lda.w h_hold
+    ldy v_o
+    sep #$20
+    .ACCU 8
+    sta.w as_t1,y
+    sta.w as_t2,y
+    sta.w as_t3,y
+    rep #$20
+    .ACCU 16
+++  lda v_o
     clc
     adc #(as_t1 & $FFFF)
     ldx.w co_p
@@ -763,7 +832,105 @@ apuStreamUpdate:
     beq +
     inc.w as_empty
 +
-    ; ---- reach of the committed table: R = last seq starting before line RL
+    ; ---- the head hold. The last picture received nothing when this commit
+    ; resumes where the one before did (same g_c, same g_r) and that table
+    ; held seq g_c: the receiver's tick fell just before line 0 and its
+    ; deafness covered the 2-line header, the receiver stayed disarmed all
+    ; picture. In PAL a 50 Hz tick against a 50.007 Hz frame drifts about a
+    ; third of a line a frame, and that lasted up to 300 pictures in a row
+    ; (measured on luna). Then the head slot of the next commits holds its
+    ; header longer (h_hold lines, written by the vblank part) and the
+    ; receiver re-arms on it once deaf no more. A dead picture: back to the
+    ; hold before the last step down if there is one, else 4 times as long
+    ; (2, 8, 32, 127). Alive: far above the last hold seen dead (more than
+    ; 2 HSTEP), the gap halves every 3 alive commits; near it, HSTEP lines
+    ; down every HK, as the drift moves the deafness's overlap. Every line
+    ; held is a row not carried: the hold must come back down (measured: a
+    ; slow way down from 127 cost a third of the gain). In NTSC the tick
+    ; moves about 52 lines a frame, a dead picture stays alone and a hold
+    ; only costs rows (measured): off there unless HNTSC
+.IF HNTSC == 0
+    lda.w vlim
+    cmp #309
+    beq +
+    jmp @hk                     ; NTSC: h_hold stays HL
++
+.ENDIF
+    lda.w h_pf
+    bne +
+    jmp @hk                     ; the last table was empty: no news
++   lda.w g_c
+    cmp.w h_pc
+    bne @hal
+    lda.w g_r
+    cmp.w h_pr
+    bne @hal
+    stz.w h_alv                 ; dead: the last commit's hold failed
+    lda.w h_pg
+    sta.w h_lo
+    lda.w h_good
+    cmp.w h_hold
+    bcc +
+    beq +
+    stz.w h_good                ; back to the hold before the step down
+    bra ++
++   lda.w h_hold                ; else 4 times as long, at most HMAX
+    asl a
+    asl a
+    cmp #HMAX
+    bcc ++
+    lda #HMAX
+++  sta.w h_hold
+    bra @hk
+@hal:
+    lda.w h_hold
+    cmp #HL+1
+    bcc @hk                     ; alive at HL: nothing to step
+    inc.w h_alv
+    sec
+    sbc.w h_lo                  ; far above the last dead hold: halve the gap
+    bcc @hsl                    ; after 3 alive commits (2 of them judge holds
+    cmp #2*HSTEP+1              ; given before the last step); near it, HSTEP
+    bcc @hsl                    ; lines down after HK
+    lda.w h_alv
+    cmp #3
+    bcc @hk
+    lda.w h_hold
+    clc
+    adc.w h_lo
+    lsr a
+    bra @hst
+@hsl:
+    lda.w h_alv
+    cmp #HK
+    bcc @hk
+    lda.w h_hold
+    sec
+    sbc #HSTEP
+    bcc +
+@hst:
+    cmp #HL
+    bcs ++
++   lda #HL
+++  ldx.w h_hold
+    stx.w h_good
+    sta.w h_hold
+    stz.w h_alv
+@hk:
+    lda.w g_c
+    sta.w h_pc
+    lda.w g_r
+    sta.w h_pr
+    lda.w g_hold
+    sta.w h_pg
+    ldx #0
+    lda v_lim
+    cmp.w g_c
+    beq +
+    inx                         ; the committed table holds g_c (v_lim > g_c)
++   stx.w h_pf
+    ; ---- reach of the committed table: R = last seq starting before line RL.
+    ; Its head slot (seq g_c) holds its header g_hold lines
     lda.w g_c
     sta v_j
     dec a
@@ -797,6 +964,10 @@ apuStreamUpdate:
     lda v_lines
     sec
     sbc.w g_r
+    clc
+    adc.w g_hold
+    sec
+    sbc #HL
     sta v_lines
 @rn:
     inc v_j
@@ -1164,7 +1335,12 @@ rebase:
     lda.w g_mk
     jsr @sub
     sta.w g_mk
-    ldx #0
+    lda.w h_pc
+    cmp #$FFFF
+    beq +
+    jsr @sub
+    sta.w h_pc
++   ldx #0
 -   lda.w b0,x
     jsr @sub
     sta.w b0,x

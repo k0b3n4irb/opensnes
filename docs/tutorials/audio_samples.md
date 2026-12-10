@@ -547,7 +547,8 @@ What it costs and gives, measured on luna with `devtools/apustreambench`
 (`make bench-apustream`):
 
 - **the vblank part ends by line 236** in NTSC (it starts at 233 after
-  `WaitForVBlank()`) and takes about 1 050 dots, 4 200 master cycles, three lines; the
+  `WaitForVBlank()`) and takes about 1 090 dots, 4 400 master cycles, three lines
+  (1 190 dots in PAL while it holds a header longer, below); the
   active part is a share of the frame that grows with the entries in the
   window;
 - **the bytes a frame** depend on where the receiver's timer tick falls
@@ -555,9 +556,12 @@ What it costs and gives, measured on luna with `devtools/apustreambench`
   nothing and the entry in flight waits for the next frame. Over eight tick
   phases, with no tick work: 365 to 418 bytes a frame in NTSC, 479 to 590
   in PAL; with 2 860 SPC700 cycles of work a tick (`tickWork` 286): 270 to
-  338 in NTSC, 146 to 590 in PAL. A phase is fixed by when the receiver
+  338 in NTSC, 395 to 588 in PAL. A phase is fixed by when the receiver
   starts, so a given ROM is fast or slow from one run to the next in the
-  same way.
+  same way. In PAL the tick drifts slowly against the picture: when its
+  work covers the first lines, the module holds the next header longer (up
+  to 127 lines) until the receiver hears it again, which costs the lines
+  held but leaves at most 4 frames in a row with nothing received.
 
 The receiver (`lib/source/apustream_recv.spc700.asm`) is written to be
 embedded: a sound driver that streams its samples does its own work at the

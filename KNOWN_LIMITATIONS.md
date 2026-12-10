@@ -266,15 +266,21 @@ is overwritten, an `audio` or `snesmod` command in that time is not
 received, and another HDMA effect needs other channels. The receiver is
 the only program on the SPC700 unless a driver embeds it. The bytes a
 frame depend on where the receiver's 50 Hz tick falls against the
-picture, for the whole run: from 146 to 590 bytes a frame in PAL for the
-same stream on luna, depending only on when the receiver started
-(`docs/tutorials/audio_samples.md`). In PAL the slow figures are a run of
-frames that carry nothing at all: when the tick's busy time covers the
-first line of the picture, the receiver misses the header there and waits
-the whole picture, and a 50 Hz tick against a 50.007 Hz frame moves about
-a third of a line a frame on luna, so the run lasts up to 300 frames (6 s)
-with a tick work of 700. How long it lasts on a console depends on its APU
-clock, which was not measured (`devtools/apustreambench`, `--perframe`).
+picture, for the whole run: from 395 to 588 bytes a frame in PAL for the
+same stream on luna with a tick work of 286, from 279 to 478 with 700,
+depending only on when the receiver started
+(`docs/tutorials/audio_samples.md`). In PAL the slow figures come from the
+tick's busy time covering the first lines of the picture: the receiver
+misses the header there, and a 50 Hz tick against a 50.007 Hz frame moves
+about a third of a line a frame on luna, so that lasts for hundreds of
+frames. The module sees such a frame (nothing received) and holds the next
+header longer, up to 127 lines, so that the receiver hears it once its
+tick is done: at most 4 frames in a row carry nothing on luna, but the
+lines held carry no data, and the frames of that stretch carry less. How
+long the stretch lasts on a console depends on its APU clock, which was not
+measured (`devtools/apustreambench`, `--perframe`). In NTSC the tick moves
+about 52 lines a frame, a frame that carries nothing stays alone (up to 4
+in a row with a tick work of 700) and the module holds nothing longer there.
 Nothing checks a destination: an entry
 written below `$0300` lands on the receiver itself or on the SPC700's
 registers (`$00F0-$00FF`). `apuStreamInit()` and `apuStreamStop()` update

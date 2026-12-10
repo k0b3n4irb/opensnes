@@ -11,8 +11,8 @@
  * table build during the picture. Measured on luna (devtools/apustreambench):
  * 365 to 418 bytes a frame in NTSC, 479 to 590 in PAL, with a receiver that
  * does no work of its own; less when a driver's tick keeps it deaf, and how
- * much less depends on where the tick falls against the picture (146 to 590
- * in PAL with 2 860 SPC700 cycles of work a tick).
+ * much less depends on where the tick falls against the picture (395 to 588
+ * in PAL with 2 860 SPC700 cycles of work a tick, 279 to 478 with 7 000).
  *
  * ## Who calls what, and when
  *
