@@ -1,7 +1,7 @@
 {
   "audio_apu_stream": {
-    "stream": "b8f9659f7a7b3ebefb4047649ca79ab881ee4360cf50302e53e56fb707737b15",
-    "rom_sha256": "ee41d551e3fd00e136398859dc3269b79c5333b2088d8b200c112961b2a85fcb"
+    "stream": "dbcc016f7a0051008d6c7ec13ad35bc5983665af244713ce45c1d837bd57478c",
+    "rom_sha256": "e45b3e029f59e25228e73afe65072f41303e1810d0ba4c0b6f6cb8c5b1ca8ed6"
   },
   "audio_apu_switch": {
     "stream": "0d1b4851593589664dac2c41303b8c9623023cfaa3c22d5bd2b874186815867c",
@@ -9,23 +9,23 @@
   },
   "audio_sample_swap": {
     "stream": "4dba904bcc4bead1bee80988a13d2db88dc119945a88970bde0424a724f4a58f",
-    "rom_sha256": "957bd77879bbf9e0797323064eaca260d41daeccaf2363d96313ff8f5c280b4b"
+    "rom_sha256": "8c4204add1a0e637e99efdb9c88f4c8e9eaec81513f8184a2acc2624ffcf3172"
   },
   "audio_sfx_from_wav": {
     "stream": "d8d28c051bb013e962ed27656f466ab042f1cfba3479b8c8dba3ae9a6e2ccb8e",
-    "rom_sha256": "8f90d53043082b1f680a697c5dc900c676681e9117ae1bc563be7af5fd5d5273"
+    "rom_sha256": "bfe7b2786f9c8583102f4277bd26023512c492fa9634cf93819538d1608fd49b"
   },
   "audio_sfx_voices": {
-    "stream": "584588b48bc264278b7dc2d95299f3c336a4c3b3adaaee12797308b51bdc1a49",
-    "rom_sha256": "0d73ac901433544b1861f14dcfcadf5ea958f558d113b597d7b11c58ac4c3d14"
+    "stream": "d38b33422044864ab2f88dd0724a6892611e573604ca5e1274b640d3c8edb07a",
+    "rom_sha256": "f7bf40c3557982d874ef670ca0c3c1f6706d83fc2f0ec27e32bb96c074eaa3d6"
   },
   "audio_snesmod_music": {
-    "stream": "42c2f6fe4f0f580b390a21b95ae10f867f7f90b40519181f39ea573ab22222f0",
-    "rom_sha256": "7e59650b921d30b6469822ddfe3e416b69fda1081686495f74c0471bc63bd552"
+    "stream": "10dd4bf4c00fdfd55b39cbc95fb9bcdddde63b4b754e10c76da740489ecc3209",
+    "rom_sha256": "2ab4595f4a80df1e35ef85f2f7dbf6be65d53d9a2e8616b611fff872328940b6"
   },
   "audio_soundboard": {
     "stream": "07e0eac8a821affcae4ca7e9b820be97fcd723a273d79820f610f4880be44115",
-    "rom_sha256": "dec343865567d3f2b2898d26e60ea657889f38ff7b85ad6370f74b1b7420be84"
+    "rom_sha256": "8bd6d5b3b208d206510d2bcdef432ef54771fec1e076dcf9d86d455daecdf817"
   },
   "audio_speech_synth": {
     "stream": "5589e0e22da76b7880e2e2e36ebfaadff88d02c954514717fe3fcb3057434b5b",
@@ -40,8 +40,8 @@
     "rom_sha256": "5bbe31078d4c8cc1edd55eaa78c6045d6f7c0ca3d697fd84b2158886bed1933a"
   },
   "backgrounds_mode2": {
-    "stream": "8b20ae295cb5581a5770ffe2f50037af4fa5c7e6eede608c2e40c7cdf627310b",
-    "rom_sha256": "47e628c713228a29c3df9cdbaa1bb7435ca1edee885e6ba0ebe942ddc844ef6f"
+    "stream": "b12dfc730ccd53bdf7083b9cb8959c3a9d001e4c273401b00046a0126b486361",
+    "rom_sha256": "a76c2e6b27a1740809276154d25a013adc9753d9e532ca0d78fd484016815d7f"
   },
   "backgrounds_mode3": {
     "stream": "8e370cd8edfbfd7df247bf2f2ef0609b432837097431398e650bd9a009a838e8",
@@ -53,15 +53,15 @@
   },
   "basics_aim_target": {
     "stream": "74626f3967f0980c4b1a33dccb647c9e7d6db56b94d66c6c87e100f291be5bc1",
-    "rom_sha256": "a3afcaab04cab66883021cf4e6eafe45854f3581d97878c4221b1e6d3ed30c44"
+    "rom_sha256": "585d22fb9650994609ee7ebcefe01cfcfb0230a11ee9f02ac3eac594c263fc7e"
   },
   "basics_collision_demo": {
     "stream": "a9666ee7a8d63f4df2bf363dc0b03ddc7192481fe51ddcd15811021d9b89d916",
-    "rom_sha256": "e6ee15b4f4aed4f66268737ef7eb20c6f0bf2a23e0f60e7cd1f6293ae0dd0ad6"
+    "rom_sha256": "7ed45c8113ec4dbc0d95719ae96242384514aaa0ee8dedc38a576ff2b9f6c768"
   },
   "basics_game_skeleton": {
     "stream": "1eee4385358bbbf3d18531cf4ad5668e522c7b14cd322d12687e69841b6f52b6",
-    "rom_sha256": "c8328d2c4f5a3134453d71a188cc15bb0b02afbca9db78d2e4b292e6a8799516"
+    "rom_sha256": "5c7252e510211e24a3c4d8586e2358528e719b74d58fc02c50488d61da8f9be6"
   },
   "basics_panel_hud": {
     "stream": "84f9818ae21503b8d60c859b649b202bc8cd0d999fb95f884acc14b36f6f7070",
@@ -69,11 +69,11 @@
   },
   "basics_ppu_reset": {
     "stream": "77d240b6802acd98e11a05bc11f901babf04cac90688096762447272215952a7",
-    "rom_sha256": "98bbb576cb0cd8316e884ed34e13f5997fcc61d245d35d5ab77faafe99db844a"
+    "rom_sha256": "efd7c8d9dbbbf6463fc8c190f28d65bc7a9d1f9f35ce152113876a2ea468ee0a"
   },
   "basics_scene_stack": {
-    "stream": "9f7acc26b2cbe58329a633f3229c27557a71a15afbd3872dd7c839fe836d89e2",
-    "rom_sha256": "87bf1afa49d9852c76834678877b1df6d998aa35c572f2d4878ada4b27839bbc"
+    "stream": "c113f69a3f9068b79abf68b20a7fbb52cfaf2141a54a378512b8fef577c71569",
+    "rom_sha256": "18f302b7c7f9cad8c9bca8bf6155e9ecad40d4658d04b4650b136bf6a9d8b235"
   },
   "chips_sa1_starfield": {
     "stream": "55367f4eb255f99e21c5f895806195d994cffddd81f59429312cf2801df020d9",
@@ -113,11 +113,11 @@
   },
   "demos_rpg": {
     "stream": "9cc01a64582cd5a51a78a6efb72d51237387fea05f8cc6904ae983e755753615",
-    "rom_sha256": "72669775ff68cdbab231c7b6d21e6ed174ba04094d256ee1e2ab2dbd0c3976a9"
+    "rom_sha256": "20e14db04569f3022109385f671fa362527e5788ec88cc4f54f3343caba30146"
   },
   "demos_shmup": {
     "stream": "f91c1ce9afcf7e417b2bf1a645c22debf96d1883f59f2ad02270c67d651c2dea",
-    "rom_sha256": "34432d922f9d839fae46c89c348e41754f81a19c5ec03596d397f615312f2002"
+    "rom_sha256": "2fdb13da43b26a098523f63cd5c74253ca6b2296f1517d7ae9e0d64085ce9ab9"
   },
   "fundamentals_text_glyphs": {
     "stream": "755756ba427607ceda8a6242920dd3b6505fbd91850a1d7f7303734a98853603",
@@ -125,7 +125,7 @@
   },
   "games_blocks": {
     "stream": "4ebd4f24bfe86780f3a73dbb0f897bd1cc38f1a64acbae4b7e770f21e858e7fa",
-    "rom_sha256": "e3e1d4039e26daef9f3cd2bb197210ad3081e8545e16e780f0ebc39fdd3dac41"
+    "rom_sha256": "00ae43c8445f91cde77accb896d8c3b029cb1f68194664497ce58bf7d1b79f38"
   },
   "games_breakout": {
     "stream": "092ae7af1187d0cd065e1d436d57dac350b5ae23ff08430e4cc2b343936f218c",
@@ -133,11 +133,11 @@
   },
   "games_rooftop_run": {
     "stream": "95fd7be00cbd90fca2eec10a9abde7374f680566ef7377677d86eff2bb9036d3",
-    "rom_sha256": "c3f599087648cdf05bddb31e13f3894881747df9ad85f909083b1532ebc0c457"
+    "rom_sha256": "6194f24ce51f22c4f11495ba3ff16aee14932e8f2e31e20f84c2268593f21f48"
   },
   "games_shard_dash": {
     "stream": "df4ff8cfbbee77db71943c3a72d694abd993540df800e2d5835bfcce6ddb1015",
-    "rom_sha256": "998841ea9b612b6503ee4a50604bce816083a0460be8a2a9a18a84fb9cb92d14"
+    "rom_sha256": "01c71c2594889299cdb06762b27712e2fb7acee9f07f34cd644cf9736d76a6cf"
   },
   "hdma_gradient_colors": {
     "stream": "4d26e6dfd4c22f7f88c03dfb2cc5badd9e3cea2731041b3696983f0abd44b1f2",
@@ -153,15 +153,15 @@
   },
   "input_controller": {
     "stream": "211d2e961c460cd8522096e14b20e448cadfa3be816858b6db16354d0b68df1f",
-    "rom_sha256": "697fdbceddd671c5e7808e1f5cab88ebedf656954fe21537d80a10e5c1e81fdb"
+    "rom_sha256": "9b1118538110f6208fc755e7bb3807fe27383dae85178b52ecc5ef771d799242"
   },
   "input_mouse": {
     "stream": "b543e1363e979565118a5e8125a4f99d188698068282e84d3c8647de476d74b3",
-    "rom_sha256": "7f458da1b2e6255a0b3cd477cfc2d27ab3a3550cca0fa7b7be877ef398bc4b6b"
+    "rom_sha256": "f1bf9a7c311d56f71e88473a863ff2972ceda9ab9f0585bc97031604c81fdde7"
   },
   "input_superscope": {
     "stream": "10a5c166e6aa7e85b5ac6f68ffed68cd1cc19971b2261eb908c087702866122b",
-    "rom_sha256": "4962e738ceb5ad2922377266df160ee9d87f965f578e8b392a94d6a8c9c01053"
+    "rom_sha256": "5783a73d9a509d0f6a663bed4a0470c316431bfef283191713f7457d5073fc79"
   },
   "maps_map_scroll": {
     "stream": "4659907055b2c8b4bf605d833c55303cb563de42bbcb08b880fed3f50270ea4a",
@@ -172,12 +172,12 @@
     "rom_sha256": "22eec574a5121dede239c9b41fcdf328b28ebd6d4cb657763c644e6abab1494e"
   },
   "memory_lzss_ram": {
-    "stream": "23f86c45b93382fb76d2b2cc4243213cf8ba57fd593aa228ead44ae98e9ac3e7",
-    "rom_sha256": "2ef6efab26a37a5fa0a38d559279d25c1bfb511ccb64aa1fb506bbd583a828db"
+    "stream": "01dae7603842b418629e1e1163df6a328fa4b7d5bc4d4a2b3a14bcbf204505f3",
+    "rom_sha256": "dbadf3a8b9a400ce2a28601013c71aaf72dd99431de96ed04bec8bea473256bc"
   },
   "memory_save_game": {
     "stream": "0d7ab154198c8ec5ee62a48ac40a1c96902c35536fb244b98e46b2bc9bf4ad73",
-    "rom_sha256": "066b13bda93af6ed0e2b0388f5527e9098daa5fdb1024d6d018f775a00e04673"
+    "rom_sha256": "c248f932bd4f5a5c779f536aa4f0801616943eca0d000a958b8236ac85126fd0"
   },
   "mode7_dsp1_ground": {
     "stream": "480c875a17c00d102fd9637643233fc47f3428de2b1f77b7cd6b3fffc061bb34",
@@ -209,7 +209,7 @@
   },
   "scrolling_mixed_scroll": {
     "stream": "de44333e3af7ebc094e67fbb0e190e225533f08a29978d7c48aa8f82cf5cb4c2",
-    "rom_sha256": "613422de05531b225fbd7fe35f492d51787a29a75e1e12306ebddef83bf5bbbb"
+    "rom_sha256": "bada614d3d9557c6fa5bc69b2aaf9ab6487974a4193ca43995cfff5cc53203ed"
   },
   "scrolling_parallax_scroll": {
     "stream": "28f83e524ca13d4a1286ffd4b30e418b671e0d2f062d5a0c8a6c0bbd7cd2ae90",
@@ -225,11 +225,11 @@
   },
   "sprites_aseprite_pipeline": {
     "stream": "8f0a208bfb224b372634ddc6ef72a09b6fdcbe5b0c80247646baace231f6d9ef",
-    "rom_sha256": "4bb62e258b73fdda73d4978077cb4e4d1dbe58699c17bd9be8ef6f4a746f00d0"
+    "rom_sha256": "b2bdd2b63491b55ed7add41f5432051b017fd3f69ee2642cd0d18db20d41620f"
   },
   "sprites_dynamic_sprite": {
     "stream": "55a710176ba6dc66cf51970186fa65a90d4b75e0d5168a771873687dfa9dbb9d",
-    "rom_sha256": "f30370b739a6031d089637c7182985c346be722ed77fddb461feaa7459c0b67f"
+    "rom_sha256": "633c98f301d5141dce1036c0bef6dcc86061ec1e5c789c4dafcff9dd8c181bff"
   },
   "sprites_simple_sprite": {
     "stream": "f0a31b3af0e5416fd0553f7ad2b64c087a5b2e2bd78d09bde1fe66c4b6a3fb09",
@@ -237,7 +237,7 @@
   },
   "sprites_sprite_sizes": {
     "stream": "a689d34b3b3c07e93d3b04b68e7bee5ad892806fac560c203e24c25630dd5ad4",
-    "rom_sha256": "ed024c3e0dd3d280739b5e5a677261254fcb40bb05e139102dbfde9f8f3b1823"
+    "rom_sha256": "c555f2789ae6096c4896a64e1fdd417dcd23f0b6a481aaac9169dbce79e50688"
   },
   "sprites_sprite_swarm": {
     "stream": "dabcf0d35342f884bb8aa7c70bf25d15b013e16167a9ba760e8f0fde4b7f2923",
@@ -249,11 +249,11 @@
   },
   "text_pixel_text": {
     "stream": "b96e07d211d10793f715a28fa943ba12e2ed9b6f128d8520f66efb9fb30d92c4",
-    "rom_sha256": "586d9716b32bfb44f1863709f88514d9cf293dde92db0b5462d7f7bf7fffdf54"
+    "rom_sha256": "dc185259690d3f2c5f25165ba697bdd704e449cfc4d9543518fab694815794aa"
   },
   "text_print_string": {
     "stream": "4e4a281f92ef924ba3128f7183055d3b03dcc490f43c9916053a0afa87a20e9c",
-    "rom_sha256": "207abfcd53ded8cefbaf219743d35477c0cae709bc517c07ef1f8913b94557a5"
+    "rom_sha256": "a28f28b150c54c53663380fc263350850c991bd07982a47905d654b957de2d73"
   },
   "transitions_fading": {
     "stream": "03b2a76f6527b759bfe038a81ccf01e3fcfb7a575b23fe0efbdd2d8ebfbe13d5",

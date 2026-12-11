@@ -1,0 +1,4 @@
+env QBE_SHORT_ONE_PASS=1
+in fixpoint: present \tbcc \+\n\tjmp @if_false\.\d+\n\+\n
+in fwd127: present \tbcc \+\n\tjmp @if_false\.\d+\n\+\n
+in back128: present \tbcs \+\n\tjmp @for_body\.\d+\n\+\n
