@@ -8,8 +8,8 @@
     "rom_sha256": "a490cc7c8e46570bae3cec9c68a6f74428c09f823f7c93f12751b8b3ae9d2691"
   },
   "audio_sample_swap": {
-    "stream": "948934e2387720210873aac5e286595a82dd67fbef4549d6c036bde756e6c9ef",
-    "rom_sha256": "751b98968092b77cb67b861c5787fd598fda5a572a8a57fd51b29bab5daeb7c6"
+    "stream": "4dba904bcc4bead1bee80988a13d2db88dc119945a88970bde0424a724f4a58f",
+    "rom_sha256": "957bd77879bbf9e0797323064eaca260d41daeccaf2363d96313ff8f5c280b4b"
   },
   "audio_sfx_from_wav": {
     "stream": "d8d28c051bb013e962ed27656f466ab042f1cfba3479b8c8dba3ae9a6e2ccb8e",
@@ -17,15 +17,15 @@
   },
   "audio_sfx_voices": {
     "stream": "584588b48bc264278b7dc2d95299f3c336a4c3b3adaaee12797308b51bdc1a49",
-    "rom_sha256": "9de36c18368c98f11dbbe5e06168fde3b6b01226609687b1608f222598e64d5a"
+    "rom_sha256": "0d73ac901433544b1861f14dcfcadf5ea958f558d113b597d7b11c58ac4c3d14"
   },
   "audio_snesmod_music": {
     "stream": "42c2f6fe4f0f580b390a21b95ae10f867f7f90b40519181f39ea573ab22222f0",
     "rom_sha256": "7e59650b921d30b6469822ddfe3e416b69fda1081686495f74c0471bc63bd552"
   },
   "audio_soundboard": {
-    "stream": "fbc925abb77ed6e116846fa9921b974c7ccd0383e90b1aba0afbe6350fddb5b7",
-    "rom_sha256": "a69d66e6e1709e269cd64ceba0692342dc591b1963a64dcb64671e59e197d4c1"
+    "stream": "07e0eac8a821affcae4ca7e9b820be97fcd723a273d79820f610f4880be44115",
+    "rom_sha256": "dec343865567d3f2b2898d26e60ea657889f38ff7b85ad6370f74b1b7420be84"
   },
   "audio_speech_synth": {
     "stream": "5589e0e22da76b7880e2e2e36ebfaadff88d02c954514717fe3fcb3057434b5b",

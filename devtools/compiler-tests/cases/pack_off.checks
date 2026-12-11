@@ -1,0 +1,4 @@
+env QBE_NO_PACK=1
+in p1: present and\.w #\$00FF
+in p1: present xba\n\tand\.w #\$FF00\n\tora
+in p1: absent sep #\$20

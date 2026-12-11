@@ -1,0 +1,10 @@
+# pack: `(u8)a | (b << 8)`, either order, `& 0xFF` or the cast, is
+# `lda b / xba / sep #$20 / lda a / rep #$20` (A = b_lo:a_lo), no mask.
+# A mask of 127 keeps the shifts and masks. Twin pack_off: QBE_NO_PACK=1.
+in p1: present lda\.w gb\n\txba\n\tsep #\$20\n\tlda\.b tcc__lf\+0\n\trep #\$20\n\tsta\.w out1
+in p1: absent and\.w
+in p2: present xba\n\tsep #\$20\n\tlda\.b tcc__lf\+\d+\n\trep #\$20\n\tsta\.w out2
+in p2: absent and\.w
+in p3: present and\.w #127
+in p3: present and\.w #\$FF00
+in p3: absent sep #\$20

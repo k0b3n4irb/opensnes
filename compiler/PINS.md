@@ -30,7 +30,7 @@ reformat without updating the script.
 | path | sha | source |
 |------|-----|--------|
 | compiler/cproc | 18eecca664b0f348f7f06c467bd11ea9328aeb31 | github.com/k0b3n4irb/cproc:feat/b2-far-qualifier |
-| compiler/qbe | ba21f678684a91134ac46c95f2502c8ae1e7ee28 | github.com/k0b3n4irb/qbe:feat/b2-far-qualifier |
+| compiler/qbe | 454023d89bfbec1c8ae50b466a1e8211dce2d5d3 | github.com/k0b3n4irb/qbe:feat/b2-far-qualifier |
 | compiler/wla-dx | 08c7bcfc42d360d1c5e83f360a07a292bcf6bb5d | github.com/k0b3n4irb/wla-dx:opensnes/linkfile-long-lines (v10.7 + 10) |
 <!-- END PINS -->
 
@@ -103,7 +103,7 @@ own structural defect is tracked as A6 in the structural-defects catalogue;
 reducing pointer storage cascades through QBE w65816's indirect-call emit
 pass). Empirically validated against the full quick test suite.
 
-### compiler/qbe — 175 patches since the fork's squash root 77fe846 (the bulk of the SDK's compiler magic)
+### compiler/qbe — 176 patches since the fork's squash root 77fe846 (the bulk of the SDK's compiler magic)
 
 Upstream base: QBE `120f316` (2025-05-30, "skip deleted phis in use width
 scan"), located by blob matching on 2026-09-13 — the fork's root commit is
@@ -115,6 +115,7 @@ ratchets in `devtools/toolchain-suites/`); QBE's `tools/test.sh` is
 Selected highlights (full list via `git -C compiler/qbe log HEAD --not upstream/master --oneline`):
 
 ```
+454023d perf(w65816): two bytes packed into a word in five instructions — `mark_pack` rewrites `or (extub a | and a, 255), (shl b, 8)` (either order, all `w`, both pieces read by the `or` alone) into the emitter's own `pack b, a`: `lda b / xba / sep #$20 / lda a / rep #$20`; `QBE_NO_PACK=1` byte-identical, `QBE_PACK_FAULT=1` the provoked fault (fixture `pack`)
 ba21f67 perf(w65816): a loop whose test reads a global bound tests at its bottom — `rotatable` also takes up to two loads before the compare (16 bits straight off a symbol, `volat` 0, read by the compare alone, not coloured X or Y: `rot_load_ok`), emitted again by the copy; `QBE_NO_ROTATE_LOAD=1` keeps the one-compare rule
 09ad856 fix(w65816): an immediate is as wide as the accumulator — a byte store leaves A at 8 bits for the next one, and the next store's `emitload` of an address printed `lda.w #sym` under that `sep #$20`: the CPU ran the high byte as an opcode (since 8f49c2f, 2026-02-08); `emitload_adj` prints `lda.b #<(sym+k)` / `lda #k` with an 8-bit A; `width_guard` reads every function's final text and stops on an immediate encoded at another width than the CPU runs it, or a block label reached at 8 bits; `QBE_WIDTH_FAULT=1` the provoked fault (check `byte_imm`, fixture `byte_imm`, `devtools/check_accu_width.py`, 2026-12-08)
 53cc055 fix(w65816): no symbol the C uses may start with `_`, which WLA-DX keeps inside its section — `wla_name_guard` refuses, with the source file and the identifier, every name a unit uses (a function's symbols, an object's addresses) that starts with `_`, worded as the definition when the unit defines it, and the label of an unnamed object when the source file's name starts with `_`; judged once the unit is parsed, before any inliner; a definition nothing names is left alone (the library's `__opensnes_force_emit_*`); a static `_t` of main.c read the function main (wlalink retries `_t.main` as `main`); `QBE_LABEL_FAULT=noguard` (refusals `negative/underscore_*`, `negative/_stem`, check `underscore_names`, 2026-11-30)

@@ -1,5 +1,5 @@
 {
-  "luna": "v1.44.0",
+  "luna": "v1.45.1",
   "frames": 300,
   "examples": {
     "audio/apu_switch": {
@@ -13,9 +13,9 @@
       "peak": 22867
     },
     "audio/sample_swap": {
-      "sha256": "fc07c1661edef5dfda6056e25800f5b25024851d93755006ca4e8bfd7e0fdbfd",
+      "sha256": "420d57a396328f288ff4e3d6b2a158f23ffae4d6edb6a99d988fb7c7bb993d30",
       "samples": 159936,
-      "peak": 6148
+      "peak": 6154
     },
     "audio/sfx_voices": {
       "sha256": "e3e8b072d49bb22067ebd0125a1767fb26041633cc48e28e79987b14e6237391",
