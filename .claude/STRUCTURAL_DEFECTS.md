@@ -1396,7 +1396,22 @@ diagnostic on `(u8 *)0x708040` and none on `(u8 FAR *)0x708040` nor on
 `(u8 *)0x2100`; the corpus builds with zero new warnings; Class A A/B
 (`diff_corpus.py`) shows every example MATCH.
 
-#### A11. The backend never indexes with Y 🟡 (noted 2026-10-30, undated)
+#### A11. The backend never indexes with Y — RESOLVED 🟢 (noted 2026-10-30, resolved by the G1 X/Y colour, measured 2026-12-11)
+
+> **Status: RESOLVED by the G1 campaign's X/Y colour** (qbe `ca35268` and
+> `1888e97`, 2026-11-14): QBE's webs get X or Y, and isel emits `,x` or `,y`
+> per the colour. Measured on develop `7a5b2e95`: the reduced loop of
+> `per_object_loop_codegen.md` keeps X = `id` (incremented by 4 in
+> `for_cont`) and Y = `i*2` (`asl / tay` at the top), its third induction
+> variable gone; its common path is 48 instructions (70 when noted, 55 after
+> the 2026-10-31 lot, 35 by hand); `luna profile` frames 10-70, 64 entries:
+> 47.2 instructions and 1,358 master cycles an entry with the locals. In the
+> examples' `*.c.asm`: 91 `,y` indexed accesses outside the far frame
+> against 462 `,x` (0 against 429 when noted). The corpus, difftest and
+> benchmark gates are those of the G1 lots. What is left to the hand-written
+> 35 (the end test on `i` rather than on X, the `sx`/`sy` pack through
+> direct page) is ordinary peephole work, not this defect.
+
 
 **Symptom**: every indexed access the compiler emits goes through X: 0
 `,y`-indexed array accesses against 429 `,x` in the examples' `main.c.asm`
