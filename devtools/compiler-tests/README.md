@@ -24,6 +24,11 @@ raw <directive>                  the same directive on the unstripped ASM: a fil
 # lines and blank lines are ignored
 ```
 
+A pattern is searched in the whole text: a line anchor needs `(?m)`
+(`absent (?m)^\+$`). A pattern that starts with `^` or ends with `$`
+without it is refused by the runner, since it could only match the ends of
+the text and an `absent` would prove nothing.
+
 ## Status & provenance
 
 These were the "60 compiler tests" that lived **inside the removed `opensnes-emu`

@@ -148,6 +148,17 @@ def section_of(asm: str, sym: str) -> str:
     return ""
 
 
+def anchor_error(pat):
+    """A pattern anchored with ^ or $ but without (?m) matches only the ends
+    of the whole text searched, never a line: `absent ^\\+$` could not find
+    the `+` line it was written for and proved nothing (2026-12-11)."""
+    if "(?m)" in pat:
+        return None
+    if pat.startswith("^") or (pat.endswith("$") and not pat.endswith("\\$")):
+        return f"/{pat}/ is anchored without (?m): ^ and $ would match the whole text's ends only"
+    return None
+
+
 def apply_check(asm: str, line: str, raw: str | None = None) -> str | None:
     """Return an error string if the directive fails, else None.
 
@@ -157,6 +168,9 @@ def apply_check(asm: str, line: str, raw: str | None = None) -> str | None:
     """
     if raw is not None and line.startswith("raw "):
         return apply_check(raw, line[4:].strip())
+    m = re.match(r"(?:in\s+\S+:\s*|section\s+\S+:\s*)?(?:present|absent|count\s+\d+)\s+(.+)", line)
+    if m and anchor_error(m.group(1)):
+        return anchor_error(m.group(1))
     m = re.match(r"in\s+(\S+):\s*(present|absent)\s+(.+)", line)
     if m:
         fn, mode, pat = m.group(1), m.group(2), m.group(3)
