@@ -27,6 +27,9 @@
 # 2026-10-11: string-u8-type.c asserts that a u8 literal is `unsigned char[]`.
 # The fork types every string literal const (ROM data, read far only through
 # a const pointee), so it is `const unsigned char[]` here. By design.
+# 2026-12-11: switch.c expects a `<` test at every node of the case tree; the
+# fork's leaf (a node with no child) tests equality alone, its two other ways
+# going to the default (cproc 7b62ab6, one compare fewer per leaf). By design.
 
 add-int-pointer.c
 alignas-0.c
@@ -120,6 +123,7 @@ struct-return-1.c
 struct-return-2.c
 subtract-pointer.c
 switch-long-long.c
+switch.c
 tentative.c
 thread-local.c
 typedef-name.c
