@@ -34,6 +34,8 @@ extern const ApuStreamEntry bench_entries[];
 extern const u16 bench_thr[];
 
 u16 r_boot, r_fin, r_frames, r_done, r_vmax, r_v0, r_vdur, r_vdots, r_vcal;
+u32 r_vsum;                  /* the vblank part's dots, summed while the stream runs */
+u16 r_vn;
 u16 r_pushed;
 u16 r_tk0, r_tk1;
 u16 tickets[NENT];
@@ -48,6 +50,7 @@ u8 r_pf_code[PERFRAME], r_pf_rows[PERFRAME], r_pf_tick[PERFRAME];
 u8 r_pf_tline[PERFRAME], r_pf_from[PERFRAME];
 /* rows stored by the receiver up to each vblank, read after the commit */
 u16 r_pf_cum[PERFRAME];
+u16 r_pf_vdots[PERFRAME];      /* the vblank part's dots, each frame */
 extern FAR u16 g_r, a_cpl;      /* the module's state: resume row, entry complete */
 static u16 vh_v, vh_h;
 static void read_vh(void);
@@ -160,6 +163,14 @@ static void vblank_part(void)
     dots = (vh_v - v0) * 341 + vh_h - h0;
     if (dots > r_vdots)
         r_vdots = dots;
+#if PERFRAME
+    if (r_frames && r_frames <= PERFRAME)
+        r_pf_vdots[r_frames - 1] = dots;
+#endif
+    if (!r_fin) {               /* while the stream runs */
+        r_vsum += dots;
+        r_vn++;
+    }
 }
 
 int main(void)

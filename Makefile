@@ -783,6 +783,7 @@ bench-apustream: lib
 	@python3 devtools/apustreambench/run.py guard
 	@python3 devtools/apustreambench/run.py stop
 	@python3 devtools/apustreambench/run.py hold
+	@python3 devtools/apustreambench/run.py rearm
 
 # What C costs against assembly written by hand, routine by routine, on luna
 # (devtools/gapbench/README.md). `make tests` runs it with --check.

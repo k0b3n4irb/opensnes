@@ -30,6 +30,10 @@ counters. With the guard, the receiver is built with its log
     ... one --region pal --ph 2100 --perframe 400
                                             # each picture's rows and tick line (frames
                                             # with no row: the receiver deaf all picture)
+    python3 devtools/apustreambench/run.py rearm # NTSC, tick work 286 and 700, two phases each:
+                                                 # the re-arm hold taken, frames under a
+                                                 # ceiling, APU RAM right (exit 1 if not;
+                                                 # in make bench-apustream)
     python3 devtools/apustreambench/run.py bound [--verbose]
                                             # NTSC, tick work 286 and 700, 8 phases: the
                                             # frames a perfect re-arm after the tick's
@@ -161,7 +165,7 @@ def run(cfg: dict) -> dict:
     if p.returncode != 0:
         return {"cfg": cfg, "error": (p.stdout + p.stderr)[-2000:]}
     peeks = ["r_fin:2", "r_boot:2", "r_done:2", "r_vmax:2", "r_v0:2", "r_vdur:2", "r_vdots:2",
-             "r_stats:8", "r_vcal:2", "as_held:2"] + ([f"r_doneframe:#{2 * nent}"] if log else []) \
+             "r_stats:8", "r_vcal:2", "as_held:2", "as_rmh:2", "as_rmf:2", "rm_d:2", "rm_p:2", "r_vsum:4", "r_vn:2"] + ([f"r_doneframe:#{2 * nent}"] if log else []) \
         + (["r_tk0:2", "r_tk1:2"] if cfg["stop"] else []) \
         + ([f"r_pf_tick:#{pf}", f"r_pf_tline:#{pf}", f"r_pf_from:#{pf}", f"r_pf_cum:#{2 * pf}"] if (pf := cfg["perframe"]) else [])
     cmd = [find_luna(), "state", str(work / "apustreambench.sfc"), "--force-region", cfg["region"],
@@ -179,6 +183,9 @@ def run(cfg: dict) -> dict:
     st = vals[7]
     vcal = w(vals[8])
     held = w(vals[9])
+    rmh, rmf, rmd, rmp = (w(v) for v in vals[10:14])
+    vsum = int.from_bytes(vals[14], "little")
+    vn = w(vals[15])
     commits, bad, aborts, empty = (w(st, i) for i in (0, 2, 4, 6))
     a = (work / "aram.bin").read_bytes()
     e = (work / "expect.bin").read_bytes()
@@ -186,7 +193,8 @@ def run(cfg: dict) -> dict:
     res = {"cfg": cfg, "frames": fin, "bpf": len(e) // fin if fin else 0, "data_ok": got == e,
            "diff": sum(x != y for x, y in zip(got, e)), "boot": boot, "done": done, "vmax": vmax,
            "v0max": v0, "vlines": vdur, "vdots": vdots, "vcal": vcal, "commits": commits, "bad": bad,
-           "aborts": aborts, "empty": empty, "total": len(e), "held": held}
+           "aborts": aborts, "empty": empty, "total": len(e), "held": held,
+           "vdots_mean": round(vsum / vn) if vn else 0, "rm_holds": rmh, "rm_fails": rmf, "rm_deaf": rmd, "rm_period": rmp / 16}
     if cfg["stop"]:
         # ticks counted on the receiver's ports over the 120 frames after the stop
         ticks = (w(vals[-1]) - w(vals[-2])) & 0xFFFF
@@ -196,7 +204,7 @@ def run(cfg: dict) -> dict:
         # entries open in seq order, which is the order they are seen done (by
         # frame; within a frame, one table, one bank: push order)
         ent = json.loads((work / "entries.json").read_text())
-        df = [w(vals[10], 2 * k) for k in range(nent)]
+        df = [w(vals[16], 2 * k) for k in range(nent)]
         order = sorted((f, k) for k, f in enumerate(df) if f)
         late, early = [], 0
         for n, (_, k) in enumerate(order):
@@ -238,6 +246,9 @@ def per_frame(v: list[bytes], n: int) -> list[list[int]]:
 # clock, rows a line in a picture the tick leaves whole (213 of 225: 2 lines
 # of header an entry), the cost of the re-arm (a header held 2 lines)
 ACTIVE = 225
+# the rearm grid's ceiling, frames to the end of the stream (NTSC, 2026-12-11:
+# 52-57 with tick work 286, 66-74 with 700; 75-89 and 109-151 without the hold)
+REARM_MAX = {286: 64, 700: 90}
 LINE_US = {"ntsc": 1364 / 21.477272, "pal": 1364 / 21.281370}
 FRAME_LINES = {"ntsc": 262, "pal": 312}
 SPC_MHZ = 1.024
@@ -302,8 +313,9 @@ def line(r: dict) -> str:
         return head + " ERROR " + r["error"].strip().splitlines()[-1]
     s = (f"{head} frames={r['frames']} B/frame={r['bpf']} data_ok={r['data_ok']} diff={r['diff']} "
          f"boot={r['boot']} done={r['done']:#x} bad={r['bad']} abort={r['aborts']} vmax={r['vmax']} "
-         f"v0max={r['v0max']} vlines={r['vlines']} vdots={r['vdots']} vcal={r['vcal']} commits={r['commits']} empty={r['empty']} "
-         f"held={r['held']}")
+         f"v0max={r['v0max']} vlines={r['vlines']} vdots={r['vdots']} vdots_mean={r['vdots_mean']} vcal={r['vcal']} commits={r['commits']} empty={r['empty']} "
+         f"held={r['held']} rearm_holds={r['rm_holds']} rearm_fails={r['rm_fails']} deaf_est={r['rm_deaf']} "
+         f"period_est={r['rm_period']}")
     if "ticks_ok" in r:
         s = (f"{head} stop_at={c['stop']} stop_hdr={c['stop_hdr']}"
              + (f" receiver={c['receiver']}" if c["receiver"] else "")
@@ -342,6 +354,11 @@ def grid(name: str, a) -> list[dict]:
         # hundreds of frames: the head hold must be taken (held >= 1) and keep
         # the runs of empty frames short, APU RAM equal to the stream
         return [base(region="pal", deaf=d, ph=ph, **{**extra, "perframe": 400}) for d, ph in ((286, 2100), (700, 900))]
+    if name == "rearm":
+        # NTSC, the tick inside the picture: the re-arm hold must be taken and keep
+        # the frames under REARM_MAX (before it: 78 / 89 frames d286, 109 / 114 d700)
+        return [base(region="ntsc", deaf=d, ph=ph, **{**extra, "perframe": 400})
+                for d, ph in ((286, 0), (286, 1500), (700, 0), (700, 900))]
     if name == "bound":
         # NTSC, the tick inside the picture: what a re-arm after the deafness would give
         return [base(region=a.region, deaf=d, ph=ph, **{**extra, "perframe": 400})
@@ -362,7 +379,7 @@ def grid(name: str, a) -> list[dict]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("grid", choices=["sweep", "guard", "phase", "stop", "hold", "bound", "one"])
+    ap.add_argument("grid", choices=["sweep", "guard", "phase", "stop", "hold", "bound", "rearm", "one"])
     ap.add_argument("--region", default="ntsc")
     ap.add_argument("--deaf", type=int, default=286)
     ap.add_argument("--late", type=int, default=0)
@@ -416,6 +433,12 @@ def main() -> int:
     # a report, except for the stop grid (a tick that stops after the stream is a
     # fault) and the hold grid (no head hold taken, a run of more than 6 empty
     # frames or APU RAM unlike the stream is a fault)
+    if a.grid == "rearm":
+        bad = [r for r in results if "error" in r or not r["data_ok"] or r["rm_holds"] < 1
+               or r["frames"] == 0 or r["frames"] > REARM_MAX[r["cfg"]["deaf"]]]
+        for r in bad:
+            print("rearm FAIL:", line(r).splitlines()[0])
+        return 1 if bad else 0
     if a.grid == "hold":
         def longest(r):
             pf = [x for x in r.get("perframe", []) if x[0] <= r["frames"]]
