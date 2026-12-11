@@ -30,7 +30,7 @@ reformat without updating the script.
 | path | sha | source |
 |------|-----|--------|
 | compiler/cproc | 18eecca664b0f348f7f06c467bd11ea9328aeb31 | github.com/k0b3n4irb/cproc:feat/b2-far-qualifier |
-| compiler/qbe | 70661545009268d7ca7138dda8b6272e8e9cd847 | github.com/k0b3n4irb/qbe:feat/b2-far-qualifier |
+| compiler/qbe | e8525cc5d007df4c877fe7a06a4a35f95b4da251 | github.com/k0b3n4irb/qbe:p16 |
 | compiler/wla-dx | 08c7bcfc42d360d1c5e83f360a07a292bcf6bb5d | github.com/k0b3n4irb/wla-dx:opensnes/linkfile-long-lines (v10.7 + 10) |
 <!-- END PINS -->
 
@@ -103,7 +103,7 @@ own structural defect is tracked as A6 in the structural-defects catalogue;
 reducing pointer storage cascades through QBE w65816's indirect-call emit
 pass). Empirically validated against the full quick test suite.
 
-### compiler/qbe — 178 patches since the fork's squash root 77fe846 (the bulk of the SDK's compiler magic)
+### compiler/qbe — 179 patches since the fork's squash root 77fe846 (the bulk of the SDK's compiler magic)
 
 Upstream base: QBE `120f316` (2025-05-30, "skip deleted phis in use width
 scan"), located by blob matching on 2026-09-13 — the fork's root commit is
@@ -115,6 +115,7 @@ ratchets in `devtools/toolchain-suites/`); QBE's `tools/test.sh` is
 Selected highlights (full list via `git -C compiler/qbe log HEAD --not upstream/master --oneline`):
 
 ```
+e8525cc perf(w65816): a jump to the next instruction is dropped — `relax_branches` deletes a `jmp`, `bra` or conditional branch whose target is reached through lines that emit no byte, in its fixed-point sweeps; 55 of 1801 local jumps on the examples and the library, -132 bytes of C code (2026-12-11)
 0f09996 perf(w65816): short branches to the fixed point, with exact reach — `relax_branches` repeats the decision over the function's lines until no triple `bxx + / jmp @L / +` shortens, then prints; limits 127 forward / 128 back (exact: the bound is the displacement), was 124 both ways in one pass; `QBE_SHORT_ONE_PASS=1` the old pass, `QBE_SHORT_FAULT=1` the provoked fault (forward 128: the link refuses), checks `short_branch_fixpoint`, `short_branch_fixpoint_off`
 454023d perf(w65816): two bytes packed into a word in five instructions — `mark_pack` rewrites `or (extub a | and a, 255), (shl b, 8)` (either order, all `w`, both pieces read by the `or` alone) into the emitter's own `pack b, a`: `lda b / xba / sep #$20 / lda a / rep #$20`; `QBE_NO_PACK=1` byte-identical, `QBE_PACK_FAULT=1` the provoked fault (fixture `pack`)
 ba21f67 perf(w65816): a loop whose test reads a global bound tests at its bottom — `rotatable` also takes up to two loads before the compare (16 bits straight off a symbol, `volat` 0, read by the compare alone, not coloured X or Y: `rot_load_ok`), emitted again by the copy; `QBE_NO_ROTATE_LOAD=1` keeps the one-compare rule

@@ -1,0 +1,5 @@
+env QBE_NO_JUMP_NEXT=1
+# the rule is off: the jump to the default falls through labels alone, and
+# the bcc before it is kept
+in sw: present (?m)^\t(?:jmp|bra) (@switch_default\.\d+)\n(?:@[\w.]+:\n)*\1:
+in sw: present \tbcc @switch_lt\.\d+\n@switch_gt\.\d+:\n\t(?:jmp|bra) @switch_default
