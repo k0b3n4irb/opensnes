@@ -30,6 +30,10 @@ counters. With the guard, the receiver is built with its log
     ... one --region pal --ph 2100 --perframe 400
                                             # each picture's rows and tick line (frames
                                             # with no row: the receiver deaf all picture)
+    python3 devtools/apustreambench/run.py bound [--verbose]
+                                            # NTSC, tick work 286 and 700, 8 phases: the
+                                            # frames a perfect re-arm after the tick's
+                                            # deafness would take (a model on the run)
 
 A report, no gate. The grids are the ones of the probe the module comes
 from, line for line, so the two can be compared. The throughput depends on
@@ -159,7 +163,7 @@ def run(cfg: dict) -> dict:
     peeks = ["r_fin:2", "r_boot:2", "r_done:2", "r_vmax:2", "r_v0:2", "r_vdur:2", "r_vdots:2",
              "r_stats:8", "r_vcal:2", "as_held:2"] + ([f"r_doneframe:#{2 * nent}"] if log else []) \
         + (["r_tk0:2", "r_tk1:2"] if cfg["stop"] else []) \
-        + ([f"r_pf_code:#{pf}", f"r_pf_rows:#{pf}", f"r_pf_tick:#{pf}", f"r_pf_tline:#{pf}", f"r_pf_from:#{pf}"] if (pf := cfg["perframe"]) else [])
+        + ([f"r_pf_tick:#{pf}", f"r_pf_tline:#{pf}", f"r_pf_from:#{pf}", f"r_pf_cum:#{2 * pf}"] if (pf := cfg["perframe"]) else [])
     cmd = [find_luna(), "state", str(work / "apustreambench.sfc"), "--force-region", cfg["region"],
            "--until-frame", str(FRAMES), "--no-render"]
     for pk in peeks:
@@ -203,31 +207,91 @@ def run(cfg: dict) -> dict:
                 late.append(x)
         res.update(lateness_max=max(late, default=0), early=early, opened=f"{len(order)}/{nent}")
     if cfg["perframe"]:
-        res["perframe"] = per_frame(work, vals[-5:], cfg["perframe"])
+        res["perframe"] = per_frame(vals[-4:], cfg["perframe"])
     if not os.environ.get("APUSTREAMBENCH_KEEP"):
         shutil.rmtree(work, ignore_errors=True)
     return res
 
 
-def per_frame(work: Path, v: list[bytes], n: int) -> list[list[int]]:
-    """[frame, rows the picture carried, ticks in it, tick line, watched from] for the first n frames.
+def per_frame(v: list[bytes], n: int) -> list[list[int]]:
+    """[picture, rows it carried, ticks in it, tick line, watched from] for the first n pictures.
 
-    From the receiver's ports read at each vblank's start: the current entry's
-    code ($80 | tag, entry k has tag k + 1, the virtual entry 0 tag 0) and
-    rows, so the rows done so far are the rows of the entries before plus those."""
-    m = [n_ // 3 for n_ in json.loads((work / "entries.json").read_text())["lens"]]
-    code, rows, tick, tline, tfrom = v
-    out, k, prev_total, prev_tick = [], -1, 0, None
+    The rows: the difference of the rows stored by two vblanks in a row, as the
+    module counts them after its commit (r_pf_cum). Until 2026-12-11 they were
+    deduced from the receiver's ports, the entry named by its tag in push
+    order; but the entries of two banks open out of push order, and that
+    count showed pictures of more rows than lines (312) and negative ones."""
+    tick, tline, tfrom, cum = v
+    w = lambda i: cum[2 * i] + 256 * cum[2 * i + 1]  # noqa: E731
+    out, prev_cum, prev_tick = [], 0, None
     for f in range(n):
-        tag = code[f] & 0x3F
-        while ((k + 1) & 0x3F) != tag and k + 1 < len(m):
-            k += 1
-        total = sum(m[:k]) + rows[f] if k >= 0 else 0
+        c = w(f)
         dt = (tick[f] - prev_tick) & 255 if prev_tick is not None else 0
         # the tick line was watched during picture f + 1 (the frame after this read)
-        out.append([f + 1, total - prev_total, dt, tline[f - 1] if f else 255, tfrom[f - 1] if f else 0])
-        prev_total, prev_tick = total, tick[f]
+        out.append([f + 1, c - prev_cum, dt, tline[f - 1] if f else 255, tfrom[f - 1] if f else 0])
+        prev_cum, prev_tick = c, tick[f]
     return out
+
+
+# the bound of a re-arm after the tick (grid "bound"): lines of a picture HDMA
+# writes (0..224), the line in microseconds (1364 master cycles), the SPC700
+# clock, rows a line in a picture the tick leaves whole (213 of 225: 2 lines
+# of header an entry), the cost of the re-arm (a header held 2 lines)
+ACTIVE = 225
+LINE_US = {"ntsc": 1364 / 21.477272, "pal": 1364 / 21.281370}
+FRAME_LINES = {"ntsc": 262, "pal": 312}
+SPC_MHZ = 1.024
+ROWS_A_LINE = 213 / 225
+REARM = 2
+
+
+def bound(r: dict) -> dict:
+    """What a perfect re-arm after the tick's deafness would carry, picture by picture.
+
+    The tick lines: the ones watched (r_pf_tline) fitted to a fixed period
+    (the timer is fixed: 20 ms), then every tick placed by the fit, those the
+    watch could not see included (before the end of the frame's work). The
+    deafness: the stock receiver's work, TICK_WORK iterations of 10 SPC700
+    cycles, plus 30 for the tick's own code. The ideal picture carries every
+    line but the deaf ones and REARM after them, at ROWS_A_LINE; never less
+    than what the picture carried. A model, not a run: the bound."""
+    c = r["cfg"]
+    lines, us = FRAME_LINES[c["region"]], LINE_US[c["region"]]
+    deaf = (10 * c["deaf"] + 30) / SPC_MHZ / us
+    pf = [x for x in r["perframe"] if x[0] <= r["frames"]]
+    obs = [((x[0] - 1) * lines + x[3]) for x in pf if x[3] != 255]
+    period = 20000 / us
+    if len(obs) >= 2:
+        n = [round((a - obs[0]) / period) for a in obs]
+        mn, ma = sum(n) / len(n), sum(obs) / len(obs)
+        var = sum((k - mn) ** 2 for k in n)
+        period = sum((k - mn) * (a - ma) for k, a in zip(n, obs)) / var if var else period
+        a0 = ma - period * mn
+        resid = max(abs(a0 + period * k - a) for k, a in zip(n, obs))
+    else:
+        a0, resid = (obs[0] if obs else 0.0), 0.0
+    total_rows = r["total"] // 3
+    rows_now, rows_ideal, table = 0, 0.0, []
+    frames_ideal = 0
+    for x in pf:
+        p, rows = x[0], x[1]
+        start = (p - 1) * lines
+        k0 = int((start - deaf - a0) // period)
+        ticks = [a0 + period * k - start for k in range(k0, k0 + 4)]
+        ticks = [t for t in ticks if -deaf < t < ACTIVE]
+        lost = [False] * ACTIVE
+        for t in ticks:
+            for ln in range(max(0, int(t)), min(ACTIVE, int(t + deaf + REARM) + 1)):
+                lost[ln] = True
+        ideal = rows if p == 1 else max(rows, ROWS_A_LINE * lost.count(False))
+        rows_now += rows
+        rows_ideal += ideal
+        if not frames_ideal and rows_ideal >= total_rows:
+            frames_ideal = p
+        table.append([p, [round(t) for t in ticks], rows, round(ideal)])
+    return {"deaf_lines": round(deaf, 1), "period": round(period, 2), "fit_resid": round(resid, 1),
+            "frames": r["frames"], "frames_ideal": frames_ideal or r["frames"],
+            "rows_now": rows_now, "rows_ideal": round(rows_ideal), "table": table}
 
 
 def line(r: dict) -> str:
@@ -278,6 +342,10 @@ def grid(name: str, a) -> list[dict]:
         # hundreds of frames: the head hold must be taken (held >= 1) and keep
         # the runs of empty frames short, APU RAM equal to the stream
         return [base(region="pal", deaf=d, ph=ph, **{**extra, "perframe": 400}) for d, ph in ((286, 2100), (700, 900))]
+    if name == "bound":
+        # NTSC, the tick inside the picture: what a re-arm after the deafness would give
+        return [base(region=a.region, deaf=d, ph=ph, **{**extra, "perframe": 400})
+                for d in (286, 700) for ph in range(0, 2101, 300)]
     if name == "sweep":
         return [base(region=r, deaf=d, late=lt, **extra) for r in ("ntsc", "pal")
                 for d in (1, 100, 286, 400, 700) for lt in (0, 2, 5)]
@@ -294,7 +362,7 @@ def grid(name: str, a) -> list[dict]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("grid", choices=["sweep", "guard", "phase", "stop", "hold", "one"])
+    ap.add_argument("grid", choices=["sweep", "guard", "phase", "stop", "hold", "bound", "one"])
     ap.add_argument("--region", default="ntsc")
     ap.add_argument("--deaf", type=int, default=286)
     ap.add_argument("--late", type=int, default=0)
@@ -317,6 +385,7 @@ def main() -> int:
     ap.add_argument("--perframe", type=int, default=0, metavar="N",
                     help="record the receiver's ports at each vblank for the first N frames (<= 400): "
                          "the rows each picture carried")
+    ap.add_argument("--verbose", action="store_true", help="bound: the table picture by picture")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
     ap.add_argument("--json", help="write the results here too")
     a = ap.parse_args()
@@ -325,6 +394,23 @@ def main() -> int:
         results = list(ex.map(run, cfgs))
     for r in results:
         print(line(r))
+    if a.grid == "bound":
+        by: dict[int, list] = {}
+        for r in results:
+            if "error" in r:
+                continue
+            b = r["bound"] = bound(r)
+            by.setdefault(r["cfg"]["deaf"], []).append(b)
+            print(f"  bound: deaf {b['deaf_lines']} lines, tick period {b['period']} lines (fit within "
+                  f"{b['fit_resid']}), frames {b['frames']} -> {b['frames_ideal']} with a perfect re-arm")
+            if a.verbose:
+                for p, ticks, rows, ideal in b["table"]:
+                    print(f"    picture {p:3d} ticks at {ticks} rows {rows:3d} ideal {ideal:3d}")
+        for d, bs in sorted(by.items()):
+            now = sum(b["frames"] for b in bs) / len(bs)
+            ideal = sum(b["frames_ideal"] for b in bs) / len(bs)
+            print(f"bound {a.region} deaf={d}: mean frames {now:.1f} -> {ideal:.1f} "
+                  f"({100 * (now - ideal) / now:.0f} % fewer) over {len(bs)} phases")
     if a.json:
         Path(a.json).write_text(json.dumps(results, indent=1))
     # a report, except for the stop grid (a tick that stops after the stream is a

@@ -20,7 +20,11 @@
  * With PERFRAME, the first PERFRAME frames are recorded: the receiver's ports
  * at each vblank (r_pf_*: what the picture carried) and the line where its
  * tick count changed during the next picture (watched from the end of the
- * frame's work to line 220).
+ * frame's work to line 220), and r_pf_cum: the rows the receiver had stored
+ * by that vblank, counted by the module's own state after its commit (the
+ * bytes of the entries done, over 3, plus the resume row of the entry the
+ * acknowledge names). The ports alone cannot say it: they name the entry by
+ * a 6-bit tag, and the entries of two banks open out of push order.
  */
 #include <snes.h>
 #include <snes/apustream.h>
@@ -42,6 +46,9 @@ u8 r_pf_code[PERFRAME], r_pf_rows[PERFRAME], r_pf_tick[PERFRAME];
 /* and the line where the tick count changed during the picture, watched from
  * the end of the frame's work (r_pf_from) to line 220; 255: not seen there */
 u8 r_pf_tline[PERFRAME], r_pf_from[PERFRAME];
+/* rows stored by the receiver up to each vblank, read after the commit */
+u16 r_pf_cum[PERFRAME];
+extern FAR u16 g_r, a_cpl;      /* the module's state: resume row, entry complete */
 static u16 vh_v, vh_h;
 static void read_vh(void);
 
@@ -223,8 +230,10 @@ int main(void)
 #endif
         refill();
 #if PERFRAME
-        if (r_frames <= PERFRAME)
+        if (r_frames <= PERFRAME) {
+            r_pf_cum[r_frames - 1] = (u16)(apuStreamBytes() / 3) + (a_cpl ? 0 : g_r);
             watch_tick();
+        }
 #endif
         if (!r_fin && r_pushed == NENT && !apuStreamPending())
             r_fin = r_frames;
