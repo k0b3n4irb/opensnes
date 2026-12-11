@@ -279,8 +279,11 @@ tick is done: at most 4 frames in a row carry nothing on luna, but the
 lines held carry no data, and the frames of that stretch carry less. How
 long the stretch lasts on a console depends on its APU clock, which was not
 measured (`devtools/apustreambench`, `--perframe`). In NTSC the tick moves
-about 52 lines a frame, a frame that carries nothing stays alone (up to 4
-in a row with a tick work of 700) and the module holds nothing longer there.
+about 52 lines a frame: the module predicts its line from where the
+pictures before stopped and holds the header in flight there, so the
+receiver re-arms after its work (at most 3 frames in a row carry nothing
+with a tick work of 700). The tick's period is measured from those stops,
+not assumed; it was measured on luna only, not on a console.
 Nothing checks a destination: an entry
 written below `$0300` lands on the receiver itself or on the SPC700's
 registers (`$00F0-$00FF`). `apuStreamInit()` and `apuStreamStop()` update

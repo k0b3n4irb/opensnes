@@ -9,10 +9,14 @@
  * is waiting for. The CPU only rewrites the HDMA tables, once a frame, from
  * the receiver's acknowledge: about 3 scanlines in the vblank, and the
  * table build during the picture. Measured on luna (devtools/apustreambench):
- * 365 to 418 bytes a frame in NTSC, 479 to 590 in PAL, with a receiver that
+ * 460 to 535 bytes a frame in NTSC, 479 to 590 in PAL, with a receiver that
  * does no work of its own; less when a driver's tick keeps it deaf, and how
- * much less depends on where the tick falls against the picture (395 to 588
- * in PAL with 2 860 SPC700 cycles of work a tick, 279 to 478 with 7 000).
+ * much less depends on where the tick falls against the picture (404 to 442
+ * in NTSC and 404 to 590 in PAL with 2 860 SPC700 cycles of work a tick, 295
+ * to 348 and 280 to 479 with 7 000). The module holds a header longer where
+ * the receiver can re-arm after its tick: where it predicts the tick in
+ * NTSC, at the top of the picture after a picture that received nothing in
+ * PAL.
  *
  * ## Who calls what, and when
  *

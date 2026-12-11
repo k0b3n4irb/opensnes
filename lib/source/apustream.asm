@@ -53,6 +53,17 @@
 ;     more. The decision is taken during the picture; the vblank part only
 ;     writes the hold byte of the slot it commits. The reach counts the
 ;     hold of the committed head. Off in NTSC, where it costs (measured);
+;   - the re-arm hold (NTSC): the tick moves about 52 lines a frame, and
+;     once its deafness has cost the receiver the header in flight, nothing
+;     more is heard in that picture. Update reads where each picture stopped
+;     (as_ln: the first line of every slot), fits the tick's period and
+;     phase from those stops on frame_count, predicts the tick's line in the
+;     next picture, and the vblank part holds the header of the slot on the
+;     ports at that line from RE lines before it to RLATE lines after its
+;     predicted end (rm_d lines of deafness, widened by RDUP on an ambiguous
+;     stop). On the committed slot it is only written longer than the head
+;     hold, which the reach counts (a shorter one corrupts: measured). Off
+;     in PAL (RPAL), where it measured no gain;
 ;   - V is checked before the commit: outside 225 <= V < 259 (NTSC) or 309
 ;     (PAL) nothing is written and the table stays as it was (safe);
 ;   - $43x7 is written 16-bit, which also writes $43x8: the hardware reloads
@@ -112,6 +123,31 @@
 .DEFINE HNTSC APUSTREAM_HNTSC
 .ENDIF
 .DEFINE RL    240               ; lines HDMA may run: the reach
+.IFNDEF APUSTREAM_RE              ; the re-arm hold (NTSC), test builds give other values:
+.DEFINE RE    3                 ; lines it starts before the predicted tick,
+.ELSE
+.DEFINE RE    APUSTREAM_RE
+.ENDIF
+.IFNDEF APUSTREAM_RLATE
+.DEFINE RLATE 3                 ; lines it lasts after the predicted end of deafness
+.ELSE
+.DEFINE RLATE APUSTREAM_RLATE
+.ENDIF
+.IFNDEF APUSTREAM_RDUP
+.DEFINE RDUP  2                 ; lines added to the deafness estimate when a hold failed
+.ELSE
+.DEFINE RDUP  APUSTREAM_RDUP
+.ENDIF
+.IFNDEF APUSTREAM_RPAL
+.DEFINE RPAL  0                 ; 1: the re-arm hold in PAL too
+.ELSE
+.DEFINE RPAL  APUSTREAM_RPAL
+.ENDIF
+.IFNDEF APUSTREAM_RNTSC
+.DEFINE RNTSC 1                 ; 0: no re-arm hold in NTSC (the module before it)
+.ELSE
+.DEFINE RNTSC APUSTREAM_RNTSC
+.ENDIF
 .DEFINE SPIN  $FFFF             ; polls of a handshake step before giving up
 
 .IFNDEF APUSTREAM_SEQ0
@@ -138,12 +174,15 @@
 .DEFINE v_wb    tcc__lf+32
 .DEFINE v_n     tcc__lf+34
 .DEFINE v_t2    tcc__lf+36
+.DEFINE v_ln    tcc__lf+38
 
 .RAMSECTION ".apustream_tables" BANK $7E SLOT 2
     as_t1:      dsb 3*TB        ; pairs channel, three regions
     as_t2:      dsb 3*TB        ; singles channel
     as_t3:      dsb 3*TB        ; number channel
     as_bk:      dsb 3*128       ; slot -> queue slot, per region (62 used of 64)
+    as_ln:      dsb 3*128       ; slot -> its first line from the region's first slot
+                                ; (headers HL, rows whole; the terminator's: the total)
     as_hist:    dsb 512         ; seq & 255 -> queue slot (QN: the empty entry)
 .ENDS
 
@@ -205,6 +244,42 @@
     h_hold:     dsb 2           ; lines the next commit's head slot holds its header
     g_hold:     dsb 2           ; the head hold of the committed table
     as_held:    dsb 2           ; commits whose head slot held its header longer (tests)
+    ; the re-arm hold (NTSC): the tick model, the hold planned, the commits
+    rm_p:       dsb 2           ; tick period, 1/16 lines (0: not known)
+    rm_d:       dsb 2           ; lines of deafness a tick (learnt upwards)
+    rm_f:       dsb 2           ; model: the next tick is rm_t (1/16 lines, signed) from
+    rm_t:       dsb 2           ; the top of picture rm_f (a frame_count)
+    rm_of:      dsb 2           ; the last tick seen: picture ($FFFF: none),
+    rm_ot:      dsb 2           ; line (1/16),
+    rm_otk:     dsb 2           ; tick count's low byte after it
+    rm_go:      dsb 2           ; 1: a hold is planned for the commit of frame w_f
+    w_f:        dsb 2
+    w_t:        dsb 2           ; the tick predicted in that picture (1/16 lines, signed)
+    w_from:     dsb 2           ; the hold's slot starts at or before this line (signed),
+    w_wake:     dsb 2           ; its header is held up to this line,
+    w_lim:      dsb 2           ; and for fewer lines than this
+    g_fc:       dsb 2           ; the commit: its frame, the tick count's low byte,
+    g_tk:       dsb 2
+    g_hs:       dsb 2           ; the seq whose header it holds ($FFFF: none),
+    g_hc:       dsb 2           ; for so many lines
+    p_c:        dsb 2           ; the commit before: g_c ($FFFF: none), g_r, g_cb,
+    p_r:        dsb 2
+    p_cb:       dsb 2
+    p_fc:       dsb 2           ; g_fc, g_tk, g_hs, g_hc,
+    p_tk:       dsb 2
+    p_hs:       dsb 2
+    p_hc:       dsb 2
+    p_tp:       dsb 2           ; and the tick predicted for its picture ($8000: none)
+    as_rmh:     dsb 2           ; commits that held a header for a re-arm (tests)
+    as_rmf:     dsb 2           ; holds that failed (the receiver woke after them; tests)
+    as_l16:     dsb 2           ; a frame's lines, 1/16 (262 or 312)
+    f_ok:       dsb 2           ; 1: Update found the hold for a commit of B at seq f_c,
+    f_c:        dsb 2           ; resume row f_rlo..f_rhi: the slot at table offset
+    f_rlo:      dsb 2           ; f_off (seq f_seq) holds its header f_k0 + row lines
+    f_rhi:      dsb 2
+    f_k0:       dsb 2
+    f_off:      dsb 2
+    f_seq:      dsb 2
 .ENDS
 
 
@@ -379,6 +454,7 @@ apuStreamInit:
     ldy #4
     lda [tcc__r0],y             ; config->tickWork
     sta.l $002141               ; ports 1 and 2
+    sta.w rm_d                  ; (the deafness estimate is made from it below)
     sep #$20
     .ACCU 8
     lda #1
@@ -441,6 +517,41 @@ apuStreamInit:
     bra ++
 +   lda #259
 ++  sta.w vlim
+    cmp #309
+    beq +
+    lda #262*16                 ; a frame in 1/16 lines
+    bra ++
++   lda #312*16
+++  sta.w as_l16
+    ; ---- the re-arm hold's model: nothing seen yet; the deafness from the
+    ; stock receiver's work (10 SPC700 cycles an iteration, 30 for the rest,
+    ; 65 a line), 0 for a driver's own, learnt upwards from the pictures
+    stz.w rm_p
+    stz.w rm_go
+    stz.w as_rmh
+    stz.w as_rmf
+    lda #$FFFF
+    sta.w rm_of
+    sta.w w_f
+    sta.w p_c
+    sta.w g_hs
+    sta.w p_hs
+    lda.w rm_d
+    cmp #6000
+    bcc +
+    lda #255
+    bra ++
++   asl a                       ; 10x + 30
+    sta v_tmp
+    asl a
+    asl a
+    clc
+    adc v_tmp
+    adc #30
+    ldx #65
+    stx v_s
+    jsr div8
+++  sta.w rm_d
     ; ---- the state: as if seq SEQ0 (an empty entry) were committed in region 2
     stz.w q_head
     stz.w q_count
@@ -631,6 +742,160 @@ apuStreamVblank:
     asl a                       ; 6n
     adc.w bbase,y
     sta v_o
+    ; ---- the re-arm hold (NTSC), worked out before V is read: the slot that
+    ; starts last at or before line w_from of the coming picture, and the lines
+    ; its header must be held for the receiver, deaf from the predicted tick,
+    ; to re-arm on it (Update plans it: w_*). Written after the V check.
+    lda.w rm_go
+    beq @nh0
+    lda.l frame_count
+    cmp.w w_f
+    beq @pl                     ; the commit it was planned for
+@nh0:
+    lda #$FFFF
+    sta v_n                     ; no hold
+    jmp @nh1
+@pl:
+    stx v_j                     ; 2k, for the patch
+    lda.w f_ok                  ; Update worked it out for the c and the rows it
+    beq @slow                   ; expected (the receiver at line 225 of the
+    cpy.w buf                   ; picture shown), for B
+    bne @slow
+    lda.w f_c
+    cmp #$FFFF
+    bne +
+    lda.w f_ok                  ; any c: its own header (2), or none (3)
+    cmp #3
+    beq @fn
+    bra @fh
++   cmp v_s
+    bne @slow
+    lda v_cpl
+    beq +
+    lda #0
+    bra ++
++   lda v_row
+++  cmp.w f_rlo
+    bcc @slow
+    cmp.w f_rhi
+    beq +
+    bcs @slow
++   ldx.w f_ok
+    cpx #1
+    bne +
+    clc                         ; 1: slot f_seq, f_k0 + r lines
+    adc.w f_k0
+    sta v_bank
+    lda.w f_off
+    sta v_n
+    lda.w f_seq
+    sta v_lines
+    bra @fx
++   cpx #2
+    beq @fh
+@fn:
+    lda #$FFFF                  ; 3: no hold
+    sta v_n
+    bra @fx
+@fh:                            ; 2: c's own header, f_k0 lines, if longer than
+    lda.w f_k0                  ; the head hold (PAL)
+    cmp.w h_hold
+    bcc +
+    beq +
+    sta v_bank
+    lda v_o
+    sta v_n
+    lda v_s
+    sta v_lines
+    bra @fx
++   lda #$FFFF
+    sta v_n
+@fx:
+    jmp @nh
+@slow:
+    lda #$FFFF
+    sta v_n
+    lda v_tmp                   ; as_ln offset of c's slot
+    asl a
+    clc
+    adc.w bkbase,y
+    tax
+    stx v_wb
+    lda.w bend,y                ; ...and of the terminator
+    sec
+    sbc.w b0,y
+    asl a
+    clc
+    adc.w bkbase,y
+    sta v_lim
+    cpx v_lim
+    bcc +
+    jmp @nh                     ; an empty table: nothing to hold
++   lda v_cpl                   ; base: c's first row this picture, in region lines
+    beq +
+    lda #0
+    bra ++
++   lda v_row
+++  clc
+    adc.w as_ln,x
+    sta v_seq
+    lda.w w_from
+    bmi @nhd                    ; before line 0: c's own header
+    lda.w w_from
+    clc
+    adc v_seq
+    sta v_t2
+-   inx
+    inx
+    cpx v_lim
+    bcs +                       ; never the terminator
+    lda.w as_ln,x
+    cmp v_t2
+    bcc -
+    beq -
++   dex
+    dex
+    cpx v_wb
+    beq @nhd
+    lda.w as_ln,x               ; the slot's first line in the picture
+    sec
+    sbc v_seq
+    bra @nhc
+@nhd:
+    lda #0
+@nhc:
+    sta v_bank
+    lda.w w_wake                ; lines held: up to w_wake
+    sec
+    sbc v_bank
+    bmi @nh
+    cmp #HL+1
+    bcc @nh                     ; no longer than a header anyway
+    cmp.w w_lim
+    bcs @nh                     ; costs more than it saves, or over HMAX
+    sta v_bank
+    cpx v_wb
+    bne +
+    cmp.w h_hold                ; c's own header: never shorter than the head hold
+    bcc @nh                     ; (PAL), which the reach counts
+    beq @nh
++
+    txa                         ; slot index * 2
+    sec
+    sbc.w bkbase,y
+    sta v_t2
+    lsr a
+    clc
+    adc.w b0,y
+    sta v_lines                 ; its seq
+    lda v_t2                    ; table offset: index * 6
+    asl a
+    adc v_t2                    ; C = 0
+    adc.w bbase,y
+    sta v_n
+@nh:
+    ldx v_j
+@nh1:
     sei                         ; from V read to the last $43x2/$43x7 write: an
                                 ; IRQ here could push the writes past V = 0
                                 ; (the plp of @ret gives I back)
@@ -689,7 +954,22 @@ apuStreamVblank:
     sta.w as_t3,y
     rep #$20
     .ACCU 16
-++  lda v_o
+++  lda v_n                     ; the re-arm hold
+    cmp #$FFFF
+    beq +
+    tay
+    lda v_bank
+    sta.w g_hc
+    sep #$20
+    .ACCU 8
+    sta.w as_t1,y
+    sta.w as_t2,y
+    sta.w as_t3,y
+    rep #$20
+    .ACCU 16
+    lda v_lines
++   sta.w g_hs
+    lda v_o
     clc
     adc #(as_t1 & $FFFF)
     ldx.w co_p
@@ -714,6 +994,11 @@ apuStreamVblank:
     lda v_cpl
     sta.w a_cpl
     sty.w g_cb                  ; the two other regions are free for the next B and F
+    lda.l frame_count           ; the commit's frame and tick count, for the model
+    sta.w g_fc
+    lda.l $002141
+    and #$00FF
+    sta.w g_tk
     stz.w g_ready               ; = committed: the active part builds the next B and F
     bra @ret
 @bad:
@@ -945,7 +1230,7 @@ apuStreamUpdate:
     cmp #HL+1                   ; a longer hold in a table that held g_c
     bcc +
     inc.w as_held
-+
++   jsr rearm
     ; ---- reach of the committed table: R = last seq starting before line RL.
     ; Its head slot (seq g_c) holds its header g_hold lines
     lda.w g_c
@@ -1105,12 +1390,567 @@ apuStreamUpdate:
     tax
     dec v_n
     bra -
-+   lda #1
++   jsr rmfast
+    lda #1
     sta.w g_ready
 @ret:
     plb
     plp
     rtl
+
+;------------------------------------------------------------------------------
+; rearm (from apuStreamUpdate, NTSC): the re-arm hold.
+;
+; In NTSC the receiver's 50 Hz tick moves about 52 lines a picture and falls
+; inside it four pictures in six; deaf, the receiver lets rows go by, then
+; drops every row up to the next header of its entry, and that header only
+; comes next frame: the rest of the picture is lost (measured: 43 % of the
+; frames with 2 860 SPC700 cycles of work a tick, 56 % with 7 000; run.py
+; bound). So a commit holds the header of the slot that starts last before
+; the predicted tick until the predicted end of the deafness: no row is sent
+; while the receiver is deaf, and it re-arms on that header (its own entry's,
+; or the next one's with its entry complete) once awake.
+;
+; The tick model: a line where the receiver stopped short in a picture is a
+; tick seen; two seen ticks give the period (frames * lines + lines between,
+; over the ticks counted between them), and each one seen after resets the
+; phase and moves the period by its error over the ticks between (at most
+; half a line). A picture whose stop says the hold came and went while the
+; receiver was still deaf makes the deafness estimate grow (by a quarter and
+; 4 lines). Nothing here is needed for the stream to be right: a wrong model
+; only costs lines.
+;------------------------------------------------------------------------------
+rearm:
+    .ACCU 16
+    .INDEX 16
+.IF RPAL == 0
+    lda.w vlim
+    cmp #309
+    bne +
+    rts
++
+.ENDIF
+.IF RNTSC == 0
+    lda.w vlim
+    cmp #259
+    bne +
+    rts
++
+.ENDIF
+    ; ---- the picture of the commit before (frame p_fc), read only if this
+    ; commit came the frame after it: then the acknowledge is that picture's
+    lda.w p_c
+    cmp #$FFFF
+    bne +
+    jmp @pred
++   lda.w p_fc
+    inc a
+    cmp.w g_fc
+    beq +
+    jmp @pred
++   ldy.w p_cb
+    lda.w p_c
+    sec
+    sbc.w b0,y
+    asl a
+    clc
+    adc.w bkbase,y
+    tax
+    lda.w as_ln,x
+    clc
+    adc.w p_r
+    sta v_n                     ; its first row, in region lines
+    lda.w bend,y
+    sec
+    sbc.w b0,y
+    asl a
+    clc
+    adc.w bkbase,y
+    tax
+    lda.w as_ln,x
+    sec
+    sbc v_n
+    sta v_wb                    ; the table's lines in the picture
+    lda.w p_hs
+    cmp #$FFFF
+    beq +
+    lda v_wb
+    clc
+    adc.w p_hc
+    sec
+    sbc #HL
+    sta v_wb
++   lda v_wb
+    cmp #225
+    bcc +
+    lda #225
++   sta v_wb                    ; ...the lines HDMA ran
+    lda.w a_s                   ; where the receiver stopped: seq v_j, rows v_row,
+    sta v_j                     ; or (v_cpl) at the header of v_j
+    lda.w g_r
+    sta v_row
+    stz v_cpl
+    lda.w a_cpl
+    beq +
+    inc v_j
+    inc v_cpl
++   lda v_j
+    cmp.w p_c
+    bcs +
+    jmp @pred
++   cmp.w bend,y
+    beq +
+    bcc +
+    jmp @pred
++   stz v_t2                    ; v_t2: v_j's first line in the picture
+    lda v_j
+    cmp.w p_c
+    beq @st
+    sec
+    sbc.w b0,y
+    asl a
+    clc
+    adc.w bkbase,y
+    tax
+    lda.w as_ln,x
+    sec
+    sbc v_n
+    sta v_t2
+    lda.w p_hs                  ; a hold before it
+    cmp v_j
+    bcs @st
+    lda v_t2
+    clc
+    adc.w p_hc
+    sec
+    sbc #HL
+    sta v_t2
+@st:
+    lda #HL                     ; v_bank: lines of its header
+    sta v_bank
+    lda v_j
+    cmp.w p_hs
+    bne +
+    lda.w p_hc
+    sta v_bank
++   stz v_tmp                   ; v_tmp: its first row in the picture
+    lda v_j
+    cmp.w p_c
+    bne +
+    lda.w p_r
+    sta v_tmp
++   lda v_cpl
+    bne @hdr
+    lda v_t2                    ; S = first line + header + rows got here
+    clc
+    adc v_bank
+    clc
+    adc v_row
+    sec
+    sbc v_tmp
+    sta v_t2
+    lda v_j
+    cmp.w p_hs
+    bne @cls
+    lda v_row
+    cmp v_tmp
+    bne @cls
+    bra @amb                    ; stopped right after the hold
+@hdr:
+    lda v_j
+    cmp.w p_hs
+    beq @amb                    ; stopped right before the hold
+@cls:
+    lda v_t2
+    inc a
+    inc a
+    cmp v_wb
+    bcc +
+    jmp @pred                   ; up to the end: no tick, or the hold worked
++   lda v_t2
+    cmp #HL+2
+    bcs @exact
+    jmp @pred                   ; at the top: the tick fell before line 0
+@amb:                           ; the receiver woke after the hold: longer
+    inc.w as_rmf
+    lda.w rm_d
+    clc
+    adc #RDUP
+    cmp #255
+    bcc +
+    lda #255
++   sta.w rm_d
+    jmp @pred
+@exact:                         ; a tick at line v_t2 of picture p_fc
+    asl a
+    asl a
+    asl a
+    asl a
+    sta v_t2
+    lda.w p_tk                  ; v_s: ticks since the last one seen
+    sec
+    sbc.w rm_otk
+    and #$00FF
+    sta v_s
+    lda.w rm_p
+    beq @init
+    lda.w p_tp
+    cmp #$8000
+    beq @init
+    lda v_t2
+    sec
+    sbc.w p_tp
+    sta v_tmp                   ; e = seen - predicted
+    bpl +
+    eor #$FFFF
+    inc a
++   cmp #512
+    bcs @init                   ; 32 lines off or more: the period again
+    ldx v_s
+    beq @ref
+    jsr div8                    ; |e| / ticks
+    cmp #9
+    bcc +
+    lda #8
++   bit v_tmp
+    bpl +
+    eor #$FFFF
+    inc a
++   clc
+    adc.w rm_p
+    sta.w rm_p
+    bra @ref
+@init:                          ; (frames * lines + dT) / ticks since the last one seen
+    stz.w rm_p
+    lda.w rm_of
+    cmp #$FFFF
+    beq @ref
+    lda v_s
+    beq @ref
+    lda.w p_fc
+    sec
+    sbc.w rm_of
+    beq @ref
+    cmp #13                     ; 12 frames at most: the sum stays below 65536
+    bcs @ref
+    tax
+    lda v_t2
+    sec
+    sbc.w rm_ot
+-   clc
+    adc.w as_l16
+    dex
+    bne -
+    jsr div8
+    cmp.w as_l16
+    bcc @ref                    ; under a frame: not followed (several ticks a picture)
+    sta.w rm_p
+@ref:
+    lda.w p_fc
+    sta.w rm_of
+    sta.w rm_f
+    lda v_t2
+    sta.w rm_ot
+    sta.w rm_t
+    lda.w p_tk
+    sta.w rm_otk
+@pred:
+    ; ---- this commit, for the next call
+    lda #$8000
+    ldx.w w_f
+    cpx.w g_fc
+    bne +
+    lda.w w_t
++   sta.w p_tp
+    lda.w g_c
+    sta.w p_c
+    lda.w g_r
+    sta.w p_r
+    lda.w g_cb
+    sta.w p_cb
+    lda.w g_fc
+    sta.w p_fc
+    lda.w g_tk
+    sta.w p_tk
+    lda.w g_hc
+    sta.w p_hc
+    lda.w g_hs
+    sta.w p_hs
+    cmp #$FFFF
+    beq +
+    inc.w as_rmh
++   ; ---- the next commit's hold (frame g_fc + 1)
+    stz.w rm_go
+    lda #$FFFF
+    sta.w w_f
+    lda.w rm_p
+    bne +
+    rts
++   lda.w rm_d
+    clc
+    adc #RLATE+2
+    asl a
+    asl a
+    asl a
+    asl a
+    sta v_s                     ; a tick before -v_s/16 deafens no line of the picture
+    lda.w g_fc
+    inc a
+    sta v_j
+    sec
+    sbc.w rm_f
+    cmp #65
+    bcc @nrm
+    stz.w rm_p                  ; the model too old: start again
+    lda #$FFFF
+    sta.w rm_of
+    rts
+@nrm:
+    lda.w rm_t
+    clc
+    adc v_s
+    bpl +
+    lda.w rm_t
+    clc
+    adc.w rm_p
+    sta.w rm_t
+    bra @nrm
++   lda.w rm_f
+    cmp v_j
+    beq +
+    lda.w rm_t
+    sec
+    sbc.w as_l16
+    sta.w rm_t
+    inc.w rm_f
+    bra @nrm
++   lda v_j
+    sta.w w_f
+    lda.w rm_t
+    sta.w w_t
+    bmi +
+    cmp #225*16
+    bcc +
+    rts                         ; no tick in that picture
++   ldx #4                      ; the line: rm_t / 16, signed
+-   cmp #$8000
+    ror a
+    dex
+    bne -
+    sta v_t2
+    sec
+    sbc #RE
+    sta.w w_from
+    lda v_t2
+    clc
+    adc #RLATE+1
+    adc.w rm_d
+    sta.w w_wake
+    lda v_t2                    ; w_lim: the lines it would save, at most HMAX + 1
+    bpl +
+    lda #0
++   eor #$FFFF
+    sec
+    adc #225+HL
+    cmp #HMAX+2
+    bcc +
+    lda #HMAX+1
++   sta.w w_lim
+    lda #1
+    sta.w rm_go
+    rts
+
+; rmfast: the re-arm hold worked out now for the commit the vblank part will
+; most likely make: B at the receiver's place at line 225 of the picture shown
+; now (B starts at g_c: in B's lines that is g_r + 225 less the hold shown).
+; The vblank part then only checks c and the row against a range. f_ok:
+; 1 hold slot f_seq (table offset f_off) f_k0 + r lines, 2 hold c's own header
+; f_k0 lines, 3 no hold; valid for c = f_c ($FFFF: any) and r in f_rlo..f_rhi.
+rmfast:
+    .ACCU 16
+    .INDEX 16
+    stz.w f_ok
+    lda.w rm_go
+    bne +
+    rts
++   lda.w w_from
+    bpl +
+    lda #$FFFF                  ; before line 0: c's own header, w_wake lines
+    sta.w f_c                   ; whatever c and r
+    lda.w w_wake
+    sta.w f_k0
+    cmp #HL+1
+    bcc @hn
+    cmp.w w_lim                 ; (a count byte past 127 would read as repeat)
+    bcs @hn
+    lda #2
+    sta.w f_ok
+    rts
+@hn:
+    lda #3
+    sta.w f_ok
+    rts
++   lda.w g_r
+    clc
+    adc #225
+    ldx.w g_hs
+    cpx #$FFFF
+    beq +
+    clc
+    adc #HL
+    sec
+    sbc.w g_hc
++   sta v_t2                    ; the expected place, in B's lines
+    ldy.w buf
+    lda.w bend,y
+    sec
+    sbc.w b0,y
+    asl a
+    clc
+    adc.w bkbase,y
+    sta v_lim                   ; the terminator's offset
+    ldx.w bkbase,y
+    jsr @walk                   ; c': the slot holding that place
+    stx v_wb
+    txa
+    sec
+    sbc.w bkbase,y
+    lsr a
+    clc
+    adc.w b0,y
+    sta.w f_c
+    lda v_t2
+    sec
+    sbc.w as_ln,x
+    sec
+    sbc #HL
+    bpl +
+    lda #0                      ; in the header: c' acknowledged at row 0
++   clc
+    adc.w as_ln,x
+    clc
+    adc.w w_from
+    sta v_t2                    ; the target line
+    jsr @walk                   ; k
+    stx v_j
+    ; the rows r of c' that keep k: ln[c'] + r + w_from < ln[k+1]
+    lda.w as_ln+2,x
+    clc                         ; - w_from - 1
+    sbc.w w_from
+    ldx v_wb
+    sec
+    sbc.w as_ln,x
+    bpl +
+    rts
++   sta.w f_rhi
+    stz.w f_rlo
+    lda v_j
+    cmp v_wb
+    bne @nk
+    ; k = c': its own header for w_wake lines, if that is a hold (r < rhi only)
+    lda.w w_wake
+    sta.w f_k0
+    lda.w w_wake
+    cmp #HL+1
+    bcc @none
+    cmp.w w_lim
+    bcs @none
+    lda #2
+    sta.w f_ok
+    rts
+@nk:
+    ; and ln[k] <= ln[c'] + r + w_from
+    ldx v_j
+    lda.w as_ln,x
+    sec
+    sbc.w w_from
+    ldx v_wb
+    sec
+    sbc.w as_ln,x
+    bmi +
+    sta.w f_rlo
++   ldx v_j                     ; k0 = w_wake - ln[k] + ln[c']
+    lda.w w_wake
+    sec
+    sbc.w as_ln,x
+    ldx v_wb
+    clc
+    adc.w as_ln,x
+    sta.w f_k0
+    clc                         ; the hold at r = rlo: no longer than a header,
+    adc.w f_rlo                 ; or over the limit: none for the whole range
+    bmi @none                   ; (it only grows with r: a range cut short
+    cmp #HL+1                   ; of the limit is still a fast "none")
+    bcc @lim
+    cmp.w w_lim
+    bcs @none
+    lda.w w_lim                 ; r up to w_lim - 1 - k0
+    dec a
+    sec
+    sbc.w f_k0
+    cmp.w f_rhi
+    bcs +
+    sta.w f_rhi
++   ldx v_j
+    txa
+    sec
+    sbc.w bkbase,y
+    sta v_tmp
+    lsr a
+    clc
+    adc.w b0,y
+    sta.w f_seq
+    lda v_tmp
+    asl a
+    adc v_tmp
+    adc.w bbase,y
+    sta.w f_off
+    lda #1
+    sta.w f_ok
+    rts
+@lim:                           ; too short at rlo: not worked out here
+    rts
+@none:
+    lda #3
+    sta.w f_ok
+    rts
+@walk:                          ; X: from this offset, the last slot whose first
+    inx                         ; line is <= v_t2, never the terminator
+    inx
+    cpx v_lim
+    bcs +
+    lda.w as_ln,x
+    cmp v_t2
+    bcc @walk
+    beq @walk
++   dex
+    dex
+    rts
+
+; div8: A = A / v_s (hardware divider, 16 / 8 bits), interrupts held off
+div8:
+    .ACCU 16
+    .INDEX 16
+    php
+    sei
+    sta.l $004204
+    sep #$20
+    .ACCU 8
+    lda v_s
+    sta.l $004206
+    rep #$20
+    .ACCU 16
+    nop                         ; 16 cycles for the quotient
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    lda.l $004214
+    plp
+    rts
 
 ; region: Y = region (0/2/4): v_ty, v_tyl, v_bk for a build there
 region:
@@ -1123,6 +1963,7 @@ region:
     sta v_tyl
     lda.w bkbase,y
     sta v_bk
+    stz v_ln
     rts
 
 ; fresh: v_bank = bank of the first queued entry neither done nor in the
@@ -1217,10 +2058,13 @@ app:
 @ald:
     rts
 
-; term: the terminator at v_ty
+; term: the terminator at v_ty (and its line: the table's length)
 term:
     .ACCU 16
     .INDEX 16
+    ldy v_bk
+    lda v_ln
+    sta.w as_ln,y
     ldy v_ty
     sep #$20
     .ACCU 8
@@ -1298,6 +2142,12 @@ add:
     lsr a
     ldy v_bk
     sta.w as_bk,y
+    lda v_ln                    ; the slot's first line; the next one's after it
+    sta.w as_ln,y
+    sec                         ; + HL + m
+    adc.w as_qrows,x
+    adc #HL-1
+    sta v_ln
     iny
     iny
     sty v_bk
@@ -1357,6 +2207,21 @@ rebase:
     beq +
     jsr @sub
     sta.w h_pc
++   lda.w p_c
+    cmp #$FFFF
+    beq +
+    jsr @sub
+    sta.w p_c
++   lda.w p_hs
+    cmp #$FFFF
+    beq +
+    jsr @sub
+    sta.w p_hs
++   lda.w g_hs
+    cmp #$FFFF
+    beq +
+    jsr @sub
+    sta.w g_hs
 +   ldx #0
 -   lda.w b0,x
     jsr @sub

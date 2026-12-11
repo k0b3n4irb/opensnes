@@ -11,6 +11,7 @@
 #  * the head hold is taken: as_held, the module's count of commits whose
 #    head header was held longer after a picture that received nothing, was
 #    21 (at least 1: make tests goes through that path);
+#  * the re-arm hold stays off in PAL (as_rmh 0);
 #  * APU RAM: the file's first bytes, the bytes at an entry boundary
 #    ($2000 + 189 * 42 = $3F02), its last bytes, and the byte after the end,
 #    which no entry may write (the last entry starts earlier instead).
@@ -22,6 +23,7 @@ region = "pal"
 stream_error  = { eq = 0, width = 2 }
 stream_frames = { ge = 1, le = 280, width = 2 }
 as_held       = { ge = 1, width = 2 }
+as_rmh        = { eq = 0, width = 2 }
 
 [asserts.blocks]
 head        = { space = "aram", offset = "2000", hex = "11365b80a5caef14395e83a8cdf2173c" }
