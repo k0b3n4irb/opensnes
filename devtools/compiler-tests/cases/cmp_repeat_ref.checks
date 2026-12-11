@@ -1,0 +1,6 @@
+env QBE_NO_ROTATE=1
+# the label between the two compares is the target of the goto
+in f: present (?m)^\tbra @mid\.\d+\n
+# so the second compare stays: equal, then below, each its own compare
+in f: present (?m)^\tcpx\.w #3\n\tbeq @[\w.]+\n(?:@[\w.]+:\n)*@mid\.\d+:\n\tcpx\.w #3\n\tbcs
+count 2 cpx\.w #3\n

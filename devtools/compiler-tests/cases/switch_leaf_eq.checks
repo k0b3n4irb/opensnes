@@ -1,0 +1,13 @@
+# cproc: the leaves 1 and 9 are one compare each, an equality; the root 5
+# keeps its two (equal, then below). The repeated compare rule is off here,
+# so the root's second compare stays and the count is cproc's alone.
+env QBE_NO_CMP_REPEAT=1
+in sw: present (?m)^\tcmp\.w #5\n\tbeq @switch_case\.\d+\n@switch_ne\.\d+:\n\tcmp\.w #5\n\tbcc
+count 2 cmp\.w #5\n
+count 1 cmp\.w #1\n
+count 1 cmp\.w #9\n
+# a leaf's equality goes to the case, else to the default (either way
+# round, as the blocks are laid out): no `<` test after it
+in sw: present (?m)^\tcmp\.w #9\n\tbne @switch_default\.\d+\n@switch_case\.\d+:
+in sw: present (?m)^\tcmp\.w #1\n\tbeq @switch_case\.\d+\n@switch_default\.\d+:
+

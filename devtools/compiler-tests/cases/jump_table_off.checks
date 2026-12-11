@@ -1,6 +1,9 @@
 # L2: the twin of jump_table, with the table off: the binary search of
-# compares cproc builds, a value compared twice at each node.
+# compares cproc builds: at each inner node one compare read twice (equal,
+# then below; the repeated compare is dropped since qbe's cmp_repeat), a
+# leaf an equality alone (since cproc tests a leaf for equality alone).
 env QBE_NO_JUMP_TABLE=1
 in dense: absent jtt
 in dense: absent jmp \(
-in dense: present cmp\.w #3\n\tbeq @switch_case\.\d+\n@switch_ne\.\d+:\n\tcmp\.w #3\n
+in dense: present cmp\.w #3\n\tbeq @switch_case\.\d+\n@switch_ne\.\d+:\n\tbcc @switch_lt\.\d+\n
+in dense: present cmp\.w #7\n\tbne @switch_default\.\d+\n

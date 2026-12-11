@@ -29,8 +29,8 @@ reformat without updating the script.
 <!-- BEGIN PINS -->
 | path | sha | source |
 |------|-----|--------|
-| compiler/cproc | 18eecca664b0f348f7f06c467bd11ea9328aeb31 | github.com/k0b3n4irb/cproc:feat/b2-far-qualifier |
-| compiler/qbe | e8525cc5d007df4c877fe7a06a4a35f95b4da251 | github.com/k0b3n4irb/qbe:p16 |
+| compiler/cproc | 7b62ab69095c7d1b70824888ae50d1b3522eff58 | github.com/k0b3n4irb/cproc:feat/b2-far-qualifier |
+| compiler/qbe | d26e3be8475b7f09fd3cdf201cf0b8631f0cdfb1 | github.com/k0b3n4irb/qbe:p16 |
 | compiler/wla-dx | 08c7bcfc42d360d1c5e83f360a07a292bcf6bb5d | github.com/k0b3n4irb/wla-dx:opensnes/linkfile-long-lines (v10.7 + 10) |
 <!-- END PINS -->
 
@@ -44,9 +44,10 @@ submodule, and `devtools/verify_toolchain.py` fails when it is not (a
 shallow clone skips the check with a note). Update the number in the
 commit that moves the pin.
 
-### compiler/cproc — 51 patches since upstream merge-base 7051114
+### compiler/cproc — 52 patches since upstream merge-base 7051114
 
 ```
+7b62ab6 qbe: a switch leaf is tested for equality alone — `casesearch` emits `jnz eq, case, default` for a node with no child, whose `<` test sent both ways to the default; compares repeated across one branch 47 -> 30 on the examples and the library, -127 bytes of C code (2026-12-11)
 18eecca attr: noinline reaches QBE as a linkage keyword — `__attribute__((noinline))` / `[[gnu::noinline]]` was skipped like any unknown hint and a one-site static marked noinline was absorbed all the same; kept per declarator (a parameter's or a member's is not the function's), merged across declarations, emitted before `function`; ignored on an object, as GCC does (I1 S3, 2026-11-14)
 82e1c1d attr: GNU attributes whose omission changes the program are refused — `mode`, `vector_size`, `ext_vector_type`, `alias`, `cleanup`, `section`, `noinit`, `persistent`, `ms_struct`, `scalar_storage_order` were skipped like any unknown attribute: `sizeof` of a `mode(QI)` type was 2, of a `vector_size(8)` type 2; the message names the attribute and why, in every spelling (`__mode__`, `[[gnu::mode]]`); weak, ifunc, may_alias, noreturn, naked, transparent_union stay skipped (harmless or a loud link error) (gcc.c-torture 20020108-1, scal-to-vec2, 2026-11-09)
 d337fd5 expr: an address above `$FFFF` cast to a plain pointer is refused — `(u8 *)0x708040` kept its bank only at a constant index, `p[i]` went to bank $00; a `__far` or `const` pointee, a function pointer and a negative sentinel pass; the value of `(u8 *)(BASE + 0x40 * n)` is computed without folding the tree (STRUCTURAL_DEFECTS A10, 2026-10-25)
@@ -103,7 +104,7 @@ own structural defect is tracked as A6 in the structural-defects catalogue;
 reducing pointer storage cascades through QBE w65816's indirect-call emit
 pass). Empirically validated against the full quick test suite.
 
-### compiler/qbe — 179 patches since the fork's squash root 77fe846 (the bulk of the SDK's compiler magic)
+### compiler/qbe — 181 patches since the fork's squash root 77fe846 (the bulk of the SDK's compiler magic)
 
 Upstream base: QBE `120f316` (2025-05-30, "skip deleted phis in use width
 scan"), located by blob matching on 2026-09-13 — the fork's root commit is
@@ -115,6 +116,8 @@ ratchets in `devtools/toolchain-suites/`); QBE's `tools/test.sh` is
 Selected highlights (full list via `git -C compiler/qbe log HEAD --not upstream/master --oneline`):
 
 ```
+d26e3be fix(w65816): a repeated compare of memory is kept — `cmp_repeat` takes an immediate or a stack slot only: a `volatile` global read twice by the C lost its second read (2026-12-11)
+97cbf4f perf(w65816): a compare repeated across one branch is dropped — `relax_branches` (`cmp_repeat`, in its fixed-point sweeps) drops a `cmp`/`cpx`/`cpy` identical to one before it across at most one conditional branch and labels nothing else names; 34 compares on the examples and the library, -39 bytes of C code; `QBE_NO_CMP_REPEAT=1` (2026-12-11)
 e8525cc perf(w65816): a jump to the next instruction is dropped — `relax_branches` deletes a `jmp`, `bra` or conditional branch whose target is reached through lines that emit no byte, in its fixed-point sweeps; 55 of 1801 local jumps on the examples and the library, -132 bytes of C code (2026-12-11)
 0f09996 perf(w65816): short branches to the fixed point, with exact reach — `relax_branches` repeats the decision over the function's lines until no triple `bxx + / jmp @L / +` shortens, then prints; limits 127 forward / 128 back (exact: the bound is the displacement), was 124 both ways in one pass; `QBE_SHORT_ONE_PASS=1` the old pass, `QBE_SHORT_FAULT=1` the provoked fault (forward 128: the link refuses), checks `short_branch_fixpoint`, `short_branch_fixpoint_off`
 454023d perf(w65816): two bytes packed into a word in five instructions — `mark_pack` rewrites `or (extub a | and a, 255), (shl b, 8)` (either order, all `w`, both pieces read by the `or` alone) into the emitter's own `pack b, a`: `lda b / xba / sep #$20 / lda a / rep #$20`; `QBE_NO_PACK=1` byte-identical, `QBE_PACK_FAULT=1` the provoked fault (fixture `pack`)

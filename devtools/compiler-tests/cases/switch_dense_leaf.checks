@@ -3,4 +3,6 @@
 env QBE_NO_JUMP_TABLE=1
 # Case 0 is reached without being tested: v is unsigned and below 1.
 in dense: absent cmp\.w #0
-count 6 cmp\.w #
+# One compare per case tested (1, 2, 3): an inner node's is read by its
+# equality and its `<` (cmp_repeat), the leaf 3 is an equality alone (cproc).
+count 3 cmp\.w #

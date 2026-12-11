@@ -1,5 +1,7 @@
 env QBE_NO_JUMP_NEXT=1
-# the rule is off: the jump to the default falls through labels alone, and
-# the bcc before it is kept
-in sw: present (?m)^\t(?:jmp|bra) (@switch_default\.\d+)\n(?:@[\w.]+:\n)*\1:
-in sw: present \tbcc @switch_lt\.\d+\n@switch_gt\.\d+:\n\t(?:jmp|bra) @switch_default
+# the rule is off: the jump of the else branch to the join falls through
+# labels alone, and it is kept
+in ifempty: present (?m)^\t(?:jmp|bra) (@if_join\.\d+)\n(?:@[\w.]+:\n)*\1:
+# (sw: since cproc tests a switch leaf for equality alone, its default is
+# reached by the leaf's own branch, no jump to the next instruction left)
+in sw: present (?m)^\tcmp\.w #2\n\tbeq @switch_case\.\d+\n@switch_default\.\d+:

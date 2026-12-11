@@ -1,0 +1,3 @@
+# two reads of g, each its own compare, across the beq and a label
+in f: present (?m)^\tcmp\.w g\n\tbeq @[\w.]+\n(?:@[\w.]+:\n)*\tcmp\.w g\n\tbcs
+count 2 cmp\.w g\n

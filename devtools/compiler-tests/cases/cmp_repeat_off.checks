@@ -1,0 +1,3 @@
+env QBE_NO_CMP_REPEAT=1
+count 2 cmp\.w #5\n
+in sw: present (?m)^\tcmp\.w #5\n\tbeq @switch_case\.\d+\n@switch_ne\.\d+:\n\tcmp\.w #5\n\tbcc

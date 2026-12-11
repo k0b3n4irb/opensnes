@@ -1,5 +1,8 @@
 # no jump (jmp, bra, bxx) to a label reached through labels alone
 in sw: absent (?m)^\t(?:jmp|bra|b[a-z]{2}) (@[\w.]+)\n(?:@[\w.]+:\n)*\1:
+in ifempty: absent (?m)^\t(?:jmp|bra|b[a-z]{2}) (@[\w.]+)\n(?:@[\w.]+:\n)*\1:
 # the default's code, and the case tests before it, are still there
 in sw: present \tlda\.w #4\n\tsta\.w g0\n
 in sw: present \tbeq @switch_case\.\d+\n
+# the else branch's store, then straight to the join
+in ifempty: present (?m)^\tsta\.w g0\n(?:@[\w.]+:\n)+\trtl

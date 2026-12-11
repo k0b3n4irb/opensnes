@@ -1,0 +1,6 @@
+# the root's `cmp.w #5`, its `beq` to the case, then its `bcc` on the same
+# flags: one compare
+count 1 cmp\.w #5\n
+in sw: present (?m)^\tcmp\.w #5\n\tbeq @switch_case\.\d+\n@switch_ne\.\d+:\n\tbcc
+# no compare is followed by a branch, labels and the same compare
+in sw: absent (?m)^(\t(?:cmp|cpx|cpy)[^\n]*)\n\tb(?:cc|cs|eq|ne|mi|pl|vc|vs) [^\n]+\n(?:@[\w.]+:\n)*\1\n

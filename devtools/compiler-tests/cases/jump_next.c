@@ -10,3 +10,13 @@ void sw(unsigned int a) {
     default: g0 = 4; break;
     }
 }
+
+// The empty branch of an if: its jump to the join falls through labels
+// alone. (Since cproc tests a switch leaf for equality alone, sw above has
+// no such jump left with the rule off either.)
+void ifempty(unsigned int a) {
+    if (a == 1) {
+    } else {
+        g0 = 1;
+    }
+}

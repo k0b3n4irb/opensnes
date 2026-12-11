@@ -15,10 +15,12 @@ in negative: present sbc\.w #65533\n\tcmp\.w #6\n
 in negative: present jmp \(@jtt
 # a byte: the zero extension is the value compared
 in bytes: present and\.w #\$00FF\n@switch_cond\.\d+:\n\tcmp\.w #5\n\tbcs
-# no default: the edges into the join carry r's old value (holes 0 and 3
-# reach their own empty block, each a slot of the table)
+# no default: the edges into the join carry r's old value (hole 3 reaches
+# it through a stub, a slot of the table). The window is 1..6: since cproc
+# tests a switch leaf for equality alone, 0 leaves by the same edge as the
+# values above 6 (it had an empty block of its own, and the window 0..6)
 in setter: present jmp \(@jtt
-in setter: present cmp\.w #7\n
+in setter: present sec\n\tsbc\.w #1\n\tcmp\.w #6\n
 # shared labels, fallthrough, a default in the middle: stubs for the
 # edges into a case that the zero of r reaches through a phi
 in mixed: present sbc\.w #2\n\tcmp\.w #8\n
