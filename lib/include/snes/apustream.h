@@ -7,8 +7,9 @@
  * line of the picture they write one *row* (three data bytes and a row
  * number) to the APU ports, and a receiver on the SPC700 stores the rows it
  * is waiting for. The CPU only rewrites the HDMA tables, once a frame, from
- * the receiver's acknowledge: about 3 scanlines in the vblank, and the
- * table build during the picture. Measured on luna (devtools/apustreambench):
+ * the receiver's acknowledge: 3 to 8 scanlines in the vblank (up to about
+ * 2 500 dots in NTSC, where it also holds a header for the receiver to
+ * re-arm), and the table build during the picture. Measured on luna (devtools/apustreambench):
  * 460 to 535 bytes a frame in NTSC, 479 to 590 in PAL, with a receiver that
  * does no work of its own; less when a driver's tick keeps it deaf, and how
  * much less depends on where the tick falls against the picture (404 to 442
@@ -25,7 +26,7 @@
  * | apuStreamLoadReceiver() | once, at boot (blocks on the IPL) | the upload |
  * | apuStreamInit() | once, after the receiver runs, main thread | handshake, channels on |
  * | apuStreamPush() | any time in the main loop | a few hundred cycles |
- * | apuStreamVblank() | every frame, in the vblank: from an nmiSet() callback, or right after WaitForVBlank() | ~3 lines |
+ * | apuStreamVblank() | every frame, in the vblank: from an nmiSet() callback, or right after WaitForVBlank() | 3-8 lines (ends by line 238 NTSC) |
  * | apuStreamUpdate() | every frame, during the picture, after apuStreamVblank() | 10-30 lines |
  *
  * A frame where apuStreamVblank() is not called, or comes too late (after
@@ -191,7 +192,8 @@ u16 apuStreamPush(const ApuStreamEntry *entry, u16 tick);
  * WaitForVBlank(). Reads $2140/$2143, the V counter (through $2137) and
  * writes $43x2 and $43x7 of the channels, IRQs masked from the V read to
  * the last write. Commits nothing (counted as an abort) when V has left the
- * vblank or the acknowledged slot is outside its table. About 3 lines.
+ * vblank or the acknowledged slot is outside its table. 3 to 8 lines (it
+ * ends by line 238 in NTSC).
  */
 void apuStreamVblank(void);
 

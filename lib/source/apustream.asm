@@ -258,6 +258,7 @@
     w_from:     dsb 2           ; the hold's slot starts at or before this line (signed),
     w_wake:     dsb 2           ; its header is held up to this line,
     w_lim:      dsb 2           ; and for fewer lines than this
+    w_hi:       dsb 2           ; the vblank part's search: its upper bound
     g_fc:       dsb 2           ; the commit: its frame, the tick count's low byte,
     g_tk:       dsb 2
     g_hs:       dsb 2           ; the seq whose header it holds ($FFFF: none),
@@ -755,12 +756,14 @@ apuStreamVblank:
     lda #$FFFF
     sta v_n                     ; no hold
     jmp @nh1
+@sw:
+    jmp @slow                   ; (out of a branch's reach)
 @pl:
     stx v_j                     ; 2k, for the patch
     lda.w f_ok                  ; Update worked it out for the c and the rows it
-    beq @slow                   ; expected (the receiver at line 225 of the
+    beq @sw                   ; expected (the receiver at line 225 of the
     cpy.w buf                   ; picture shown), for B
-    bne @slow
+    bne @sw
     lda.w f_c
     cmp #$FFFF
     bne +
@@ -769,17 +772,17 @@ apuStreamVblank:
     beq @fn
     bra @fh
 +   cmp v_s
-    bne @slow
+    bne @sw
     lda v_cpl
     beq +
     lda #0
     bra ++
 +   lda v_row
 ++  cmp.w f_rlo
-    bcc @slow
+    bcc @sw
     cmp.w f_rhi
     beq +
-    bcs @slow
+    bcs @sw
 +   ldx.w f_ok
     cpx #1
     bne +
@@ -798,7 +801,12 @@ apuStreamVblank:
     sta v_n
     bra @fx
 @fh:                            ; 2: c's own header, f_k0 lines, if longer than
-    lda.w f_k0                  ; the head hold (PAL)
+    lda.w bend,y                ; the head hold (PAL), never the terminator (an
+    sec                         ; empty table)
+    sbc.w b0,y
+    cmp v_tmp
+    beq +
+    lda.w f_k0
     cmp.w h_hold
     bcc +
     beq +
@@ -845,16 +853,31 @@ apuStreamVblank:
     clc
     adc v_seq
     sta v_t2
--   inx
-    inx
-    cpx v_lim
-    bcs +                       ; never the terminator
+    lda v_lim                   ; the last slot from c on that starts at or
+    sta.w w_hi                  ; before v_t2, never the terminator: a binary
+@bs:                            ; search (as_ln grows), 6 steps at most for 62
+    txa                         ; slots; X = lo (as_ln,x <= v_t2), w_hi = hi
+    clc                         ; (excluded)
+    adc #2
+    cmp.w w_hi
+    bcs @bd                     ; hi - lo = 2: lo
+    txa
+    clc
+    adc.w w_hi
+    lsr a
+    and #$FFFE                  ; mid, an even offset, lo < mid < hi
+    phx
+    tax
     lda.w as_ln,x
     cmp v_t2
-    bcc -
-    beq -
-+   dex
-    dex
+    beq +
+    bcc +
+    stx.w w_hi                  ; starts after v_t2: hi = mid
+    plx
+    bra @bs
++   pla                         ; lo = mid
+    bra @bs
+@bd:
     cpx v_wb
     beq @nhd
     lda.w as_ln,x               ; the slot's first line in the picture
@@ -1416,9 +1439,9 @@ apuStreamUpdate:
 ; over the ticks counted between them), and each one seen after resets the
 ; phase and moves the period by its error over the ticks between (at most
 ; half a line). A picture whose stop says the hold came and went while the
-; receiver was still deaf makes the deafness estimate grow (by a quarter and
-; 4 lines). Nothing here is needed for the stream to be right: a wrong model
-; only costs lines.
+; receiver was still deaf makes the deafness estimate grow (by RDUP lines).
+; Nothing here is needed for the stream to be right: a wrong model only costs
+; lines.
 ;------------------------------------------------------------------------------
 rearm:
     .ACCU 16

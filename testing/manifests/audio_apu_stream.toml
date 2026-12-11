@@ -3,15 +3,18 @@
 #
 # What this pins (read from `luna state --until-frame 300` on this ROM, NTSC):
 #  * the receiver loaded and the handshake answered (stream_error 0);
-#  * every entry acknowledged: stream_frames was 41 on 2026-12-10. How many
-#    frames depends on where the receiver's 50 Hz tick falls against the
-#    picture (any change in the code before the stream starts moves it), so
-#    the bound is loose: the bytes are the test;
+#  * every entry acknowledged. How many frames depends on where the
+#    receiver's 50 Hz tick falls against the picture (any change in the code
+#    before the stream starts moves it); the upper bound pins the re-arm
+#    hold's gain (below), the bytes are the test of the data;
 #  * the head hold stays off in NTSC (as_held, the module's count of commits
 #    whose head header was held longer, is 0);
 #  * the re-arm hold is taken in NTSC (as_rmh, the module's count of commits
 #    that held a header for the receiver to re-arm after its tick: 16 on
-#    2026-12-11; stream_frames 32 then, 41 without it);
+#    2026-12-11) and keeps its gain: stream_frames was 32 then, 41 without
+#    the hold, hence the bound of 36 below. A hold put one slot too far goes
+#    over it (41); one that ignores the tick's length does not (33: this
+#    receiver does no tick work), `apustreambench rearm` sees that one;
 #  * APU RAM: the file's first bytes, the bytes at an entry boundary
 #    ($2000 + 189 * 42 = $3F02), its last bytes, and the byte after the end,
 #    which no entry may write (the last entry starts earlier instead).
@@ -20,7 +23,7 @@ frames = 300
 
 [asserts.values]
 stream_error  = { eq = 0, width = 2 }
-stream_frames = { ge = 1, le = 200, width = 2 }
+stream_frames = { ge = 1, le = 36, width = 2 }
 as_held       = { eq = 0, width = 2 }
 as_rmh        = { ge = 1, width = 2 }
 

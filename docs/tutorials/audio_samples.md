@@ -547,9 +547,10 @@ What it costs and gives, measured on luna with `devtools/apustreambench`
 (`make bench-apustream`):
 
 - **the vblank part ends by line 238** in NTSC (it starts at 233 after
-  `WaitForVBlank()`) and takes about 1 500 dots, 6 000 master cycles, four lines
-  (up to 2 070 dots in a frame that writes a re-arm hold, below; 1 210 in
-  PAL, 1 310 while it holds a header longer); the
+  `WaitForVBlank()`) and takes about 1 500 to 1 700 dots, 6 000 to 6 800
+  master cycles, five lines (up to 2 320 dots in a frame that writes a
+  re-arm hold, below, and 2 480 with entries of one row, the most slots a
+  table; 1 210 in PAL, 1 310 while it holds a header longer); the
   active part is a share of the frame that grows with the entries in the
   window;
 - **the bytes a frame** depend on where the receiver's timer tick falls

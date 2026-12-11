@@ -30,6 +30,8 @@ counters. With the guard, the receiver is built with its log
     ... one --region pal --ph 2100 --perframe 400
                                             # each picture's rows and tick line (frames
                                             # with no row: the receiver deaf all picture)
+    ... one --rows 1                         # entries of one row, 6 000 bytes: 62 slots a
+                                            # table, the vblank part's worst search
     python3 devtools/apustreambench/run.py rearm # NTSC, tick work 286 and 700, two phases each:
                                                  # the re-arm hold taken, frames under a
                                                  # ceiling, APU RAM right (exit 1 if not;
@@ -63,16 +65,18 @@ from lib import find_luna  # noqa: E402
 
 WORK = REPO / "build" / "apustreambench"
 TOTAL = 22950
+ROWS_TOTAL = 6000
 FRAMES = 950
 ARAM0 = 0x1000
 
 
-def gen(work: Path, seed: int, guard: int, nbanks: int, hdr3: bool) -> int:
-    """The probe's generator, same draws: lengths, banks, thresholds."""
+def gen(work: Path, seed: int, guard: int, nbanks: int, hdr3: bool, rows: int = 0) -> int:
+    """The probe's generator, same draws: lengths, banks, thresholds. rows > 0:
+    every entry that many rows instead, ROWS_TOTAL bytes (the most slots a table)."""
     rnd = random.Random(seed)
     lens: list[int] = []
-    while sum(lens) < TOTAL:
-        lens.append(9 * rnd.randint(2, 21))
+    while sum(lens) < (ROWS_TOTAL if rows else TOTAL):
+        lens.append(3 * rows if rows else 9 * rnd.randint(2, 21))
     total = sum(lens)
     d = bytes((29 * i + 0x5A + (i >> 8)) & 255 for i in range(total))
     blobs = [bytearray(), bytearray()]
@@ -142,7 +146,7 @@ def run(cfg: dict) -> dict:
     work.mkdir(parents=True)
     for f in ("main.c", "Makefile"):
         shutil.copy(HERE / f, work / f)
-    nent = gen(work, cfg["seed"], cfg["guard"], cfg["banks"], cfg["hdr3"])
+    nent = gen(work, cfg["seed"], cfg["guard"], cfg["banks"], cfg["hdr3"], cfg["rows"])
     log = cfg["guard"] != 0 and not os.environ.get("APUSTREAMBENCH_NOLOG")
     (work / "scenario.h").write_text(
         f"#define TICK_WORK {cfg['deaf']}\n#define LATE {cfg['late']}\n#define LATE_ACTIVE {cfg['late_active']}\n"
@@ -246,9 +250,10 @@ def per_frame(v: list[bytes], n: int) -> list[list[int]]:
 # clock, rows a line in a picture the tick leaves whole (213 of 225: 2 lines
 # of header an entry), the cost of the re-arm (a header held 2 lines)
 ACTIVE = 225
-# the rearm grid's ceiling, frames to the end of the stream (NTSC, 2026-12-11:
-# 52-57 with tick work 286, 66-74 with 700; 75-89 and 109-151 without the hold)
-REARM_MAX = {286: 64, 700: 90}
+# the rearm grid's ceilings, frames to the end of the stream, by (tick work,
+# phase): 10 % over what was measured on 2026-12-11 (52, 57, 67, 78; without
+# the hold 78, 89, 109, 114), so a partial loss of the gain shows
+REARM_MAX = {(286, 0): 57, (286, 1500): 63, (700, 0): 74, (700, 900): 86}
 LINE_US = {"ntsc": 1364 / 21.477272, "pal": 1364 / 21.281370}
 FRAME_LINES = {"ntsc": 262, "pal": 312}
 SPC_MHZ = 1.024
@@ -308,7 +313,7 @@ def bound(r: dict) -> dict:
 def line(r: dict) -> str:
     c = r["cfg"]
     head = (f"{c['region']} banks={c['banks']} deaf={c['deaf']} late_every={c['late']} guard={c['guard']} "
-            f"ph={c['ph']}" + (" late_active" if c["late_active"] else "") + (" hdr3" if c["hdr3"] else "") + (f" defs={c['defs']}" if c["defs"] else ""))
+            f"ph={c['ph']}" + (f" rows={c['rows']}" if c.get("rows") else "") + (" late_active" if c["late_active"] else "") + (" hdr3" if c["hdr3"] else "") + (f" defs={c['defs']}" if c["defs"] else ""))
     if "error" in r:
         return head + " ERROR " + r["error"].strip().splitlines()[-1]
     s = (f"{head} frames={r['frames']} B/frame={r['bpf']} data_ok={r['data_ok']} diff={r['diff']} "
@@ -336,14 +341,14 @@ def line(r: dict) -> str:
 
 def base(**kw) -> dict:
     cfg = dict(region="ntsc", deaf=286, late=0, guard=0, seed=1, banks=2, ph=0, hdr3=0, defs="", late_active=0,
-               stop=0, stop_hdr=0, receiver="", perframe=0)
+               stop=0, stop_hdr=0, receiver="", perframe=0, rows=0)
     cfg.update(kw)
     return cfg
 
 
 def grid(name: str, a) -> list[dict]:
     extra = dict(hdr3=a.hdr3, defs=",".join(a.define), late_active=a.late_active, receiver=a.receiver,
-                 perframe=a.perframe)
+                 perframe=a.perframe, rows=a.rows)
     if name == "stop":
         # stopped mid-stream, then nothing / the current header / another
         # header left on port 3: the tick must go on in every case
@@ -356,7 +361,7 @@ def grid(name: str, a) -> list[dict]:
         return [base(region="pal", deaf=d, ph=ph, **{**extra, "perframe": 400}) for d, ph in ((286, 2100), (700, 900))]
     if name == "rearm":
         # NTSC, the tick inside the picture: the re-arm hold must be taken and keep
-        # the frames under REARM_MAX (before it: 78 / 89 frames d286, 109 / 114 d700)
+        # the frames under REARM_MAX
         return [base(region="ntsc", deaf=d, ph=ph, **{**extra, "perframe": 400})
                 for d, ph in ((286, 0), (286, 1500), (700, 0), (700, 900))]
     if name == "bound":
@@ -402,6 +407,7 @@ def main() -> int:
     ap.add_argument("--perframe", type=int, default=0, metavar="N",
                     help="record the receiver's ports at each vblank for the first N frames (<= 400): "
                          "the rows each picture carried")
+    ap.add_argument("--rows", type=int, default=0, help="every entry this many rows (1: 62 slots a table)")
     ap.add_argument("--verbose", action="store_true", help="bound: the table picture by picture")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
     ap.add_argument("--json", help="write the results here too")
@@ -435,7 +441,7 @@ def main() -> int:
     # frames or APU RAM unlike the stream is a fault)
     if a.grid == "rearm":
         bad = [r for r in results if "error" in r or not r["data_ok"] or r["rm_holds"] < 1
-               or r["frames"] == 0 or r["frames"] > REARM_MAX[r["cfg"]["deaf"]]]
+               or r["frames"] == 0 or r["frames"] > REARM_MAX[(r["cfg"]["deaf"], r["cfg"]["ph"])]]
         for r in bad:
             print("rearm FAIL:", line(r).splitlines()[0])
         return 1 if bad else 0
