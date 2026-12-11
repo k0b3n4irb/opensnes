@@ -56,3 +56,4 @@ catches nothing measures the change, not the correctness (independent review of 
 | 2026-12-10 | fd42a0e8 | 1 of 67 | benign | apustream: one more state word (as_held, the count of commits with a head hold, read by the PAL manifest) moves the RAM after it; same APU RAM, both manifests pass | `de768ba2fe74` |
 | 2026-12-11 | ee9c5abe | 1 of 67 | benign | apustream re-arm hold in NTSC: new module RAM (as_ln, the tick model) and the stream ends in 32 frames instead of 41 | `4cafd37492c8` |
 | 2026-12-11 | 71d5a53e | 1 of 67 | benign | apustream: the vblank part's search for the slot to hold is binary (a new RAM word, w_hi) and skips the terminator on the fast path; same 32 frames | `bf6d31ecb8b2` |
+| 2026-12-11 | 26abd574 | 3 of 67 | benign | loop rotation with a global bound (qbe ba21f67: apu_stream refill, rooftop_run column loops, hdmaWaveUpdate in ppu_reset) changes code timing and direct-page scratch; diff_corpus MATCH at offset +0 for the three | `016bab55641e` |

@@ -1,0 +1,3 @@
+env QBE_NO_ROTATE_LOAD=1
+in fill: present jmp @for_cond
+in fill: absent lda\.w n\n[\s\S]*lda\.w n\n
