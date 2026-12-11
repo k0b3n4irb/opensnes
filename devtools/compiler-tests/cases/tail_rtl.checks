@@ -1,0 +1,12 @@
+# each case's break is the join's `rtl`, no jump to the join is left
+in sw: absent (?m)^\t(?:jmp|bra) @switch_join\.\d+\n
+in sw: present (?m)^\tsta\.l \$002107\n\trep #\$20\n\trtl\n
+in sw: present (?m)^\tsta\.l \$002109\n\trep #\$20\n\trtl\n
+# the join stays: the jump table's bound test still branches to it
+in sw: present (?m)^\tbcs (@switch_join\.\d+)\n(?:.*\n)*\1:\n\trtl\n
+# the `txa / rtl` join is copied where its jumps were, and so is the
+# jump to the jump to it (the inner join of the else-if, at the next round)
+in pick: absent (?m)^\t(?:jmp|bra) @if_join\.\d+\n
+count 3 \ttxa\n\trtl\n
+# a triple is conditional: kept, and its target still a bare `rtl`
+in longf: present (?m)^\tbcc \+\n\tjmp (@if_true\.\d+)\n\+\n(?:.*\n)*\1:\n\trtl\n

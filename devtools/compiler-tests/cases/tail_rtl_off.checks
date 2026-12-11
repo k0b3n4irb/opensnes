@@ -1,0 +1,8 @@
+env QBE_NO_TAIL_RTL=1
+# the rule is off: the breaks jump to the join, `rtl` alone
+in sw: present (?m)^\tsta\.l \$002107\n\trep #\$20\n\t(?:jmp|bra) (@switch_join\.\d+)\n(?:.*\n)*\1:\n\trtl\n
+# the inner join jumps to the outer one, `txa / rtl`
+in pick: present (?m)^(@if_join\.\d+):\n\t(?:jmp|bra) (@if_join\.\d+)\n(?:.*\n)*\2:\n\ttxa\n\trtl\n
+in pick: present (?m)^\t(?:jmp|bra) @if_join\.\d+\n@if_true
+count 1 \ttxa\n\trtl\n
+in longf: present (?m)^\tbcc \+\n\tjmp (@if_true\.\d+)\n\+\n(?:.*\n)*\1:\n\trtl\n

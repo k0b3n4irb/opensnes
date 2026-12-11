@@ -1,3 +1,6 @@
+# the joins of fwd127 / fwd128 are a bare `rtl`: their jumps would become
+# copies of it (tail_rtl), and the reach of a jump is what this case pins
+env QBE_NO_TAIL_RTL=1
 env QBE_NO_BRA=1
 in near_else: present \tjmp @if_join\.\d+\n
 in fwd127: present \tjmp @if_join\.\d+\n
