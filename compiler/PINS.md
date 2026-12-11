@@ -30,7 +30,7 @@ reformat without updating the script.
 | path | sha | source |
 |------|-----|--------|
 | compiler/cproc | 18eecca664b0f348f7f06c467bd11ea9328aeb31 | github.com/k0b3n4irb/cproc:feat/b2-far-qualifier |
-| compiler/qbe | 0f09996b5e8d73f40c414f9cbc14893a8c73b109 | github.com/k0b3n4irb/qbe:feat/b2-far-qualifier |
+| compiler/qbe | 70661545009268d7ca7138dda8b6272e8e9cd847 | github.com/k0b3n4irb/qbe:feat/b2-far-qualifier |
 | compiler/wla-dx | 08c7bcfc42d360d1c5e83f360a07a292bcf6bb5d | github.com/k0b3n4irb/wla-dx:opensnes/linkfile-long-lines (v10.7 + 10) |
 <!-- END PINS -->
 
@@ -103,7 +103,7 @@ own structural defect is tracked as A6 in the structural-defects catalogue;
 reducing pointer storage cascades through QBE w65816's indirect-call emit
 pass). Empirically validated against the full quick test suite.
 
-### compiler/qbe — 177 patches since the fork's squash root 77fe846 (the bulk of the SDK's compiler magic)
+### compiler/qbe — 178 patches since the fork's squash root 77fe846 (the bulk of the SDK's compiler magic)
 
 Upstream base: QBE `120f316` (2025-05-30, "skip deleted phis in use width
 scan"), located by blob matching on 2026-09-13 — the fork's root commit is

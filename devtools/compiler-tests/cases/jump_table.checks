@@ -22,7 +22,7 @@ in setter: present cmp\.w #7\n
 # shared labels, fallthrough, a default in the middle: stubs for the
 # edges into a case that the zero of r reaches through a phi
 in mixed: present sbc\.w #2\n\tcmp\.w #8\n
-in mixed: present @jts\.\d+\.\d+:\n\tstz\.b tcc__lf\+\d+\n\tjmp @switch_case
+in mixed: present @jts\.\d+\.\d+:\n\tstz\.b tcc__lf\+\d+\n\t(?:jmp|bra) @switch_case
 in mixed: present \.dw @switch_case\.(\d+), @switch_case\.\1, @switch_case\.\1, @switch_default\.(\d+), @jts\.\d+\.\d+, @switch_default\.\2,
 # in a loop indexed by its counter: the counter goes to Y, the dispatch
 # takes X, each case gets X back from Y

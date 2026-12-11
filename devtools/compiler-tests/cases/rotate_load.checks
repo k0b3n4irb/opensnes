@@ -1,8 +1,8 @@
 # rotate_load: a loop whose test reads a global bound (`load n` + compare)
 # tests at its bottom; the copy re-reads n. A volatile bound is not copied.
 # The twin rotate_load_off pins the jump back with QBE_NO_ROTATE_LOAD=1.
-in fill: absent jmp @for_cond
+in fill: absent (?:jmp|bra) @for_cond
 in fill: present lda\.w n\n[\s\S]*lda\.w n\n
 in fill: present inx\n\tlda\.w n\n(\t[^\n]*\n){2}\tcmp[^\n]*\n\tbcc @for_body
-in fill_v: present jmp @for_cond
+in fill_v: present (?:jmp|bra) @for_cond
 in fill_v: absent lda\.w vn\n[\s\S]*lda\.w vn\n

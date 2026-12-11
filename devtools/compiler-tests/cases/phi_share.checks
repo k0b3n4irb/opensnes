@@ -5,9 +5,9 @@
 # itself (its shapes: xy_colour.checks)
 env QBE_NO_XY_COLOUR=1
 in count_up: present \tinc\.b tcc__lf\+\d+\n
-in count_up: absent \tlda\.b tcc__lf\+\d+\n\tsta\.b tcc__lf\+\d+\n\tjmp @for_cond
+in count_up: absent \tlda\.b tcc__lf\+\d+\n\tsta\.b tcc__lf\+\d+\n\t(?:jmp|bra) @for_cond
 # the arm that adds writes the accumulator's slot; no slot-to-slot copy anywhere
 in cond_add: present \tlda\.b tcc__lf\+(\d+)\n\tclc\n\tadc\.w #3\n\tsta\.b tcc__lf\+\1\n
 in cond_add: absent \tlda\.b tcc__lf\+\d+\n\tsta\.b tcc__lf\+\d+\n
 # keeps_old still loops; that it computes the right sum is the differential test's
-in keeps_old: present jmp @while_cond
+in keeps_old: present (?:jmp|bra) @while_cond

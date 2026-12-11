@@ -1,6 +1,6 @@
 # A value chosen by a branch stays in its one slot: no copy on the way past
 # the `or`, so the branch is a plain `bne` over it (color_slots, word_copy).
-in place: absent jmp @if_false
+in place: absent (?:jmp|bra) @if_false
 # The extended index shares the slot of the counter it extends.
 in place: absent lda\.b tcc__lf\+\d+\n\tsta\.b tcc__lf\+\d+\n\ttax
 # The value compared then stored from A is not kept in a slot as well

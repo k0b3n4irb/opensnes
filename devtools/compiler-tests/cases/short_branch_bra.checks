@@ -1,0 +1,15 @@
+# a jump over a short then-part: a bra
+in near_else: present \tbra @if_join\.\d+\n
+in near_else: absent \tjmp @
+# exactly 127 forward: a bra
+in fwd127: present \tbra @if_join\.\d+\n
+in fwd127: absent \tjmp @
+# 128 forward: a jmp (QBE_SHORT_FAULT=1 makes it a bra, which the assembler refuses)
+in fwd128: present \tjmp @if_join\.\d+\n
+in fwd128: absent \tbra @
+# exactly 128 back, the bra's two bytes included: a bra
+in back128: present \tbra @for_cond\.\d+\n
+in back128: absent \tjmp @
+# 129 back: a jmp
+in back129: present \tjmp @for_cond\.\d+\n
+in back129: absent \tbra @

@@ -3,8 +3,8 @@
 # operand below is either form. Loop body: 53 instructions all on the stack,
 # 42 split.
 # no phi moves before the back edge: the last thing the body does is n--
-in f: absent \tlda (?:\d+,s|\.b tcc__lf\+\d+)\n\tsta (?:\d+,s|\.b tcc__lf\+\d+)\n\tlda (?:\d+,s|\.b tcc__lf\+\d+)\n\tsta (?:\d+,s|\.b tcc__lf\+\d+)\n\t(?:jmp @while_cond|bne @while_body)
-in f: present \tdec(?: a\n\tsta \d+,s\n\tjmp @while_cond|\.b tcc__lf\+\d+\n\tbne @while_body)
+in f: absent \tlda (?:\d+,s|\.b tcc__lf\+\d+)\n\tsta (?:\d+,s|\.b tcc__lf\+\d+)\n\tlda (?:\d+,s|\.b tcc__lf\+\d+)\n\tsta (?:\d+,s|\.b tcc__lf\+\d+)\n\t(?:(?:jmp|bra) @while_cond|bne @while_body)
+in f: present \tdec(?: a\n\tsta \d+,s\n\t(?:jmp|bra) @while_cond|\.b tcc__lf\+\d+\n\tbne @while_body)
 # the identity half of `& 0x00FFFFFF` is not emitted, the high one is
 in f: absent and\.w #65535
 in f: present and\.w #255

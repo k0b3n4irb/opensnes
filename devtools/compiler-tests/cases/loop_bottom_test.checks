@@ -3,8 +3,8 @@
 # counter is the byte offset (ivar, 2026-10-12) and lives in X (the loop
 # rule of the peephole, same day): cpx, no cmp, no shift.
 count 4 cpx\.w #480
-in clear: absent jmp @
-in sum: absent jmp @
+in clear: absent (?:jmp|bra) @
+in sum: absent (?:jmp|bra) @
 in clear: absent asl a
 in sum: absent asl a
 in clear: absent cmp\.w

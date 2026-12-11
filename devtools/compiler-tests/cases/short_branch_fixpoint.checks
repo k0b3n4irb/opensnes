@@ -1,10 +1,10 @@
 # fixpoint: shortened by the second sweep (130 bytes on the first)
 in fixpoint: present \tbcs @if_false\.\d+\n@if_true
-in fixpoint: absent \tjmp @
+in fixpoint: absent \t(?:jmp|bra) @
 in fixpoint: absent \n\+\n
 # exactly 127 forward: short
 in fwd127: present \tbcs @if_false\.\d+\n
-in fwd127: absent \tjmp @
+in fwd127: absent \t(?:jmp|bra) @
 # 128 forward: long (the assembler would refuse the short one)
 in fwd128: present \tbcc \+\n\tjmp @if_false\.\d+\n\+\n
 in fwd128: absent \tbcs @if_false

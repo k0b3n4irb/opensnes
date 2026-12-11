@@ -3,12 +3,12 @@
   "frames": 300,
   "examples": {
     "audio/apu_switch": {
-      "sha256": "e73ab22311ad2ab227adfe24dc44ee157d38d109807f846205cf5b9482c3c48f",
+      "sha256": "8881f20ce924e2730a692c9b814819b83d820b1d48d3289aa53f92d735987e81",
       "samples": 159936,
       "peak": 21264
     },
     "audio/speech_synth": {
-      "sha256": "caae0295d774b8f9eb5e8021f45802215e7c6bd8903460d853190a07a3a088be",
+      "sha256": "6896bd1297c841c60c91a7553cde25ba8f0aaf4ae33f0fba7756c3b66b7c6569",
       "samples": 159936,
       "peak": 22867
     },
@@ -18,9 +18,9 @@
       "peak": 6154
     },
     "audio/sfx_voices": {
-      "sha256": "e3e8b072d49bb22067ebd0125a1767fb26041633cc48e28e79987b14e6237391",
+      "sha256": "d7630d7fdaa1bf11d9f1ec9d9edcd8d038dc6f74f655296fc6aab89714a63306",
       "samples": 159936,
-      "peak": 26575
+      "peak": 26830
     },
     "fixtures/snesmod_music_large": {
       "sha256": "eae5c859cfb02557dea5060f45b984cca20f11b9d5fe63467ecdc0872699bcb6",
@@ -28,9 +28,9 @@
       "peak": 8269
     },
     "chips/superfx_game_skeleton": {
-      "sha256": "07d560207c273dadac59587e804b5eec257ea882d6738b019456e3d534916675",
+      "sha256": "3a7737050595b618fcc927499ceb123c7b7ee8d566031d97346dbf384b80385d",
       "samples": 160006,
-      "peak": 8321
+      "peak": 8325
     },
     "audio/soundboard": {
       "sha256": "fb117a5ae64f75f0f3e8ca1cefff8829cb209ac664f4739162950d163307afa4",

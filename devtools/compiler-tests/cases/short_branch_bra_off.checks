@@ -1,0 +1,5 @@
+env QBE_NO_BRA=1
+in near_else: present \tjmp @if_join\.\d+\n
+in fwd127: present \tjmp @if_join\.\d+\n
+in back128: present \tjmp @for_cond\.\d+\n
+absent \tbra @
