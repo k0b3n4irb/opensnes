@@ -1,0 +1,5 @@
+env QBE_NO_TAIL_RTL=1
+# the rule is off: the long triple jumps to the bare `rtl`
+in longf: present (?m)^\tbcc \+\n\tjmp (@if_true\.\d+)\n\+\n(?:.*\n)*\1:\n\trtl\n
+in longf: absent (?m)^\tbcc \+\n\trtl\n
+in shortf: present (?m)^\tcmp\.w g0\n\tbcs (@if_true\.\d+)\n(?:.*\n)*\1:\n\trtl\n

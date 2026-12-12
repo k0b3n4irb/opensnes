@@ -30,7 +30,7 @@ reformat without updating the script.
 | path | sha | source |
 |------|-----|--------|
 | compiler/cproc | 7b62ab69095c7d1b70824888ae50d1b3522eff58 | github.com/k0b3n4irb/cproc:feat/b2-far-qualifier |
-| compiler/qbe | ddaa17f3b1be507822311f7143140619100fa802 | github.com/k0b3n4irb/qbe:p16 |
+| compiler/qbe | 0b47f44498a56efb2bab7aa2639a7952ac0b9fba | github.com/k0b3n4irb/qbe:p16 |
 | compiler/wla-dx | 08c7bcfc42d360d1c5e83f360a07a292bcf6bb5d | github.com/k0b3n4irb/wla-dx:opensnes/linkfile-long-lines (v10.7 + 10) |
 <!-- END PINS -->
 
@@ -104,7 +104,7 @@ own structural defect is tracked as A6 in the structural-defects catalogue;
 reducing pointer storage cascades through QBE w65816's indirect-call emit
 pass). Empirically validated against the full quick test suite.
 
-### compiler/qbe — 182 patches since the fork's squash root 77fe846 (the bulk of the SDK's compiler magic)
+### compiler/qbe — 183 patches since the fork's squash root 77fe846 (the bulk of the SDK's compiler magic)
 
 Upstream base: QBE `120f316` (2025-05-30, "skip deleted phis in use width
 scan"), located by blob matching on 2026-09-13 — the fork's root commit is
@@ -116,6 +116,7 @@ ratchets in `devtools/toolchain-suites/`); QBE's `tools/test.sh` is
 Selected highlights (full list via `git -C compiler/qbe log HEAD --not upstream/master --oneline`):
 
 ```
+0b47f44 perf(w65816): a conditional jump to a bare return is the return — `relax_branches` (`tail_rtl_cond`, after the sweeps' fixed point) rewrites a triple `bxx + / jmp @L / +` left long, `@L` a bare `rtl`, as `bxx + / rtl / +`; the 4 triples left on the examples and the library, -8 bytes of C code; `QBE_NO_TAIL_RTL=1` (2026-12-12)
 ddaa17f perf(w65816): a jump to a bare return is the return — `relax_branches` (`tail_rtl`, before the sweeps) replaces an unconditional `jmp`/`bra` to a block that is `rtl` alone or `txa`/`tya` + `rtl` by a copy of it; 75 jumps on the examples and the library, -347 bytes of C code; `QBE_NO_TAIL_RTL=1` (2026-12-11)
 d26e3be fix(w65816): a repeated compare of memory is kept — `cmp_repeat` takes an immediate or a stack slot only: a `volatile` global read twice by the C lost its second read (2026-12-11)
 97cbf4f perf(w65816): a compare repeated across one branch is dropped — `relax_branches` (`cmp_repeat`, in its fixed-point sweeps) drops a `cmp`/`cpx`/`cpy` identical to one before it across at most one conditional branch and labels nothing else names; 34 compares on the examples and the library, -39 bytes of C code; `QBE_NO_CMP_REPEAT=1` (2026-12-11)

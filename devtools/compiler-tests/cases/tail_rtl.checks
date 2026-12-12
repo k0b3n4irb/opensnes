@@ -8,5 +8,7 @@ in sw: present (?m)^\tbcs (@switch_join\.\d+)\n(?:.*\n)*\1:\n\trtl\n
 # jump to the jump to it (the inner join of the else-if, at the next round)
 in pick: absent (?m)^\t(?:jmp|bra) @if_join\.\d+\n
 count 3 \ttxa\n\trtl\n
-# a triple is conditional: kept, and its target still a bare `rtl`
-in longf: present (?m)^\tbcc \+\n\tjmp (@if_true\.\d+)\n\+\n(?:.*\n)*\1:\n\trtl\n
+# a triple left long is conditional: its middle becomes the `rtl` itself
+# (tail_rtl_cond), `bcc +` still skipping it
+in longf: present (?m)^\tbcc \+\n\trtl\n\+\n
+in longf: absent (?m)^\t(?:jmp|bra) @if_true\.\d+\n

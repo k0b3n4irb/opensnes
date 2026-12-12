@@ -26,8 +26,8 @@ unsigned int pick(unsigned int a) {
     return r;
 }
 
-// A conditional way to a bare return is not taken: the triple
-// `bcc + / jmp @L / +` (the body is beyond a short branch's reach) stays.
+// A conditional way to a bare return: the triple `bcc + / jmp @L / +` (the
+// body is beyond a short branch's reach) becomes `bcc + / rtl / +`.
 #define R(n) (*(volatile unsigned char *)(0x2100 + (n)))
 void longf(unsigned int a) {
     if (a >= g0)

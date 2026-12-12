@@ -1,3 +1,6 @@
+# the long triples' targets are a bare `rtl`: their middles would become
+# that `rtl` (tail_rtl_cond), and the reach of a triple is what this case pins
+env QBE_NO_TAIL_RTL=1
 env QBE_SHORT_ONE_PASS=1
 in fixpoint: present \tbcc \+\n\tjmp @if_false\.\d+\n\+\n
 in fwd127: present \tbcc \+\n\tjmp @if_false\.\d+\n\+\n

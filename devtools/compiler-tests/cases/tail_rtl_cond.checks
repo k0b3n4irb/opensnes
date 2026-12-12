@@ -1,0 +1,6 @@
+# the long triple's middle is the return: `bcc +` still skips it to the body
+in longf: present (?m)^\tcmp\.w g0\n\tbcc \+\n\trtl\n\+\n@if_false\.\d+:\n\tsep #\$20\n
+in longf: absent (?m)^\t(?:jmp|bra) @if_true\.\d+\n
+# within reach the triple is one branch, never `bcc + / rtl`
+in shortf: present (?m)^\tcmp\.w g0\n\tbcs (@if_true\.\d+)\n(?:.*\n)*\1:\n\trtl\n
+in shortf: absent (?m)^\tb(?:cc|cs) \+\n\trtl\n

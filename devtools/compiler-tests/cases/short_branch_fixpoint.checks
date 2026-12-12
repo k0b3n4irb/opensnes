@@ -1,3 +1,6 @@
+# the long triples' targets are a bare `rtl`: their middles would become
+# that `rtl` (tail_rtl_cond), and the reach of a triple is what this case pins
+env QBE_NO_TAIL_RTL=1
 # fixpoint: shortened by the second sweep (130 bytes on the first)
 in fixpoint: present \tbcs @if_false\.\d+\n@if_true
 in fixpoint: absent \t(?:jmp|bra) @
