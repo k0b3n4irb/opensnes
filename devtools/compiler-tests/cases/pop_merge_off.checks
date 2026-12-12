@@ -1,4 +1,5 @@
 env QBE_NO_POP_MERGE=1
+env QBE_NO_POP_DEFER=1
 # the rule is off: each release is its own
 in vv: present (?m)^\tjsl g\n\ttsa\n\tclc\n\tadc\.w #4\n\ttas\n\ttsa\n\tclc\n\tadc\.w #4\n\ttas\n\trtl\n
 in rr: present (?m)^\tjsl f\n\ttax\n\ttsa\n\tclc\n\tadc\.w #6\n\ttas\n\ttxa\n\ttax\n\ttsa\n\tclc\n\tadc\.w #8\n\ttas\n\ttxa\n\trtl\n

@@ -1,9 +1,9 @@
 {
   "audio_apu_stream": {
-    "fbhash": "01930700e291afdd",
+    "fbhash": "f09f8e55db56ed7d",
     "frames": 200,
     "luna_version": "v1.45.1",
-    "rom_sha256": "4c29ef7bfdb089b3116b1ac4eac212537fedc3a767c4d8086f7c05edea239358"
+    "rom_sha256": "95e8a75a8453395d8910c1ced1ba07033cd22cc2b335da7b196696673f1fdc8b"
   },
   "audio_apu_switch": {
     "fbhash": "c5b94f246021a325",

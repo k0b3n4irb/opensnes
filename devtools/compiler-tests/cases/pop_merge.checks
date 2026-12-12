@@ -1,3 +1,6 @@
+# the deferral of pop_defer (which also joins adjacent releases) is off:
+# this case pins the merge alone
+env QBE_NO_POP_DEFER=1
 # two releases in a row are one add
 in vv: present (?m)^\tjsl g\n\ttsa\n\tclc\n\tadc\.w #8\n\ttas\n\trtl\n
 in vv: absent adc\.w #4\n\ttas\n\ttsa

@@ -1,0 +1,11 @@
+# run: no release after the calls, the frame and the parameter read 6, 12, 16 higher
+in run: absent \tjsl f\n\t(?:tax|tsa)\n
+in run: present \tjsl f\n\tclc\n\tadc 8,s\n\tsta 8,s\n\tsta\.w acc\n\tlda 14,s\n\tinc a\n\tpha\n
+in run: present \tjsl f\n\tclc\n\tadc 14,s\n\tsta\.w acc\n\tlda 20,s\n\tpha\n
+in run: present \tjsl g\n\tlda 24,s\n\tpha\n\tpea\.w 6\n\tjsl g\n\ttsa\n\tclc\n\tadc\.w #24\n\ttas\n\trtl\n
+# ad: the pointer pushed for bump read 6 higher, v after bump 10 higher
+in ad: present \tlda 12,s\n\tpha\n\tlda 12,s\n\tpha\n\tjsl bump\n\tlda 12,s\n
+in ad: present \tadc\.w #20\n\ttas\n\trtl\n
+# br: a branch and labels between the two calls: the first release stays
+in br: present \tjsl f\n\ttax\n\ttsa\n\tclc\n\tadc\.w #6\n\ttas\n\ttxa\n
+in br: present \tjsl f\n\tclc\n\tadc 8,s\n\tsta\.w acc\n\ttsa\n\tclc\n\tadc\.w #10\n\ttas\n\trtl\n

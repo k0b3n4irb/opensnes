@@ -1,0 +1,6 @@
+env QBE_NO_POP_DEFER=1
+# the rule is off: each call releases its arguments at once
+in run: present \tjsl f\n\ttax\n\ttsa\n\tclc\n\tadc\.w #6\n\ttas\n\ttxa\n
+in run: present \tjsl g\n\ttsa\n\tclc\n\tadc\.w #8\n\ttas\n\trtl\n
+in ad: present \tjsl bump\n\ttsa\n\tclc\n\tadc\.w #4\n\ttas\n\tlda 2,s\n
+in br: present \tjsl f\n\ttax\n\ttsa\n\tclc\n\tadc\.w #6\n\ttas\n\ttxa\n\tclc\n\tadc 2,s\n
