@@ -30,5 +30,7 @@ in compare_eq: absent bra \+\+
 # today's shape, not the goal: a byte move would do (the missed optimisation
 # of 2026-09-26) — replace this check by the new shape when that lands.
 in shl_const: present (asl a\n\tsta(?: \d+,s|\.b tcc__lf\+\d+)\n\tlda(?: \d+,s|\.b tcc__lf\+\d+)\n\trol a\n[\s\S]*?){8}
-# >> 8: lsr high, ror low (logical: nothing shifted into bit 31).
-in shr_const: present (lsr a\n\tsta(?: \d+,s|\.b tcc__lf\+\d+)\n\tlda(?: \d+,s|\.b tcc__lf\+\d+)\n\tror a\n[\s\S]*?){8}
+# >> 8 is a byte move since 2026-12-12 (emit_kl_shift_byte): xba both halves, the low byte of the
+# high half becomes the top of the low word. The one-bit steps are gone.
+in shr_const: present xba\n\tand\.w #\$00FF\n[\s\S]*?xba\n\ttax\n[\s\S]*?txa\n\tand\.w #\$FF00\n\tora
+in shr_const: absent ror a

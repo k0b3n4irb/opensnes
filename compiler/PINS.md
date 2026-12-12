@@ -30,7 +30,7 @@ reformat without updating the script.
 | path | sha | source |
 |------|-----|--------|
 | compiler/cproc | 7b62ab69095c7d1b70824888ae50d1b3522eff58 | github.com/k0b3n4irb/cproc:feat/b2-far-qualifier |
-| compiler/qbe | 5526eee147b30680bd88f2459fa9b9783f9947f3 | github.com/k0b3n4irb/qbe:p16 |
+| compiler/qbe | 47b6853cf09c349a823c5649956faa7017f182f5 | github.com/k0b3n4irb/qbe:p16 |
 | compiler/wla-dx | 08c7bcfc42d360d1c5e83f360a07a292bcf6bb5d | github.com/k0b3n4irb/wla-dx:opensnes/linkfile-long-lines (v10.7 + 10) |
 <!-- END PINS -->
 
@@ -115,6 +115,7 @@ ratchets in `devtools/toolchain-suites/`); QBE's `tools/test.sh` is
 
 Selected highlights (full list via `git -C compiler/qbe log HEAD --not upstream/master --oneline`):
 
+47b6853 perf(w65816): a long shifted right by 8 to 15 is a byte move — `emit_kl_shift_byte` (shr and sar, the rest per bit); bench `fixed` 93277 -> 76704 master cycles; `QBE_NO_KL_BYTE_SHIFT=1` (2026-12-12)
 ```
 5526eee perf(w65816): a call's release waits for the next release — `relax_branches` (`peephole_pop_defer`, before `peephole_pop_merge`) drops the release after a `jsl` when the straight line reaches another release, adds its bytes there and reads the `N,s` between with them; 1121 deferrals, .text of the example ROMs 264075 -> 257984 bytes; `QBE_NO_POP_DEFER=1` (2026-12-12)
 c265f38 perf(w65816): two stack releases in a row are one — `relax_branches` (`peephole_pop_merge`, before `jt_rewrite`) merges a call's release (`tsa/clc/adc.w #N/tas`, `tax`…`txa`, `plx`) and the release right after it (the epilogue's, mostly) into one add; .text of the example ROMs 264699 -> 264075 bytes; `QBE_NO_POP_MERGE=1` (2026-12-12)

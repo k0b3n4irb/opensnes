@@ -82,7 +82,9 @@ def text_checks() -> list[tuple[str, bool]]:
     b = body(text, "sw_s16")
     res.append(("sw_s16: not taken for a swap (its mask stays)", "and.w #$FF00" in b))
     b = body(text, "sw_u32")
-    res.append(("sw_u32: not taken for a swap (no xba)", b != "" and "xba" not in b))
+    # its `x >> 8` is a byte move since 2026-12-12 (two xba, one a half):
+    # what must not appear is the single-xba swap of a 16-bit word
+    res.append(("sw_u32: not taken for a swap (no lone xba)", b != "" and b.count("\txba\n") != 1))
     return res
 
 

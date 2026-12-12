@@ -30,13 +30,13 @@
    "ratio": 1.09
   },
   "oam": {
-   "c": 41420,
+   "c": 41139,
    "c_sum": 40489,
-   "c_bytes": 332,
+   "c_bytes": 329,
    "asm": 22893,
    "asm_sum": 40489,
    "asm_bytes": 169,
-   "ratio": 1.81
+   "ratio": 1.8
   },
   "col": {
    "c": 13178,
@@ -48,7 +48,7 @@
    "ratio": 2.04
   },
   "coli": {
-   "c": 13674,
+   "c": 13672,
    "c_sum": 5253,
    "c_bytes": 72,
    "asm": 6452,
@@ -66,7 +66,7 @@
    "ratio": 1.99
   },
   "rowi": {
-   "c": 14771,
+   "c": 14768,
    "c_sum": 43582,
    "c_bytes": 74,
    "asm": 6452,
@@ -75,46 +75,46 @@
    "ratio": 2.29
   },
   "box": {
-   "c": 17990,
+   "c": 17926,
    "c_sum": 57396,
-   "c_bytes": 207,
+   "c_bytes": 203,
    "asm": 12408,
    "asm_sum": 57396,
    "asm_bytes": 127,
-   "ratio": 1.45
+   "ratio": 1.44
   },
   "fixed": {
-   "c": 93280,
+   "c": 76704,
    "c_sum": 30783,
-   "c_bytes": 223,
-   "asm": 10476,
+   "c_bytes": 150,
+   "asm": 10474,
    "asm_sum": 30783,
    "asm_bytes": 83,
-   "ratio": 8.9
+   "ratio": 7.32
   },
   "mul": {
    "c": 25180,
    "c_sum": 48533,
    "c_bytes": 74,
-   "asm": 7770,
+   "asm": 7772,
    "asm_sum": 48533,
    "asm_bytes": 52,
    "ratio": 3.24
   },
   "ents": {
-   "c": 23680,
+   "c": 23646,
    "c_sum": 38482,
-   "c_bytes": 163,
+   "c_bytes": 159,
    "asm": 14738,
    "asm_sum": 38482,
    "asm_bytes": 85,
-   "ratio": 1.61
+   "ratio": 1.6
   },
   "entsi": {
-   "c": 17003,
+   "c": 16968,
    "c_sum": 38482,
-   "c_bytes": 115,
-   "asm": 14740,
+   "c_bytes": 113,
+   "asm": 14738,
    "asm_sum": 38482,
    "asm_bytes": 85,
    "ratio": 1.15
@@ -138,43 +138,43 @@
    "ratio": 1.93
   },
   "soa": {
-   "c": 34644,
+   "c": 34611,
    "c_sum": 18949,
-   "c_bytes": 278,
+   "c_bytes": 272,
    "asm": 24865,
    "asm_sum": 18949,
    "asm_bytes": 171,
    "ratio": 1.39
   },
   "glide": {
-   "c": 92121,
+   "c": 92077,
    "c_sum": 9411,
-   "c_bytes": 240,
-   "asm": 67682,
+   "c_bytes": 238,
+   "asm": 67680,
    "asm_sum": 9411,
    "asm_bytes": 163,
    "ratio": 1.36
   },
   "slots": {
-   "c": 21931,
+   "c": 21814,
    "c_sum": 38310,
-   "c_bytes": 75,
+   "c_bytes": 74,
    "asm": 7486,
    "asm_sum": 38310,
    "asm_bytes": 85,
-   "ratio": 2.93
+   "ratio": 2.91
   },
   "state": {
-   "c": 19202,
+   "c": 19166,
    "c_sum": 50579,
-   "c_bytes": 293,
+   "c_bytes": 287,
    "asm": 16161,
    "asm_sum": 50579,
    "asm_bytes": 209,
    "ratio": 1.19
   },
   "fptr": {
-   "c": 51851,
+   "c": 51825,
    "c_sum": 48156,
    "c_bytes": 98,
    "asm": 16628,
@@ -192,46 +192,46 @@
    "ratio": 2.29
   },
   "probe": {
-   "c": 27998,
+   "c": 27961,
    "c_sum": 24510,
-   "c_bytes": 129,
+   "c_bytes": 127,
    "asm": 21351,
    "asm_sum": 24510,
    "asm_bytes": 96,
    "ratio": 1.31
   },
   "chain": {
-   "c": 83210,
+   "c": 83049,
    "c_sum": 28225,
    "c_bytes": 65,
-   "asm": 37103,
+   "asm": 37106,
    "asm_sum": 28225,
    "asm_bytes": 18,
    "ratio": 2.24
   },
   "chainst": {
-   "c": 81380,
+   "c": 81224,
    "c_sum": 28225,
    "c_bytes": 65,
-   "asm": 37103,
+   "asm": 37106,
    "asm_sum": 28225,
    "asm_bytes": 18,
    "ratio": 2.19
   },
   "sprites": {
-   "c": 92375,
+   "c": 92372,
    "c_sum": 64960,
-   "c_bytes": 532,
+   "c_bytes": 531,
    "asm": 51216,
    "asm_sum": 64960,
    "asm_bytes": 323,
    "ratio": 1.8
   },
   "unpack": {
-   "c": 281071,
+   "c": 280976,
    "c_sum": 23268,
-   "c_bytes": 225,
-   "asm": 51738,
+   "c_bytes": 222,
+   "asm": 51736,
    "asm_sum": 23268,
    "asm_bytes": 67,
    "ratio": 5.43
@@ -268,28 +268,28 @@
    "ratio": 1.09
   },
   "oam": {
-   "c": 34275,
+   "c": 34065,
    "c_sum": 40489,
-   "c_bytes": 332,
+   "c_bytes": 329,
    "asm": 18937,
    "asm_sum": 40489,
    "asm_bytes": 169,
-   "ratio": 1.81
+   "ratio": 1.8
   },
   "col": {
-   "c": 11208,
+   "c": 11206,
    "c_sum": 5253,
    "c_bytes": 89,
-   "asm": 5412,
+   "asm": 5414,
    "asm_sum": 5253,
    "asm_bytes": 505,
    "ratio": 2.07
   },
   "coli": {
-   "c": 11481,
+   "c": 11484,
    "c_sum": 5253,
    "c_bytes": 72,
-   "asm": 5412,
+   "asm": 5414,
    "asm_sum": 5253,
    "asm_bytes": 505,
    "ratio": 2.12
@@ -298,37 +298,37 @@
    "c": 11008,
    "c_sum": 43582,
    "c_bytes": 87,
-   "asm": 5412,
+   "asm": 5414,
    "asm_sum": 43582,
    "asm_bytes": 505,
    "ratio": 2.03
   },
   "rowi": {
-   "c": 12509,
+   "c": 12512,
    "c_sum": 43582,
    "c_bytes": 74,
-   "asm": 5412,
+   "asm": 5414,
    "asm_sum": 43582,
    "asm_bytes": 505,
    "ratio": 2.31
   },
   "box": {
-   "c": 15144,
+   "c": 15146,
    "c_sum": 57396,
-   "c_bytes": 207,
-   "asm": 10296,
+   "c_bytes": 203,
+   "asm": 10298,
    "asm_sum": 57396,
    "asm_bytes": 127,
    "ratio": 1.47
   },
   "fixed": {
-   "c": 78994,
+   "c": 64762,
    "c_sum": 30783,
-   "c_bytes": 223,
+   "c_bytes": 150,
    "asm": 8772,
    "asm_sum": 30783,
    "asm_bytes": 83,
-   "ratio": 9.01
+   "ratio": 7.38
   },
   "mul": {
    "c": 23112,
@@ -342,17 +342,17 @@
   "ents": {
    "c": 19542,
    "c_sum": 38482,
-   "c_bytes": 163,
-   "asm": 12344,
+   "c_bytes": 159,
+   "asm": 12342,
    "asm_sum": 38482,
    "asm_bytes": 85,
    "ratio": 1.58
   },
   "entsi": {
-   "c": 14122,
+   "c": 14124,
    "c_sum": 38482,
-   "c_bytes": 115,
-   "asm": 12344,
+   "c_bytes": 113,
+   "asm": 12342,
    "asm_sum": 38482,
    "asm_bytes": 85,
    "ratio": 1.14
@@ -376,9 +376,9 @@
    "ratio": 1.97
   },
   "soa": {
-   "c": 29111,
+   "c": 29109,
    "c_sum": 18949,
-   "c_bytes": 278,
+   "c_bytes": 272,
    "asm": 20809,
    "asm_sum": 18949,
    "asm_bytes": 171,
@@ -387,7 +387,7 @@
   "glide": {
    "c": 77254,
    "c_sum": 9411,
-   "c_bytes": 240,
+   "c_bytes": 238,
    "asm": 56049,
    "asm_sum": 9411,
    "asm_bytes": 163,
@@ -396,8 +396,8 @@
   "slots": {
    "c": 17990,
    "c_sum": 38310,
-   "c_bytes": 75,
-   "asm": 6194,
+   "c_bytes": 74,
+   "asm": 6196,
    "asm_sum": 38310,
    "asm_bytes": 85,
    "ratio": 2.9
@@ -405,17 +405,17 @@
   "state": {
    "c": 15554,
    "c_sum": 50579,
-   "c_bytes": 293,
-   "asm": 13187,
+   "c_bytes": 287,
+   "asm": 13185,
    "asm_sum": 50579,
    "asm_bytes": 209,
    "ratio": 1.18
   },
   "fptr": {
-   "c": 44555,
+   "c": 44534,
    "c_sum": 48156,
    "c_bytes": 98,
-   "asm": 14132,
+   "asm": 14130,
    "asm_sum": 48156,
    "asm_bytes": 26,
    "ratio": 3.15
@@ -424,51 +424,51 @@
    "c": 20816,
    "c_sum": 54064,
    "c_bytes": 200,
-   "asm": 8964,
+   "asm": 8967,
    "asm_sum": 54064,
    "asm_bytes": 829,
    "ratio": 2.32
   },
   "probe": {
-   "c": 23642,
+   "c": 23644,
    "c_sum": 24510,
-   "c_bytes": 129,
+   "c_bytes": 127,
    "asm": 17930,
    "asm_sum": 24510,
    "asm_bytes": 96,
    "ratio": 1.32
   },
   "chain": {
-   "c": 71777,
+   "c": 71708,
    "c_sum": 28225,
    "c_bytes": 65,
-   "asm": 31860,
+   "asm": 31857,
    "asm_sum": 28225,
    "asm_bytes": 18,
    "ratio": 2.25
   },
   "chainst": {
-   "c": 70282,
+   "c": 70211,
    "c_sum": 28225,
    "c_bytes": 65,
-   "asm": 31860,
+   "asm": 31857,
    "asm_sum": 28225,
    "asm_bytes": 18,
-   "ratio": 2.21
+   "ratio": 2.2
   },
   "sprites": {
-   "c": 77124,
+   "c": 77121,
    "c_sum": 64960,
-   "c_bytes": 532,
+   "c_bytes": 531,
    "asm": 42647,
    "asm_sum": 64960,
    "asm_bytes": 323,
    "ratio": 1.81
   },
   "unpack": {
-   "c": 246234,
+   "c": 246216,
    "c_sum": 23268,
-   "c_bytes": 225,
+   "c_bytes": 222,
    "asm": 44475,
    "asm_sum": 23268,
    "asm_bytes": 67,
