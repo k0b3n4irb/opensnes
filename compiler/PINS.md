@@ -30,7 +30,7 @@ reformat without updating the script.
 | path | sha | source |
 |------|-----|--------|
 | compiler/cproc | 7b62ab69095c7d1b70824888ae50d1b3522eff58 | github.com/k0b3n4irb/cproc:feat/b2-far-qualifier |
-| compiler/qbe | 47b6853cf09c349a823c5649956faa7017f182f5 | github.com/k0b3n4irb/qbe:p16 |
+| compiler/qbe | 8270531d2407f437a65d37c3d858fbc7acb3a60f | github.com/k0b3n4irb/qbe:p16 |
 | compiler/wla-dx | 08c7bcfc42d360d1c5e83f360a07a292bcf6bb5d | github.com/k0b3n4irb/wla-dx:opensnes/linkfile-long-lines (v10.7 + 10) |
 <!-- END PINS -->
 
@@ -104,7 +104,7 @@ own structural defect is tracked as A6 in the structural-defects catalogue;
 reducing pointer storage cascades through QBE w65816's indirect-call emit
 pass). Empirically validated against the full quick test suite.
 
-### compiler/qbe — 186 patches since the fork's squash root 77fe846 (the bulk of the SDK's compiler magic)
+### compiler/qbe — 187 patches since the fork's squash root 77fe846 (the bulk of the SDK's compiler magic)
 
 Upstream base: QBE `120f316` (2025-05-30, "skip deleted phis in use width
 scan"), located by blob matching on 2026-09-13 — the fork's root commit is
@@ -115,6 +115,7 @@ ratchets in `devtools/toolchain-suites/`); QBE's `tools/test.sh` is
 
 Selected highlights (full list via `git -C compiler/qbe log HEAD --not upstream/master --oneline`):
 
+8270531 perf(w65816): a long shifted left by 8 to 15 is a byte move — `emit_kl_shl_byte` (shl, the rest per bit); 16 calls of `<< 8` 22696 -> 6576 master cycles; `QBE_NO_KL_BYTE_SHIFT=1` (2026-12-12)
 47b6853 perf(w65816): a long shifted right by 8 to 15 is a byte move — `emit_kl_shift_byte` (shr and sar, the rest per bit); bench `fixed` 93277 -> 76704 master cycles; `QBE_NO_KL_BYTE_SHIFT=1` (2026-12-12)
 ```
 5526eee perf(w65816): a call's release waits for the next release — `relax_branches` (`peephole_pop_defer`, before `peephole_pop_merge`) drops the release after a `jsl` when the straight line reaches another release, adds its bytes there and reads the `N,s` between with them; 1121 deferrals, .text of the example ROMs 264075 -> 257984 bytes; `QBE_NO_POP_DEFER=1` (2026-12-12)

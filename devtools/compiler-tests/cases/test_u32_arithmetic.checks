@@ -26,10 +26,10 @@ in compare_gt: absent \bb(mi|pl|vc|vs)\b
 # high compare (since 2026-10-08; a 0 or 1 was computed and tested before)
 in compare_eq: present cmp(?: \d+,s|\.b tcc__lf\+\d+)\n\tbne @lcmp\.\d+\n\tlda(?: \d+,s|\.b tcc__lf\+\d+)\n\tcmp(?: \d+,s|\.b tcc__lf\+\d+)\n@lcmp\.\d+:\n\tbeq @
 in compare_eq: absent bra \+\+
-# << 8 moves bits across the halves: asl low, rol high, eight times. This is
-# today's shape, not the goal: a byte move would do (the missed optimisation
-# of 2026-09-26) — replace this check by the new shape when that lands.
-in shl_const: present (asl a\n\tsta(?: \d+,s|\.b tcc__lf\+\d+)\n\tlda(?: \d+,s|\.b tcc__lf\+\d+)\n\trol a\n[\s\S]*?){8}
+# << 8 is a byte move since 2026-12-12 (emit_kl_shl_byte): xba both halves, the high byte of the
+# low half becomes the bottom of the high word. The one-bit steps are gone.
+in shl_const: present xba\n\tand\.w #\$FF00\n[\s\S]*?xba\n\ttax\n\tand\.w #\$00FF\n\tora[\s\S]*?txa\n\tand\.w #\$FF00\n
+in shl_const: absent rol a
 # >> 8 is a byte move since 2026-12-12 (emit_kl_shift_byte): xba both halves, the low byte of the
 # high half becomes the top of the low word. The one-bit steps are gone.
 in shr_const: present xba\n\tand\.w #\$00FF\n[\s\S]*?xba\n\ttax\n[\s\S]*?txa\n\tand\.w #\$FF00\n\tora

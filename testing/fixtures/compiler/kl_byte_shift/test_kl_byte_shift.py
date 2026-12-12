@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""A 32-bit right shift by 8..15 is a byte move (emit_kl_shift_byte).
+"""A 32-bit shift by 8..15 is a byte move (emit_kl_shift_byte, emit_kl_shl_byte).
 
 Assumes `make` produced kl_byte_shift.sfc. Checks the emitted text (shr8 /
-sar8 hold an `xba` and no `ror a`), then on luna after the sweep that no
+sar8 hold an `xba` and no `ror a`, shl8 / sshl8 an `xba` and no `rol a`), then on luna after the sweep that no
 shift disagrees with the per-bit reference; rebuilt with
 QBE_NO_KL_BYTE_SHIFT=1 the values stay right and the text check fails.
 The ROM is rebuilt clean after (`--no-faults` skips that part).
@@ -21,9 +21,10 @@ from lib import find_luna  # noqa: E402
 
 ROM = HERE / "kl_byte_shift.sfc"
 ASM = HERE / "main.c.asm"
-STEPS = 400_000_000
+STEPS = 1_000_000_000
 CASES = [("bad_shr", "0000"), ("bad_sar", "0000"), ("bad_chain", "0000"),
-         ("bad_glob", "0000"), ("done", "EFBE")]
+         ("bad_glob", "0000"), ("bad_shl", "0000"), ("bad_shl_more", "0000"),
+         ("done", "EFBE")]
 
 
 def body(text: str, fn: str) -> str:
@@ -33,9 +34,9 @@ def body(text: str, fn: str) -> str:
 
 def text_ok() -> bool:
     text = ASM.read_text() if ASM.is_file() else ""
-    for fn in ("shr8", "sar8"):
+    for fn, step in (("shr8", "ror a"), ("sar8", "ror a"), ("shl8", "rol a"), ("sshl8", "rol a")):
         b = body(text, fn)
-        if not b or "\txba\n" not in b or "ror a" in b:
+        if not b or "\txba\n" not in b or step in b:
             return False
     return True
 
@@ -65,7 +66,7 @@ def run() -> int:
     luna = find_luna()
     fails = 0
     ok = text_ok()
-    print(("PASS " if ok else "FAIL ") + "shr8, sar8: byte move, no per-bit ror")
+    print(("PASS " if ok else "FAIL ") + "shr8, sar8, shl8, sshl8: byte move, no per-bit ror / rol")
     fails += not ok
     ok = values(luna)
     print(("PASS " if ok else "FAIL ") + "every shift equals the per-bit reference")
