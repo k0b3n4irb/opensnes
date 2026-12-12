@@ -1,0 +1,6 @@
+env QBE_NO_POP_MERGE=1
+# the rule is off: each release is its own
+in vv: present (?m)^\tjsl g\n\ttsa\n\tclc\n\tadc\.w #4\n\ttas\n\ttsa\n\tclc\n\tadc\.w #4\n\ttas\n\trtl\n
+in rr: present (?m)^\tjsl f\n\ttax\n\ttsa\n\tclc\n\tadc\.w #6\n\ttas\n\ttxa\n\ttax\n\ttsa\n\tclc\n\tadc\.w #8\n\ttas\n\ttxa\n\trtl\n
+in rp: present (?m)^\tjsl f\n\ttax\n\ttsa\n\tclc\n\tadc\.w #6\n\ttas\n\ttxa\n\tplx\n\tplx\n\trtl\n
+in jn: present (?m)^\tjsl g\n\ttsa\n\tclc\n\tadc\.w #4\n\ttas\n@if_false\.\d+:\n\ttsa\n\tclc\n\tadc\.w #6\n\ttas\n\trtl\n

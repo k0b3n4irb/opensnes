@@ -1,0 +1,8 @@
+# two releases in a row are one add
+in vv: present (?m)^\tjsl g\n\ttsa\n\tclc\n\tadc\.w #8\n\ttas\n\trtl\n
+in vv: absent adc\.w #4\n\ttas\n\ttsa
+in rr: present (?m)^\tjsl f\n\ttax\n\ttsa\n\tclc\n\tadc\.w #14\n\ttas\n\ttxa\n\trtl\n
+in rp: present (?m)^\tjsl f\n\ttax\n\ttsa\n\tclc\n\tadc\.w #10\n\ttas\n\ttxa\n\trtl\n
+in rp: absent plx
+# a label between: both stay
+in jn: present (?m)^\tjsl g\n\ttsa\n\tclc\n\tadc\.w #4\n\ttas\n@if_false\.\d+:\n\ttsa\n\tclc\n\tadc\.w #6\n\ttas\n\trtl\n
