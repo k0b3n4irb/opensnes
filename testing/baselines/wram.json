@@ -1,7 +1,7 @@
 {
   "audio_apu_stream": {
-    "stream": "a1549e6941472225f8c7e7f6a6b01e90d230414bbd7a20dffb5e56d0f210254b",
-    "rom_sha256": "95e8a75a8453395d8910c1ced1ba07033cd22cc2b335da7b196696673f1fdc8b"
+    "stream": "19c880901e6a3f766b93f7bdecb8e6ffadc979312aea397f9936be362ee520be",
+    "rom_sha256": "3f7dccbee3b96bde199a7a4e76875e38aed5693881df582287511e6fd320a74d"
   },
   "audio_apu_switch": {
     "stream": "0d1b4851593589664dac2c41303b8c9623023cfaa3c22d5bd2b874186815867c",

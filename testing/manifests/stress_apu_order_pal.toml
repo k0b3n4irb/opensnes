@@ -1,0 +1,32 @@
+# The apu_order fixture (testing/fixtures/stress/apu_order) on a PAL console.
+# Same contract as apu_order.toml for what must hold: every order taken once,
+# none lost, the stream's bytes. Not the delay: at this ROM's tick phase the
+# receiver's 7 000-cycle tick covers the PAL vblank for the whole run (the
+# 50 Hz tick drifts half a line a frame against the picture), so the orders
+# of the one-a-frame part queue up (measured r_latmax 15, the queue full 16
+# times); the bound below only says they all arrive. The phase also puts
+# the tick over the top of the picture: the module's head hold is taken
+# (as_held 220 measured), the path of the PAL stream make tests goes through
+# (it was the example's, testing/manifests/audio_apu_stream_pal.toml, until
+# the receiver's start moved).
+rom = "../fixtures/stress/apu_order/apu_order.sfc"
+region = "pal"
+frames = 460
+
+[asserts]
+wdm_empty = true
+
+[asserts.values]
+r_done   = { eq = 0xC0DE, width = 2 }
+r_err    = { eq = 0, width = 2 }
+r_oreq   = { eq = 58, width = 2 }
+r_oack   = { eq = 58, width = 2 }
+r_pend   = { eq = 0, width = 2 }
+r_lat    = { eq = 0, width = 2 }
+as_held  = { ge = 1, width = 2 }
+
+[asserts.blocks]
+stream_head = { space = "aram", offset = "2000", hex = "5a7794b1ceeb0825425f7c99b6d3f00d" }
+stream_tail = { space = "aram", offset = "2BA8", hex = "6d8aa7c4e1fe1b3855728facc9e6032000" }
+cells_0     = { space = "aram", offset = "8000", hex = "5b61696f777d858b9399a1a7afb5bdc3cbd1d9dfe7edf5fb030911171f" }
+cells_29    = { space = "aram", offset = "801D", hex = "252d333b41494f575d656b737981878f959da3abb1b9bfc7cdd5dbe3e900" }

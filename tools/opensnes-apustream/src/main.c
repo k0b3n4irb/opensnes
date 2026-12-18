@@ -32,8 +32,8 @@
 #define PART_BYTES 32768L
 #define ROWS_MAX   63
 /* First APU RAM byte a stream may write: below it the stock receiver's direct
- * page ($0002-$000F), the SPC700 registers ($00F0-$00FF), the stack page and
- * its code at $0200 (225 bytes, lib/source/apustream_recv.spc700.asm). */
+ * page ($0002-$0016), the SPC700 registers ($00F0-$00FF), the stack page and
+ * its resident code at $0200-$02FF (lib/source/apustream_recv.spc700.asm). */
 #define ARAM_FREE  0x0300
 
 typedef struct {

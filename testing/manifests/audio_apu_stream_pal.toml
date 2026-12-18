@@ -4,13 +4,16 @@
 # What this pins (read from `luna state --until-frame 300` on this ROM, PAL):
 #  * the receiver loaded and the handshake answered (stream_error 0);
 #  * every entry acknowledged: stream_frames was 117 on 2026-12-10 with
-#    the head hold (the tick falls inside the picture at this phase). How many
+#    the head hold (the tick falls inside the picture at this phase), 91
+#    since 2026-12-18 without it (the receiver's larger upload, its start-up
+#    code moved to $0300, starts its timer later: another phase). How many
 #    frames depends on where the receiver's 50 Hz tick falls against the
 #    picture (any change in the code before the stream starts moves it), so
 #    the bound is loose: the bytes are the test;
-#  * the head hold is taken: as_held, the module's count of commits whose
-#    head header was held longer after a picture that received nothing, was
-#    21 (at least 1: make tests goes through that path);
+#  * the head hold (as_held, the module's count of commits whose head header
+#    was held longer after a picture that received nothing) was 21 here
+#    until 2026-12-18, 0 since: the path make tests must go through is
+#    pinned by testing/manifests/stress_apu_order_pal.toml (220);
 #  * the re-arm hold stays off in PAL (as_rmh 0);
 #  * APU RAM: the file's first bytes, the bytes at an entry boundary
 #    ($2000 + 189 * 42 = $3F02), its last bytes, and the byte after the end,
@@ -22,7 +25,6 @@ region = "pal"
 [asserts.values]
 stream_error  = { eq = 0, width = 2 }
 stream_frames = { ge = 1, le = 280, width = 2 }
-as_held       = { ge = 1, width = 2 }
 as_rmh        = { eq = 0, width = 2 }
 
 [asserts.blocks]

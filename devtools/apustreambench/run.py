@@ -36,6 +36,15 @@ counters. With the guard, the receiver is built with its log
                                                  # the re-arm hold taken, frames under a
                                                  # ceiling, APU RAM right (exit 1 if not;
                                                  # in make bench-apustream)
+    python3 devtools/apustreambench/run.py order # NTSC and PAL, tick work 286 and 700, four
+                                                 # phases, the stream pushed 12 times: an order
+                                                 # every frame, bursts of three every 30 frames,
+                                                 # none; each order counted by the CPU, the
+                                                 # receiver's log and its APU RAM cell: delay
+                                                 # in frames, duplicates, losses, empty frames
+                                                 # (exit 1 on a duplicate or a loss; in make
+                                                 # bench-apustream)
+    ... one --repeat 12 --orders 1 [--burst 3]   # the same, one run
     python3 devtools/apustreambench/run.py bound [--verbose]
                                             # NTSC, tick work 286 and 700, 8 phases: the
                                             # frames a perfect re-arm after the tick's
@@ -43,7 +52,10 @@ counters. With the guard, the receiver is built with its log
 
 A report, no gate. The grids are the ones of the probe the module comes
 from, line for line, so the two can be compared. The throughput depends on
-the tick's phase (PH) as much as on anything else: compare over phases.
+the tick's phase (PH) as much as on anything else: compare over phases, and
+in PAL over a whole tick period (PH 0 to about 5 600: the grids' 0 to 2 100
+cover less than half of it, and a change that only delays the receiver's
+start moves the sampled half).
 """
 from __future__ import annotations
 
@@ -148,20 +160,24 @@ def run(cfg: dict) -> dict:
         shutil.copy(HERE / f, work / f)
     nent = gen(work, cfg["seed"], cfg["guard"], cfg["banks"], cfg["hdr3"], cfg["rows"])
     log = cfg["guard"] != 0 and not os.environ.get("APUSTREAMBENCH_NOLOG")
+    orders = cfg["orders"]
     (work / "scenario.h").write_text(
         f"#define TICK_WORK {cfg['deaf']}\n#define LATE {cfg['late']}\n#define LATE_ACTIVE {cfg['late_active']}\n"
         f"#define PH {cfg['ph']}\n#define NENT {nent}\n#define GUARD_LOG {int(log)}\n"
-        f"#define STOP_AT {cfg['stop']}\n#define STOP_HDR {cfg['stop_hdr']}\n#define PERFRAME {cfg['perframe']}\n")
+        f"#define STOP_AT {cfg['stop']}\n#define STOP_HDR {cfg['stop_hdr']}\n#define PERFRAME {cfg['perframe']}\n"
+        f"#define REPEAT {cfg['repeat']}\n#define ORDERS {orders}\n#define ORD_BURST {cfg['burst']}\n"
+        f"#define ORD_LAST {ORD_LAST}\n#define NFRAMES {nframes(cfg) - 50}\n")
     mod = [f".DEFINE {d.replace('=', ' ', 1)}" for d in cfg["defs"].split(",") if d]
     make = ["make", "-s", f"OPENSNES={REPO}"]
-    if mod or log or cfg["receiver"]:
+    if mod or log or orders or cfg["receiver"]:
         src = (REPO / "lib" / "source" / "apustream.asm").read_text()
         # the project's build wraps its own memory map around every .asm
         i, j = src.index(".ifdef SA1"), src.index(".endif\n.endif\n") + len(".endif\n.endif\n")
         src = src[:i] + src[j:]
         (work / "apustream_mod.asm").write_text("\n".join(mod) + "\n" + src)
         shutil.copy(REPO / "lib" / "source" / "apustream.c", work / "apustream_mod_c.c")
-        err = build_receiver(work, ["APUSTREAM_LOG"] if log else [], cfg["receiver"])
+        err = build_receiver(work, (["APUSTREAM_LOG"] if log else []) + (["APUSTREAM_ORDLOG"] if orders else []),
+                             cfg["receiver"])
         if err:
             return {"cfg": cfg, "error": err}
         make.append("MODSRC=1")
@@ -171,9 +187,10 @@ def run(cfg: dict) -> dict:
     peeks = ["r_fin:2", "r_boot:2", "r_done:2", "r_vmax:2", "r_v0:2", "r_vdur:2", "r_vdots:2",
              "r_stats:8", "r_vcal:2", "as_held:2", "as_rmh:2", "as_rmf:2", "rm_d:2", "rm_p:2", "r_vsum:4", "r_vn:2"] + ([f"r_doneframe:#{2 * nent}"] if log else []) \
         + (["r_tk0:2", "r_tk1:2"] if cfg["stop"] else []) \
-        + ([f"r_pf_tick:#{pf}", f"r_pf_tline:#{pf}", f"r_pf_from:#{pf}", f"r_pf_cum:#{2 * pf}"] if (pf := cfg["perframe"]) else [])
+        + ([f"r_pf_tick:#{pf}", f"r_pf_tline:#{pf}", f"r_pf_from:#{pf}", f"r_pf_cum:#{2 * pf}"] if (pf := cfg["perframe"]) else []) \
+        + (["r_oreq:2", "r_ofull:2", "r_oack:2", "r_omaxq:2", "r_lat:32", "o_sent:2", "o_done:2", "as_oempty:2"] if orders else [])
     cmd = [find_luna(), "state", str(work / "apustreambench.sfc"), "--force-region", cfg["region"],
-           "--until-frame", str(FRAMES), "--no-render"]
+           "--until-frame", str(nframes(cfg)), "--no-render"]
     for pk in peeks:
         cmd += ["--peek", pk]
     cmd += ["--dump-aram", str(work / "aram.bin"), "--out", str(work / "o.json")]
@@ -219,10 +236,63 @@ def run(cfg: dict) -> dict:
                 late.append(x)
         res.update(lateness_max=max(late, default=0), early=early, opened=f"{len(order)}/{nent}")
     if cfg["perframe"]:
-        res["perframe"] = per_frame(vals[-4:], cfg["perframe"])
+        res["perframe"] = per_frame(vals[-12:-8] if orders else vals[-4:], cfg["perframe"])
+    if orders:
+        res.update(order_check(vals[-8:], a))
     if not os.environ.get("APUSTREAMBENCH_KEEP"):
         shutil.rmtree(work, ignore_errors=True)
     return res
+
+
+# orders: requested up to this frame, while the stream (repeated 12 times in
+# the order grid: 620 to 1 000 frames) still runs
+ORD_LAST = 600
+
+
+def nframes(cfg: dict) -> int:
+    """Frames luna runs: FRAMES, longer for a repeated stream."""
+    return FRAMES if cfg["repeat"] <= 1 else 2100
+OLOG, OCELL = 0x7400, 0x8000
+
+
+def ord_val(k: int) -> int:
+    return ((k * 7 + 0x5A) | 1) & 255
+
+
+def order_check(v: list[bytes], aram: bytes) -> dict:
+    """The orders, counted three ways: by the CPU (requested, acknowledged,
+    latency), by the receiver's log (each order taken, its bytes: duplicates,
+    torn bytes, out of order) and by APU RAM (each order's cell holds its value
+    once: a duplicate doubles it, a loss leaves 0)."""
+    w = lambda b, i=0: b[i] + 256 * b[i + 1]  # noqa: E731
+    req, full, ack, maxq = (w(x) for x in v[:4])
+    lat = [w(v[4], 2 * i) for i in range(16)]
+    sent, done, oempty = w(v[5]), w(v[6]), w(v[7])
+    seen: dict[int, int] = {}
+    torn = disorder = 0
+    last = -1
+    p = OLOG
+    while p + 3 <= OCELL and any(aram[p:p + 3]):
+        b0, b1, b2 = aram[p:p + 3]
+        k = b0 | (b1 & 0x7F) << 8
+        if b1 & 0x80 == 0 or b2 != ord_val(k):
+            torn += 1
+        else:
+            seen[k] = seen.get(k, 0) + 1
+            disorder += k != last + 1
+            last = k
+        p += 3
+    taken = (p - OLOG) // 3
+    dups = sum(n - 1 for n in seen.values())
+    lost_log = sum(1 for k in range(req) if k not in seen)
+    cells_bad = sum(1 for k in range(req) if aram[OCELL + k] != ord_val(k))
+    stray = sum(1 for k in range(req, 1024) if aram[OCELL + k])
+    hist = {i: n for i, n in enumerate(lat) if n}
+    ok = (req > 0 and ack == req and done == req and taken == req and dups == 0 and torn == 0
+          and lost_log == 0 and cells_bad == 0 and stray == 0 and disorder == 0)
+    return {"o_req": req, "o_full": full, "o_ack": ack, "o_maxq": maxq, "o_sent": sent, "o_taken": taken,
+            "o_dups": dups, "o_torn": torn, "o_lost": lost_log, "o_cells_bad": cells_bad, "o_stray": stray,
+            "o_disorder": disorder, "o_lat": hist, "o_empty": oempty, "o_ok": ok}
 
 
 def per_frame(v: list[bytes], n: int) -> list[list[int]]:
@@ -336,19 +406,25 @@ def line(r: dict) -> str:
               + " ".join(str(x[1]) for x in pf))
     if "early" in r:
         s += f" opened={r['opened']} lateness_max_ticks={r['lateness_max']} early={r['early']}"
+    if "o_ok" in r:
+        lat = " ".join(f"{k}:{n}" for k, n in sorted(r["o_lat"].items()))
+        s += (f"\n  orders: ok={r['o_ok']} requested={r['o_req']} acknowledged={r['o_ack']} taken={r['o_taken']} "
+              f"dups={r['o_dups']} lost={r['o_lost']} torn={r['o_torn']} cells_bad={r['o_cells_bad']} "
+              f"stray={r['o_stray']} disorder={r['o_disorder']} sent={r['o_sent']} queue_full={r['o_full']} "
+              f"queue_max={r['o_maxq']} empty_frames={r['o_empty']} latency_frames {{{lat}}}")
     return s
 
 
 def base(**kw) -> dict:
     cfg = dict(region="ntsc", deaf=286, late=0, guard=0, seed=1, banks=2, ph=0, hdr3=0, defs="", late_active=0,
-               stop=0, stop_hdr=0, receiver="", perframe=0, rows=0)
+               stop=0, stop_hdr=0, receiver="", perframe=0, rows=0, repeat=1, orders=0, burst=1)
     cfg.update(kw)
     return cfg
 
 
 def grid(name: str, a) -> list[dict]:
     extra = dict(hdr3=a.hdr3, defs=",".join(a.define), late_active=a.late_active, receiver=a.receiver,
-                 perframe=a.perframe, rows=a.rows)
+                 perframe=a.perframe, rows=a.rows, repeat=a.repeat)
     if name == "stop":
         # stopped mid-stream, then nothing / the current header / another
         # header left on port 3: the tick must go on in every case
@@ -368,6 +444,15 @@ def grid(name: str, a) -> list[dict]:
         # NTSC, the tick inside the picture: what a re-arm after the deafness would give
         return [base(region=a.region, deaf=d, ph=ph, **{**extra, "perframe": 400})
                 for d in (286, 700) for ph in range(0, 2101, 300)]
+    if name == "order":
+        # NTSC and PAL, tick work 286 and 700, four phases: an order every frame,
+        # bursts of three every 30 frames, and (for the throughput) none, on a
+        # stream repeated to keep HDMA busy until the orders end; every order
+        # taken once, none lost (exit 1 if not)
+        ex = {**extra, "repeat": max(a.repeat, 12)}
+        return [base(region=r, deaf=d, ph=ph, orders=o, burst=b, **ex)
+                for r in ("ntsc", "pal") for d in (286, 700) for ph in (0, 600, 1200, 1800)
+                for o, b in ((1, 1), (30, 3), (0, 1))]
     if name == "sweep":
         return [base(region=r, deaf=d, late=lt, **extra) for r in ("ntsc", "pal")
                 for d in (1, 100, 286, 400, 700) for lt in (0, 2, 5)]
@@ -379,12 +464,12 @@ def grid(name: str, a) -> list[dict]:
         return [base(region=r, deaf=d, late=lt, ph=ph, **extra) for r, d, lt in rows
                 for ph in (0, 300, 900, 1500)]
     return [base(region=a.region, deaf=a.deaf, late=a.late, guard=a.guard, seed=a.seed, banks=a.banks,
-                 ph=a.ph, stop=a.stop, stop_hdr=a.stop_hdr, **extra)]
+                 ph=a.ph, stop=a.stop, stop_hdr=a.stop_hdr, orders=a.orders, burst=a.burst, **extra)]
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("grid", choices=["sweep", "guard", "phase", "stop", "hold", "bound", "rearm", "one"])
+    ap.add_argument("grid", choices=["sweep", "guard", "phase", "stop", "hold", "bound", "rearm", "order", "one"])
     ap.add_argument("--region", default="ntsc")
     ap.add_argument("--deaf", type=int, default=286)
     ap.add_argument("--late", type=int, default=0)
@@ -408,6 +493,10 @@ def main() -> int:
                     help="record the receiver's ports at each vblank for the first N frames (<= 400): "
                          "the rows each picture carried")
     ap.add_argument("--rows", type=int, default=0, help="every entry this many rows (1: 62 slots a table)")
+    ap.add_argument("--repeat", type=int, default=1, help="push the stream this many times (a longer stream)")
+    ap.add_argument("--orders", type=int, default=0, metavar="N",
+                    help="request an order every N frames (0: none), --burst of them at a time")
+    ap.add_argument("--burst", type=int, default=1)
     ap.add_argument("--verbose", action="store_true", help="bound: the table picture by picture")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
     ap.add_argument("--json", help="write the results here too")
@@ -439,6 +528,24 @@ def main() -> int:
     # a report, except for the stop grid (a tick that stops after the stream is a
     # fault) and the hold grid (no head hold taken, a run of more than 6 empty
     # frames or APU RAM unlike the stream is a fault)
+    if a.grid == "order":
+        bad = [r for r in results if "error" in r or not r["data_ok"] or r["frames"] == 0
+               or (r["cfg"]["orders"] and not r["o_ok"])]
+        for r in bad:
+            print("order FAIL:", line(r).splitlines()[0])
+        pairs: dict = {}
+        for r in results:
+            if "error" not in r:
+                c = r["cfg"]
+                pairs.setdefault((c["region"], c["deaf"], c["ph"]), {})[c["orders"]] = r
+        for (reg, d, ph), p in sorted(pairs.items()):
+            if 0 in p:
+                print(f"throughput {reg} deaf={d} ph={ph}: frames without orders {p[0]['frames']}"
+                      + "".join(f", 1/{o}: {p[o]['frames']} ({p[o]['o_empty']} empty)" for o in sorted(p) if o)
+                      + f"; vdots max {p[0]['vdots']}" + "".join(f" / {p[o]['vdots']}" for o in sorted(p) if o)
+                      + f", mean {p[0]['vdots_mean']}" + "".join(f" / {p[o]['vdots_mean']}" for o in sorted(p) if o)
+                      + f", vmax {p[0]['vmax']}" + "".join(f" / {p[o]['vmax']}" for o in sorted(p) if o))
+        return 1 if bad else 0
     if a.grid == "rearm":
         bad = [r for r in results if "error" in r or not r["data_ok"] or r["rm_holds"] < 1
                or r["frames"] == 0 or r["frames"] > REARM_MAX[(r["cfg"]["deaf"], r["cfg"]["ph"])]]

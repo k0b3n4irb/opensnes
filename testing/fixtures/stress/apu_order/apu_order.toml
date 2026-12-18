@@ -1,0 +1,38 @@
+# Orders to the driver while the apustream module streams (main.c lists the
+# load): 58 orders, one a frame then bursts of three, against the stock
+# receiver with 7 000 SPC700 cycles of tick work, NTSC. What this pins:
+#  * every order taken once (each adds its value to its own APU RAM cell at
+#    $8000 + k: a duplicate doubles a cell, a loss leaves 0; the byte after
+#    the last cell stays 0), acknowledged, none left in the module's queue;
+#  * the stream untouched by them: the 3 000 bytes at $2000, written 16
+#    times over, are the payload's, the byte after is 0;
+#  * the delay, in frames from the request to the vblank where the receiver
+#    took it (r_lat[n], from the module's own counters): measured 36 at 1,
+#    18 at 2, 2 at 3, 2 at 4 (the third of a burst behind a missed vblank);
+#    r_lat[0] = 0 (nothing taken before its request), r_latmax <= 4;
+#  * a vblank missed by the receiver (deaf in its tick) leaves the next
+#    frame empty so the order stays on the ports (as_oempty: 9 measured).
+rom = "apu_order.sfc"
+frames = 460
+
+[asserts]
+wdm_empty = true
+
+[asserts.values]
+r_done   = { eq = 0xC0DE, width = 2 }
+r_err    = { eq = 0, width = 2 }
+r_oreq   = { eq = 58, width = 2 }
+r_oack   = { eq = 58, width = 2 }
+r_ofull  = { eq = 0, width = 2 }
+r_pend   = { eq = 0, width = 2 }
+r_lat    = { eq = 0, width = 2 }
+r_latmax = { le = 4, width = 2 }
+r_fin    = { ge = 1, le = 200, width = 2 }
+as_oempty = { ge = 1, width = 2 }
+
+[asserts.blocks]
+stream_head = { space = "aram", offset = "2000", hex = "5a7794b1ceeb0825425f7c99b6d3f00d" }
+stream_mid  = { space = "aram", offset = "25D0", hex = "ef0c294663809dbad7f4112e4b6885a2" }
+stream_tail = { space = "aram", offset = "2BA8", hex = "6d8aa7c4e1fe1b3855728facc9e6032000" }
+cells_0     = { space = "aram", offset = "8000", hex = "5b61696f777d858b9399a1a7afb5bdc3cbd1d9dfe7edf5fb030911171f" }
+cells_29    = { space = "aram", offset = "801D", hex = "252d333b41494f575d656b737981878f959da3abb1b9bfc7cdd5dbe3e900" }

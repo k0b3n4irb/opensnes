@@ -54,7 +54,7 @@ STRIP ?= strip
 # spelled them out in three places and each list was a different subset.
 FIXTURES_LIB      := libtests libtests_fx libtests_dsp1 libtests_hirom libtests_gsu libtests_snesmod libtests_sa1_sram libtests_aram libtests_dma_channels libtests_console_blank libtests_region libtests_region_pal libtests_bigrom libtests_rng_preinit libtests_ispal_preinit libtests_wram_dma
 FIXTURES_COMPILER := a6_farptr a7_32bit assoc_widen b2_far_ram bswap byte_imm c_features const_div debug_channel digit_asset digit_stem discard_assets discard_define d_quals eq_swap far_bank7f farptr_dp inline_label_cut jump_table kl_byte_shift leaf_frame leaf_split link_long_line link_namespace pack static_dup
-FIXTURES_STRESS   := hwmath ppumul openbus bcd sprite_overflow rt32_nmi wait_race koff_hold audio_done audio_nmi audio_note audio_queue audio_timeout race_sweep timing_probe string_block string_nmi world_place dyn_budget dyn_sizes dyn_screen apu_reset apu_send3 apu_exec vram_lag vblank_armed
+FIXTURES_STRESS   := hwmath ppumul openbus bcd sprite_overflow rt32_nmi wait_race koff_hold audio_done audio_nmi audio_note audio_queue audio_timeout race_sweep timing_probe string_block string_nmi world_place dyn_budget dyn_sizes dyn_screen apu_reset apu_send3 apu_exec vram_lag vblank_armed apu_order
 # Examples that left the corpus in the 1.0 review (2026-10-15) and keep the
 # manifests that read them: twins of PVSnesLib examples, library coverage.
 FIXTURES_RETIRED  := tiled metasprite snesmod_music_large mode6 sa1_hello sa1_save superfx_hello superfx_save
@@ -784,6 +784,7 @@ bench-apustream: lib
 	@python3 devtools/apustreambench/run.py stop
 	@python3 devtools/apustreambench/run.py hold
 	@python3 devtools/apustreambench/run.py rearm
+	@python3 devtools/apustreambench/run.py order
 
 # What C costs against assembly written by hand, routine by routine, on luna
 # (devtools/gapbench/README.md). `make tests` runs it with --check.

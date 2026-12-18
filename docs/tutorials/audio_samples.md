@@ -532,9 +532,10 @@ ignores; nothing is lost.
 | `apuStreamLoadReceiver()` | once, after boot | uploads the stock receiver to APU RAM `$0200` and starts it |
 | `apuStreamInit(&cfg)` | once, from the main loop | the three channels (1, 2, 3 by default; the number on the highest; 0 and 7 refused), the receiver's handshake; switches the channels on, on an empty table |
 | `apuStreamPush(&entry, tick)` | any time, outside the NMI | queues an entry (64 at most); `tick` holds it until the receiver's tick count reaches it |
+| `apuStreamOrder(b0, b1, b2)` | any time, outside the NMI | queues an order of three bytes for the driver (8 at most), sent ahead of the stream |
 | `apuStreamVblank()` | every frame, in the vblank: from the NMI callback, or first thing after `WaitForVBlank()` | reads the acknowledge, repoints `$43x2` |
 | `apuStreamUpdate()` | every frame, during the picture | marks entries done, builds the next table |
-| `apuStreamDone(ticket)`, `apuStreamPending()`, `apuStreamFree()`, `apuStreamTicks()`, `apuStreamBytes()`, `apuStreamGetStats()` | any time | the state |
+| `apuStreamDone(ticket)`, `apuStreamPending()`, `apuStreamFree()`, `apuStreamTicks()`, `apuStreamBytes()`, `apuStreamGetStats()`, `apuStreamOrders()` | any time | the state |
 | `apuStreamStop()` | when the stream is over, from the main loop | switches the three channels off (the receiver keeps ticking) |
 
 An entry is m rows (1 to 63) to one destination: 3m bytes stored in APU
@@ -569,9 +570,28 @@ What it costs and gives, measured on luna with `devtools/apustreambench`
   it again, which costs the lines held but leaves at most 4 frames in a row
   with nothing received.
 
+**Orders to the driver while the stream runs.** `apuStreamOrder(b0, b1,
+b2)` queues three bytes, computed from anything; the vblank part writes the
+oldest one to the ports while HDMA is idle, ahead of the queued entries and
+their tick guards, and writes it again each vblank until the receiver's
+acknowledge (bit 6 of `$2143`) says it was taken: taken once, never lost.
+A vblank the receiver misses, deaf in its tick, is followed by a frame
+whose HDMA writes nothing, so the order stays on the ports until it hears
+it. Measured with an order every frame (four tick phases): in NTSC 87 to
+92 % of the orders taken in the next vblank and the rest in the one after
+with 2 860 cycles of tick work, 67 % and the rest with 7 000; in PAL all
+in the next vblank with 2 860; with 7 000, a receiver deaf at the end of
+the vblank part takes one order a frame at most, and a load of one a frame
+fills the queue. Bursts of three every 30 frames wait 1 to 4 frames
+(NTSC), 1 to 6 (PAL, 7 000 cycles). An order costs the vblank part up to
+850 dots: it ends by line 240 in NTSC.
+
 The receiver (`lib/source/apustream_recv.spc700.asm`) is written to be
 embedded: a sound driver that streams its samples does its own work at the
-point marked `DRIVER TICK` and keeps the rest. The ports `$2140-$2143`
+point marked `DRIVER TICK`, takes the orders at the point marked
+`DRIVER ORDER`, and keeps the rest. Its resident code is at `$0200-$02FF`;
+its start-up code, run once before the stream, is uploaded at `$0300`,
+where destinations may begin. The ports `$2140-$2143`
 belong to the stream between `apuStreamInit()` and `apuStreamStop()`.
 
 `$43x7` (the indirect bank) is written as a 16-bit store, which also

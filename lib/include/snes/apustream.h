@@ -26,7 +26,8 @@
  * | apuStreamLoadReceiver() | once, at boot (blocks on the IPL) | the upload |
  * | apuStreamInit() | once, after the receiver runs, main thread | handshake, channels on |
  * | apuStreamPush() | any time in the main loop | a few hundred cycles |
- * | apuStreamVblank() | every frame, in the vblank: from an nmiSet() callback, or right after WaitForVBlank() | 3-8 lines (ends by line 238 NTSC) |
+ * | apuStreamOrder() | any time in the main loop | under a hundred cycles |
+ * | apuStreamVblank() | every frame, in the vblank: from an nmiSet() callback, or right after WaitForVBlank() | 3-8 lines (ends by line 238 NTSC, 240 with orders) |
  * | apuStreamUpdate() | every frame, during the picture, after apuStreamVblank() | 10-30 lines |
  *
  * A frame where apuStreamVblank() is not called, or comes too late (after
@@ -71,13 +72,56 @@
  * Entries go out in push order within a ROM bank; a table carries one bank,
  * so entries of two banks interleave by frames.
  *
+ * ## Orders to the driver
+ *
+ * apuStreamOrder(b0, b1, b2) queues three bytes for the sound driver, from
+ * any RAM (the arguments are values: compute them as you like). The next
+ * apuStreamVblank() writes the oldest one to the ports, in the vblank, where
+ * HDMA writes nothing, ahead of the stream: it waits neither for the queued
+ * entries nor for their tick guard. The receiver takes it once and hands it
+ * to the driver at the point marked DRIVER ORDER; its acknowledge comes back
+ * in bit 6 of $2143, and each vblank until it does, the same order is
+ * written again, which the receiver ignores if it took it in the meantime:
+ * executed once, never lost, even if a frame is late or replays its table.
+ * The queue holds APUSTREAM_ORDERS_MAX orders.
+ *
+ * When it arrives: the order is on the ports from the vblank part to line 0
+ * (some 30 lines in NTSC, 80 in PAL). A receiver deaf in its tick over all
+ * of that window misses it; the next vblank writes it again and leaves that
+ * frame's HDMA empty (no rows: the stream loses the frame), so the order
+ * stays on the ports until the receiver hears it. At the end of the vblank
+ * part, if the receiver has taken the order already, the next one goes out
+ * too: two a vblank at most. Measured on luna (devtools/apustreambench,
+ * `order` grid: four tick phases, a stream kept running), in frames from
+ * the request to the vblank the receiver took it in, 1 being the next one:
+ *
+ * | Load | Tick work | NTSC | PAL |
+ * |---|---|---|---|
+ * | an order every frame | 2 860 cycles | 1 (87 to 92 %), 2 | 1 |
+ * | an order every frame | 7 000 cycles | 1 (67 %), 2 | queue full: up to 15 and more |
+ * | three every 30 frames | 2 860 cycles | 1 to 3 | 1 to 3 |
+ * | three every 30 frames | 7 000 cycles | 1 to 4 | 1 to 6 |
+ *
+ * No order was lost nor taken twice in any run, nor in the fixture
+ * testing/fixtures/stress/apu_order (where a burst after a missed vblank
+ * waits 4 frames). The PAL row with 7 000 cycles: the 50 Hz tick drifts
+ * half a line a frame against the picture, so a receiver deaf at the end
+ * of the vblank part stays so for hundreds of frames: one order a frame at
+ * most, and a vblank it misses is never caught up. At one order a frame, an
+ * empty frame was left for 4 to 7 % of the orders (2 860) and 17 % (7 000)
+ * in NTSC, none and 7 % in PAL. A request made after
+ * apuStreamVblank() in a frame goes out in the next vblank.
+ *
  * ## The receiver
  *
  * apuStreamLoadReceiver() uploads the stock receiver (lib/source/
  * apustream_recv.spc700.asm) to APU RAM $0200. A sound driver that streams
  * its samples embeds that receiver instead and does its own work at the
  * point marked DRIVER TICK; the stock one stands in for it with a timer at
- * 50 Hz and ApuStreamConfig.tickWork busy iterations a tick. While the
+ * 50 Hz and ApuStreamConfig.tickWork busy iterations a tick; at DRIVER
+ * ORDER it adds b2 to the byte at APU RAM b0 | b1 << 8 (a stand-in for the
+ * tests, which can write anywhere: send it only addresses meant for it).
+ * While the
  * receiver is in its tick it does not see the rows: the rest of that frame's
  * rows are lost (they come again next frame), which is why the throughput
  * depends on where the tick falls in the frame.
@@ -85,11 +129,14 @@
  * @warning While the stream runs, the APU ports $2140-$2143 belong to it:
  *   no apuUpload(), no other driver command. HDMA channels 0 and 7 are
  *   refused (the NMI's DMA uses them). APU RAM $0000-$02FF must not be a
- *   destination: the receiver's direct page ($0002-$000F), the SPC700's
+ *   destination: the receiver's direct page ($0002-$0016), the SPC700's
  *   registers ($00F0-$00FF: a byte stored there sets a timer, the DSP
- *   address, the ports...), the stack page and the receiver's code ($0200,
- *   225 bytes). Neither this module nor the receiver checks it;
- *   opensnes-apustream refuses such an --aram. apuStreamInit() and
+ *   address, the ports...), the stack page and the receiver's resident
+ *   code ($0200-$02FF). Its start-up code is uploaded at $0300 (83 bytes)
+ *   and runs once, before the stream: destinations may cover it, but
+ *   apuStreamLoadReceiver() overwrites whatever was there. Neither this
+ *   module nor the receiver checks it; opensnes-apustream refuses such an
+ *   --aram. apuStreamInit() and
  *   apuStreamStop() write hdma_enabled_state: call them from the main
  *   thread, never from an nmiSet() callback (as hdmaEnableMask()).
  *   Tested on luna only, not on a console.
@@ -111,6 +158,9 @@
 
 /** @brief Most rows of one entry (3 bytes a row) */
 #define APUSTREAM_ROWS_MAX 63
+
+/** @brief Orders the queue holds (apuStreamOrder), the one being sent included */
+#define APUSTREAM_ORDERS_MAX 8
 
 /**
  * @brief One entry of a stream, as opensnes-apustream writes it in ROM
@@ -186,14 +236,33 @@ u16 apuStreamInit(const ApuStreamConfig *config);
 u16 apuStreamPush(const ApuStreamEntry *entry, u16 tick);
 
 /**
+ * @brief Queue an order of three bytes for the driver
+ *
+ * Sent by apuStreamVblank(), oldest first, one a vblank, ahead of the
+ * stream; taken once by the receiver, which hands b0, b1, b2 to the driver
+ * at DRIVER ORDER (lib/source/apustream_recv.spc700.asm). An order of two
+ * bytes passes anything as b2. From the main thread; IRQs are masked for a
+ * few instructions.
+ *
+ * @return 1; 0 when the queue is full (APUSTREAM_ORDERS_MAX) or the stream
+ *         is not running (before apuStreamInit(), after apuStreamStop())
+ */
+u16 apuStreamOrder(u8 b0, u8 b1, u8 b2);
+
+/** @brief Orders queued and not yet taken by the receiver (0: all delivered) */
+u16 apuStreamOrders(void);
+
+/**
  * @brief The vblank part: commit the table of the acknowledged position
  *
  * In the vblank, every frame: from an nmiSet() callback or right after
  * WaitForVBlank(). Reads $2140/$2143, the V counter (through $2137) and
  * writes $43x2 and $43x7 of the channels, IRQs masked from the V read to
- * the last write. Commits nothing (counted as an abort) when V has left the
+ * the last write. With an order queued, it first writes $2140-$2143 (the
+ * order), after a V read of its own. Commits nothing (counted as an abort) when V has left the
  * vblank or the acknowledged slot is outside its table. 3 to 8 lines (it
- * ends by line 238 in NTSC).
+ * ends by line 238 in NTSC; 240 with an order a frame, up to 850 dots
+ * more).
  */
 void apuStreamVblank(void);
 
@@ -239,8 +308,10 @@ void apuStreamGetStats(ApuStreamStats *out);
  * that between such a read and its write would be undone. Best right after
  * WaitForVBlank(), between two frames. The receiver keeps running and
  * listening (its tick goes on, whatever the ports last held): write
- * nothing to the ports it could take for a row before replacing it.
- * Restarting needs a new receiver (apuStreamLoadReceiver() after apuReset()
+ * nothing to the ports it could take for a row or an order ($C0, $C1 on
+ * $2143) before replacing it; an order already on the ports may still be
+ * taken.
+ * Orders still queued are not sent. Restarting needs a new receiver (apuStreamLoadReceiver() after apuReset()
  * by a driver that supports it, or a reset).
  */
 void apuStreamStop(void);

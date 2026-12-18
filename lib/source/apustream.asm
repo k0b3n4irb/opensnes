@@ -149,6 +149,7 @@
 .DEFINE RNTSC APUSTREAM_RNTSC
 .ENDIF
 .DEFINE SPIN  $FFFF             ; polls of a handshake step before giving up
+.DEFINE OQN   8                 ; orders the queue holds (power of two; = APUSTREAM_ORDERS_MAX)
 
 .IFNDEF APUSTREAM_SEQ0
 .DEFINE APUSTREAM_SEQ0 0        ; first sequence number, a multiple of 64: the receiver starts on tag 0 (a test moves it near the rebase)
@@ -184,6 +185,7 @@
     as_ln:      dsb 3*128       ; slot -> its first line from the region's first slot
                                 ; (headers HL, rows whole; the terminator's: the total)
     as_hist:    dsb 512         ; seq & 255 -> queue slot (QN: the empty entry)
+    as_empty0:  dsb 1           ; 0: an empty table (a frame that leaves an order on the ports)
 .ENDS
 
 .RAMSECTION ".apustream_queue" BANK $7E SLOT 2
@@ -281,6 +283,19 @@
     f_k0:       dsb 2
     f_off:      dsb 2
     f_seq:      dsb 2
+    ; the orders (apuStreamOrder): a queue, its head written to the ports in
+    ; the vblank until the receiver's acknowledge flips
+    o_q:        dsb 4*OQN       ; three bytes an order (and a pad)
+    o_head:     dsb 2
+    o_count:    dsb 2           ; queued, the one on the ports included
+    o_fly:      dsb 2           ; 1: the head order has been written to the ports
+    o_par:      dsb 2           ; $00 / $40: orders acknowledged mod 2, as bit 6 of $2143
+    o_code:     dsb 2           ; the code of the head order: $C0 / $C1
+    o_sent:     dsb 2           ; times an order was written to the ports (tests)
+    o_done:     dsb 2           ; orders acknowledged (tests)
+    o_ack1:     dsb 2           ; of which seen by ord, at the next vblank (tests)
+    o_miss:     dsb 2           ; 1: this frame is left empty for the order ord wrote
+    as_oempty:  dsb 2           ; frames left empty for an order (tests)
 .ENDS
 
 
@@ -566,6 +581,17 @@ apuStreamInit:
     stz.w as_hen
     stz.w ticks
     stz.w as_tnext
+    stz.w o_head
+    stz.w o_count
+    stz.w o_fly
+    stz.w o_par
+    stz.w o_sent
+    stz.w o_done
+    stz.w o_ack1
+    stz.w o_miss
+    stz.w as_oempty
+    lda #$C0                    ; the receiver awaits $C0 first, its ack bit at 0
+    sta.w o_code
     lda #0
     sta.w bbase
     sta.w bkbase
@@ -630,6 +656,7 @@ apuStreamInit:
     sta.w as_t1+2*TB
     sta.w as_t2+2*TB
     sta.w as_t3+2*TB
+    sta.w as_empty0
     rep #$20
     .ACCU 16
     lda #(as_t1 & $FFFF)+2*TB
@@ -674,7 +701,13 @@ apuStreamVblank:
     AS_ENTER
     lda.w as_on
     bne +
-    jmp @ret
+    jmp @out
++   lda.w o_count               ; an order: before anything that may give up on
+    beq +                       ; the frame (a table not built, a bad acknowledge)
+    jsr ord
+    lda.w o_miss
+    beq +
+    jmp @oempty
 +   lda.w g_ready               ; the next buffer is not built (active part late): frozen
     bne +
     jmp @ret
@@ -1030,6 +1063,23 @@ apuStreamVblank:
 @abort:
     inc.w as_abort
 @ret:
+    rep #$30
+    .ACCU 16
+    .INDEX 16
+    lda.w o_count               ; a second order, if the first was taken already
+    beq @out
+    jsr ordmore
+    bra @out
+@oempty:                        ; the receiver missed the order (deaf over the
+    lda #(as_empty0 & $FFFF)    ; vblank): this frame's HDMA writes nothing, the
+    ldx.w co_p                  ; order stays on the ports until it hears it.
+    sta.l $004302,x             ; No commit: the next vblank commits as after a
+    ldx.w co_s                  ; late frame (V was checked by ordsend, a few
+    sta.l $004302,x             ; cycles ago)
+    ldx.w co_n
+    sta.l $004302,x
+    inc.w as_oempty
+@out:
     plb
     plp
     rtl
@@ -1950,6 +2000,106 @@ rmfast:
     dex
     rts
 
+;------------------------------------------------------------------------------
+; The vblank part's order steps (16-bit, DBR = $7E; they leave IRQs masked,
+; the caller's plp gives I back). The head order, once written, stays the
+; head until bit 6 of the receiver's $F7 moves off o_par: taken, dropped.
+; ord, first thing in the vblank part: the head order taken, the next one is
+; written; not taken, the same one again (HDMA has overwritten the ports
+; since), same code, same bytes, which the receiver ignores if it took it in
+; the meantime. ordmore, last thing: if the receiver took the order written
+; by ord while the vblank part ran (it needs about 2 lines, the commit takes
+; 3 to 8), the next one goes out too: two a vblank, so that a vblank the
+; receiver missed (deaf in its tick) leaves no lasting backlog. An order is
+; written only while V is in the vblank (HDMA writes nothing), never in the
+; picture, where a byte of ours could join a row.
+;------------------------------------------------------------------------------
+ord:
+    stz.w o_miss
+    lda.w o_fly
+    beq ordsend
+    jsr oack
+    bne +
+    inc.w o_miss                ; not taken: missed, write it again
+    bra ordsend
++   inc.w o_ack1
+    lda.w o_count
+    bne ordsend
+    rts
+
+ordmore:
+    lda.w o_fly
+    beq +
+    jsr oack
+    beq +                       ; not taken yet: it is still on the ports
+    lda.w o_count
+    bne ordsend
++   rts
+
+; oack: Z = 0 when the receiver has taken the head order (then dropped)
+oack:
+    sep #$20
+    .ACCU 8
+-   lda.l $002143               ; read twice: the receiver may be writing it
+    cmp.l $002143
+    bne -
+    eor.w o_par
+    and #$40
+    rep #$20                    ; (Z kept)
+    .ACCU 16
+    beq +
+    lda.w o_par
+    eor #$40
+    sta.w o_par
+    lda.w o_code
+    eor #1
+    sta.w o_code
+    stz.w o_fly
+    inc.w o_done
+    lda.w o_head
+    inc a
+    and #OQN-1
+    sta.w o_head
+    dec.w o_count
+    lda #1                      ; Z = 0
++   rts
+
+; ordsend: the head order to the ports, if V is still in the vblank (else
+; o_miss = 0: the caller keeps the frame as it is)
+ordsend:
+    sei
+    AS_READ_V
+    cmp #225
+    bcc ++
+    cmp.w vlim
+    bcs ++
+    lda.w o_head
+    asl a
+    asl a
+    tax
+    sep #$20
+    .ACCU 8
+    lda #$FF                    ; no code first: the receiver must not pair
+    sta.l $002143               ; the code it awaits with half-written bytes
+    rep #$20
+    .ACCU 16
+    lda.w o_q,x
+    sta.l $002140               ; $2140, $2141
+    sep #$20
+    .ACCU 8
+    lda.w o_q+2,x
+    sta.l $002142
+    lda.w o_code
+    sta.l $002143               ; the code last
+    rep #$20
+    .ACCU 16
+    lda #1
+    sta.w o_fly
+    inc.w o_sent
+    rts
+++  stz.w o_miss
+    rts
+
 ; div8: A = A / v_s (hardware divider, 16 / 8 bits), interrupts held off
 div8:
     .ACCU 16
@@ -2471,6 +2621,65 @@ apuStreamGetStats:
     rtl
 
 ;------------------------------------------------------------------------------
+; u16 apuStreamOrder(u8 b0, u8 b1, u8 b2): queue an order for the driver
+;------------------------------------------------------------------------------
+; Stack after php + phb: b2 at 6,s, b1 at 8,s, b0 at 10,s. The vblank part,
+; from an nmiSet() callback, may take an order off the head between two of
+; these instructions (sei does not hold the NMI back; it keeps an IRQ handler
+; out): the slot written is head + count before as after it, never one the
+; vblank part reads, and the count goes up last, in one instruction.
+; Returns 1, or 0: the queue is full or the stream is not running.
+;------------------------------------------------------------------------------
+apuStreamOrder:
+    php
+    phb
+    sei
+    rep #$30
+    .ACCU 16
+    .INDEX 16
+    pea $7E7E
+    plb
+    plb
+    lda.w as_on
+    beq @no
+    lda.w o_count
+    cmp #OQN
+    bcs @no
+    clc
+    adc.w o_head
+    and #OQN-1
+    asl a
+    asl a
+    tax
+    sep #$20
+    .ACCU 8
+    lda 10,s                    ; b0
+    sta.w o_q,x
+    lda 8,s                     ; b1
+    sta.w o_q+1,x
+    lda 6,s                     ; b2
+    sta.w o_q+2,x
+    rep #$20
+    .ACCU 16
+    inc.w o_count               ; last: the vblank part sees the order whole
+    lda #1
+    bra @ret
+@no:
+    lda #0
+@ret:
+    plb
+    plp
+    rtl
+
+; u16 apuStreamOrders(void): orders queued and not yet taken by the receiver
+apuStreamOrders:
+    AS_ENTER
+    lda.w o_count
+    plb
+    plp
+    rtl
+
+;------------------------------------------------------------------------------
 ; void apuStreamStop(void): the three channels off; the stream ends. From the
 ; main thread only: it updates hdma_enabled_state as hdmaDisableMask() does,
 ; and an NMI that did it between such a read and write would be undone
@@ -2478,6 +2687,8 @@ apuStreamGetStats:
 apuStreamStop:
     AS_ENTER
     stz.w as_on
+    stz.w o_count               ; orders not sent are dropped
+    stz.w o_fly
     lda.w as_hen
     beq +
     stz.w as_hen

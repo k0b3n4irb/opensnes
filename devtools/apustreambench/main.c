@@ -74,6 +74,76 @@ static void watch_tick(void)
 #endif
 ApuStreamStats r_stats;
 
+#ifndef REPEAT
+#define REPEAT 1
+#endif
+#ifndef NFRAMES
+#define NFRAMES 900
+#endif
+#ifndef ORDERS
+#define ORDERS 0
+#endif
+#define NPUSH (NENT * REPEAT)
+#if ORDERS
+u16 r_oreq, r_ofull, r_oack, r_omaxq;
+u16 r_lat[16];
+static u16 oreqf[1024];      /* the frame each order was requested */
+static u16 owant;            /* orders still to request in this burst */
+
+static u8 ord_val(u16 k)
+{
+    return (u8)((k * 7 + 0x5A) | 1);
+}
+
+extern FAR u16 o_done, o_ack1;   /* the module's counters: acknowledges seen, by ord */
+static u16 vd0, va0;
+
+/* Before the vblank part: the module's counters */
+static void orders_pre(void)
+{
+    vd0 = o_done;
+    va0 = o_ack1;
+}
+
+/* After it: each order acknowledged meanwhile was taken in this vblank (seen
+ * by the step at its end) or in the one before (seen by the step at its
+ * start, the ports having been read in between); delay = that vblank minus
+ * the frame of the request (1: the first vblank after it) */
+static void orders_post(void)
+{
+    u16 n, first, i, t, l;
+    n = o_done - vd0;
+    first = o_ack1 - va0;
+    for (i = 0; i < n; i++) {
+        t = r_frames - (i < first ? 1 : 0);
+        l = t - oreqf[r_oack];
+        if (l > 15)
+            l = 15;
+        r_lat[l]++;
+        r_oack++;
+    }
+}
+
+static void orders_frame(void)
+{
+    u16 q;
+    if (r_frames >= 1 && r_frames <= ORD_LAST && (r_frames % ORDERS) == 0)
+        owant += ORD_BURST;
+    while (owant && r_oreq < 1024) {
+        if (!apuStreamOrder((u8)r_oreq, (u8)(0x80 | (r_oreq >> 8)), ord_val(r_oreq))) {
+            r_ofull++;
+            break;
+        }
+        oreqf[r_oreq] = r_frames;
+        r_oreq++;
+        owant--;
+    }
+    q = apuStreamOrders();
+    if (q > r_omaxq)
+        r_omaxq = q;
+}
+#endif
+
 static const ApuStreamConfig cfg = { 1, 2, 3, 0, TICK_WORK };
 
 /* V and H counters, latched together */
@@ -95,8 +165,12 @@ static void read_vh(void)
 
 static void refill(void)
 {
-    while (r_pushed < NENT && apuStreamFree()) {
+    while (r_pushed < NPUSH && apuStreamFree()) {
+#if REPEAT > 1
+        apuStreamPush(&bench_entries[r_pushed % NENT], 0);
+#else
         tickets[r_pushed] = apuStreamPush(&bench_entries[r_pushed], bench_thr[r_pushed]);
+#endif
         r_pushed++;
     }
 }
@@ -132,7 +206,7 @@ static void stop_and_count(void)
     u16 k;
     u8 code;
     apuStreamStop();
-    code = REG_APUIO3;                          /* the receiver's current entry code */
+    code = REG_APUIO3 & 0xBF;                   /* the receiver's current entry code (bit 6: its order acknowledge) */
     if (STOP_HDR == 1)
         REG_APUIO3 = code;
     else if (STOP_HDR == 2)
@@ -149,11 +223,17 @@ static void stop_and_count(void)
 static void vblank_part(void)
 {
     u16 v0, h0, dots;
+#if ORDERS
+    orders_pre();
+#endif
     read_vh();
     v0 = vh_v;
     h0 = vh_h;
     apuStreamVblank();
     read_vh();
+#if ORDERS
+    orders_post();
+#endif
     if (v0 > r_v0)
         r_v0 = v0;
     if (vh_v > r_vmax)
@@ -202,7 +282,7 @@ int main(void)
     vblank_part();
     apuStreamUpdate();
     refill();
-    for (i = 0; i < 900; i++) {
+    for (i = 0; i < NFRAMES; i++) {
         WaitForVBlank();
 #if PERFRAME
         if (r_frames < PERFRAME) {
@@ -239,6 +319,9 @@ int main(void)
 #if GUARD_LOG
         note_done();
 #endif
+#if ORDERS
+        orders_frame();
+#endif
         refill();
 #if PERFRAME
         if (r_frames <= PERFRAME) {
@@ -246,7 +329,7 @@ int main(void)
             watch_tick();
         }
 #endif
-        if (!r_fin && r_pushed == NENT && !apuStreamPending())
+        if (!r_fin && r_pushed == NPUSH && !apuStreamPending())
             r_fin = r_frames;
     }
     apuStreamGetStats(&r_stats);

@@ -107,6 +107,9 @@ FIXTURES = [(FIXTURES_DIR / "libtests" / "libtest.sfc", "libtest", 260),
             (FIXTURES_DIR / "stress" / "dyn_screen" / "dyn_screen.sfc", "dyn_screen", 120),
             # apuSend3's only caller, with its timeouts; r_done before frame 200
             (FIXTURES_DIR / "stress" / "apu_send3" / "apu_send3.sfc", "apu_send3", 200),
+            # the only caller of apuStreamOrder and apuStreamOrders; r_done
+            # around frame 150 (NTSC)
+            (FIXTURES_DIR / "stress" / "apu_order" / "apu_order.sfc", "apu_order", 200),
             # the VRAM queue on lag frames, the only caller of vramQueuePublish,
             # vramQueueFlushLag, vramQueueReclaim and vramQueueClear (the last
             # in its hand-reset phase, before frame 2500)

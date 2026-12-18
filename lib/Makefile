@@ -243,10 +243,12 @@ $(BUILDDIR_SUPERFX)/snesmod-asm.o: $(SM_SPC_BIN)
 # The blob wrapper must re-assemble whenever the driver binary changes
 # (dependency merged into the pattern rules of each variant).
 # The apustream receiver (apustream.asm incbins it), built the same way.
-# Code at $0200: snes/apustream.h tells a user to keep $0200-$02FF free of
-# destinations, so it may not pass 256 bytes.
+# Its resident code is at $0200-$02FF, which snes/apustream.h tells a user to
+# keep free of destinations: the assembler refuses a resident section over
+# 256 bytes (SIZE 256). Its start-up code, run once, follows at $0300, where
+# destinations may begin; the image may not pass $03FF.
 APUSTREAM_RECV_BIN = $(SRCDIR)/apustream_recv.spc700.bin
-APUSTREAM_RECV_BUDGET = 256
+APUSTREAM_RECV_BUDGET = 512
 $(APUSTREAM_RECV_BIN): $(SRCDIR)/apustream_recv.spc700.asm ../templates/memmap_spc700.inc
 	@echo "[SPC] $< -> $@"
 	@tmp=$(SRCDIR)/apustream_recv.tmp$$$$; \
@@ -257,7 +259,7 @@ $(APUSTREAM_RECV_BIN): $(SRCDIR)/apustream_recv.spc700.asm ../templates/memmap_s
 	if [ $$st -ne 0 ]; then rm -f $$tmp.bin; exit $$st; fi; \
 	size=$$(wc -c < $$tmp.bin | tr -d ' '); \
 	if [ $$size -gt $(APUSTREAM_RECV_BUDGET) ]; then \
-		echo "FAIL: apustream receiver is $$size bytes > $(APUSTREAM_RECV_BUDGET)"' ($$0200-$$02FF)'; \
+		echo "FAIL: apustream receiver is $$size bytes > $(APUSTREAM_RECV_BUDGET)"' ($$0200-$$03FF)'; \
 		rm -f $$tmp.bin; exit 1; \
 	fi; \
 	mv -f $$tmp.bin $@
