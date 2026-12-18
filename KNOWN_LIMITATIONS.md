@@ -60,6 +60,20 @@ one or more rows.
 **Mitigation:** count your DMAs. If a frame needs > 4 KB, split across multiple
 VBlanks (1-page pattern) or move the heavy load into a forced-blank window.
 
+### 🔴 After `vblankArm()`, a wait for the VBlank loses a whole frame
+Work done while the main thread waits for the NMI (`vblankArm()`, slices
+while `vblankPassed()` is false, `vblankWaitArmed()`; `snes/system.h`) must
+end on `vblankWaitArmed()`. `WaitForVBlank()`, or any call that waits for
+the VBlank, raises the flag again: when the NMI already came it sleeps until
+the next one. The frame is lost and `lag_frame_counter` does not count it
+(the NMI did its work). Between `vblankArm()` and the NMI the main thread
+touches nothing the NMI uploads (OAM, the text and tilemap buffers, scroll,
+the VRAM queue), and a slice loop reads the scanline before the flag.
+
+**Test:** `testing/fixtures/stress/vblank_armed` (NTSC and PAL): 0 late
+frames of 224 with `vblankWaitArmed()`, 73 (NTSC) and 58 (PAL) with
+`WaitForVBlank()` in its place.
+
 ### 🟢 WRAM data port `$2180–$2183` race in NMI (caught at build time)
 Main-thread code writes multi-byte sequences via `$2180` after setting an
 address with `$2181-$2183`. If NMI fires mid-sequence and any code in the NMI

@@ -44,6 +44,14 @@ handler (`crt0.asm`, right after its pushes) sees that the interrupted address i
 NMI, a lost frame (`testing/fixtures/stress/wait_race`). Anything added before that
 test in `NmiHandler` must keep the frame layout it reads (`11,s` PC, `13,s` PBR).
 
+The main thread may also raise the flag without sleeping: `vblankArm()`, slices of
+work while `vblankPassed()` is false, then `vblankWaitArmed()`, a busy loop on the
+flag, no `wai` (`snes/system.h`; `testing/fixtures/stress/vblank_armed`). The NMI
+then interrupts arbitrary main-thread code with the flag at 1: the VBlank work and
+the `nmiSet()` callback run, the `vblank_wai` test does not match. A change that
+lets the handler's work depend on the main thread being parked in `WaitForVBlank`
+breaks that form.
+
 Lag frames increment `frame_count` but skip VRAM work. This is intentional.
 
 ## WRAM Data Port — CRITICAL

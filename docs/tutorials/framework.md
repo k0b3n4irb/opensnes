@@ -115,6 +115,13 @@ display. For anything larger, write to the shadow buffers the lib gives you
 (the text tilemap buffer, `oamMemory`, the scroll shadows) and let the *next*
 NMI upload them — which is what the examples do.
 
+A loop of your own can also use the time left before the NMI: once the
+frame's work is done, `vblankArm()` says "ready" without sleeping, slices of
+work run while `vblankPassed()` is false, and `vblankWaitArmed()` waits for
+the NMI without raising the flag again (`snes/system.h`, with the rules: the
+slices touch nothing the NMI uploads, call nothing that waits for the VBlank,
+read the scanline before the flag).
+
 ### What gameLoopRun will not do for you
 
 It does not call `consoleInit()`, does not `setMode()`, does not touch

@@ -1,0 +1,28 @@
+# Work done while the main thread waits for the NMI (main.c): 224 frames
+# whose own work ends at line 200, or up to two scanlines before the NMI,
+# each followed by slices of work in four forms. r_late[form] counts the
+# frames that took more than one frame.
+#  * form 3, vblankArm() / vblankPassed() / vblankWaitArmed(): never late,
+#    no lag frame;
+#  * form 0, WaitForVBlank() alone: the reference, never late;
+#  * forms 1 (slices, then WaitForVBlank()) and 2 (vblankArm(), slices, then
+#    WaitForVBlank()) are late: the fixture sees the fault it guards against.
+#    Measured 63 and 73 of 224 (NTSC); the count depends on the phase of the
+#    frame's work against the NMI, so the bound is loose;
+#  * the slices run are the same in forms 1, 2 and 3 (448).
+rom = "vblank_armed.sfc"
+frames = 2400
+
+[asserts]
+wdm_empty = true
+
+[asserts.values]                 # u16, little-endian
+"r_done" = 0xC0DE
+"r_late+0" = 0                   # plain
+"r_late+2" = { ge = 8, width = 2 }   # slices, then WaitForVBlank(): lag frames
+"r_late+4" = { ge = 8, width = 2 }   # armed, then WaitForVBlank(): a whole frame slept
+"r_late+6" = 0                   # vblankWaitArmed()
+"r_lags+0" = 0
+"r_lags+6" = 0
+"r_slices+2" = { ge = 100, width = 2 }
+"r_slices_differ" = 0

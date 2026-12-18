@@ -1,0 +1,21 @@
+# The vblank_armed fixture (testing/fixtures/stress/vblank_armed) on a PAL
+# console: 312 lines a frame, a longer blank. Same contract as
+# vblank_armed.toml; measured 50 and 58 late frames of 224 for the two
+# racy forms, 0 for vblankWaitArmed().
+rom = "../fixtures/stress/vblank_armed/vblank_armed.sfc"
+region = "pal"
+frames = 2400
+
+[asserts]
+wdm_empty = true
+
+[asserts.values]                 # u16, little-endian
+"r_done" = 0xC0DE
+"r_late+0" = 0                   # plain
+"r_late+2" = { ge = 8, width = 2 }   # slices, then WaitForVBlank(): lag frames
+"r_late+4" = { ge = 8, width = 2 }   # armed, then WaitForVBlank(): a whole frame slept
+"r_late+6" = 0                   # vblankWaitArmed()
+"r_lags+0" = 0
+"r_lags+6" = 0
+"r_slices+2" = { ge = 100, width = 2 }
+"r_slices_differ" = 0

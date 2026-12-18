@@ -70,6 +70,9 @@ typedef void (*VBlankCallback)(void);
  * }
  * @endcode
  *
+ * @note A main loop that does work while it waits for the NMI (vblankArm(),
+ *       snes/system.h) is interrupted inside that work, not parked in
+ *       WaitForVBlank(): the callback then follows nmiSetLag()'s rules.
  * @note Keep callbacks short: VBlank is short and the library has already
  *       spent part of it. `make test-nmi-budget` measures the handler.
  * @note Callback runs with interrupts disabled
