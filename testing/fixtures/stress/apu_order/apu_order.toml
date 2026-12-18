@@ -21,6 +21,7 @@ wdm_empty = true
 [asserts.values]
 r_done   = { eq = 0xC0DE, width = 2 }
 r_err    = { eq = 0, width = 2 }
+r_bank   = { eq = 0x7E, width = 2 }
 r_oreq   = { eq = 58, width = 2 }
 r_oack   = { eq = 58, width = 2 }
 r_ofull  = { eq = 0, width = 2 }

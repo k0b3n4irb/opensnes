@@ -1,0 +1,37 @@
+# The apu_order program (../apu_order/main.c) built with APUSTREAM_BANK := 7F:
+# the apustream module's buffers in WRAM bank $7F (the library's bank7f
+# object), its tables at $7F:0000, beside a 4 KB project buffer of the same
+# bank (user7f.asm, placed by the linker between the module's sections).
+# What this pins, NTSC:
+#  * the module works from bank $7F: every order taken once (the cells at
+#    APU RAM $8000 + k), acknowledged, none left queued; the stream's bytes;
+#    delays measured 36 at 1 frame, 18 at 2, 4 at 3 (r_latmax 3);
+#  * it lives there: r_bank, the bank of the module's o_done as linked, is
+#    $7F (apu_order.toml pins $7E for the default);
+#  * it writes nothing outside its own buffers in that bank: the project
+#    buffer, filled before the stream and checked after it, is intact
+#    (r_err bit 8 otherwise).
+rom = "apu_order7f.sfc"
+frames = 460
+
+[asserts]
+wdm_empty = true
+
+[asserts.values]
+r_done   = { eq = 0xC0DE, width = 2 }
+r_err    = { eq = 0, width = 2 }
+r_bank   = { eq = 0x7F, width = 2 }
+r_oreq   = { eq = 58, width = 2 }
+r_oack   = { eq = 58, width = 2 }
+r_ofull  = { eq = 0, width = 2 }
+r_pend   = { eq = 0, width = 2 }
+r_lat    = { eq = 0, width = 2 }
+r_latmax = { le = 4, width = 2 }
+r_fin    = { ge = 1, le = 200, width = 2 }
+
+[asserts.blocks]
+stream_head = { space = "aram", offset = "2000", hex = "5a7794b1ceeb0825425f7c99b6d3f00d" }
+stream_mid  = { space = "aram", offset = "25D0", hex = "ef0c294663809dbad7f4112e4b6885a2" }
+stream_tail = { space = "aram", offset = "2BA8", hex = "6d8aa7c4e1fe1b3855728facc9e6032000" }
+cells_0     = { space = "aram", offset = "8000", hex = "5b61696f777d858b9399a1a7afb5bdc3cbd1d9dfe7edf5fb030911171f" }
+cells_29    = { space = "aram", offset = "801D", hex = "252d333b41494f575d656b737981878f959da3abb1b9bfc7cdd5dbe3e900" }

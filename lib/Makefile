@@ -98,22 +98,22 @@ asm_objects_superfx_only = $(addprefix $(1)/,$(addsuffix -asm.o,$(basename $(not
 # Object files - LoROM
 C_OBJECTS_LOROM = $(C_SOURCES:$(SRCDIR)/%.c=$(BUILDDIR_LOROM)/%.o)
 ASM_OBJECTS_LOROM = $(call asm_objects,$(BUILDDIR_LOROM))
-OBJECTS_LOROM = $(C_OBJECTS_LOROM) $(ASM_OBJECTS_LOROM)
+OBJECTS_LOROM = $(C_OBJECTS_LOROM) $(ASM_OBJECTS_LOROM) $(BUILDDIR_LOROM)/bank7f/apustream-asm.o
 
 # Object files - HiROM
 C_OBJECTS_HIROM = $(C_SOURCES:$(SRCDIR)/%.c=$(BUILDDIR_HIROM)/%.o)
 ASM_OBJECTS_HIROM = $(call asm_objects,$(BUILDDIR_HIROM))
-OBJECTS_HIROM = $(C_OBJECTS_HIROM) $(ASM_OBJECTS_HIROM)
+OBJECTS_HIROM = $(C_OBJECTS_HIROM) $(ASM_OBJECTS_HIROM) $(BUILDDIR_HIROM)/bank7f/apustream-asm.o
 
 # Object files - SA-1 (same bank layout as LoROM, different header)
 C_OBJECTS_SA1 = $(C_SOURCES:$(SRCDIR)/%.c=$(BUILDDIR_SA1)/%.o)
 ASM_OBJECTS_SA1 = $(call asm_objects,$(BUILDDIR_SA1))
-OBJECTS_SA1 = $(C_OBJECTS_SA1) $(ASM_OBJECTS_SA1)
+OBJECTS_SA1 = $(C_OBJECTS_SA1) $(ASM_OBJECTS_SA1) $(BUILDDIR_SA1)/bank7f/apustream-asm.o
 
 # Object files - SuperFX (LoROM-based + SuperFX-only ASM modules)
 C_OBJECTS_SUPERFX = $(C_SOURCES:$(SRCDIR)/%.c=$(BUILDDIR_SUPERFX)/%.o)
 ASM_OBJECTS_SUPERFX = $(call asm_objects,$(BUILDDIR_SUPERFX)) $(call asm_objects_superfx_only,$(BUILDDIR_SUPERFX))
-OBJECTS_SUPERFX = $(C_OBJECTS_SUPERFX) $(ASM_OBJECTS_SUPERFX)
+OBJECTS_SUPERFX = $(C_OBJECTS_SUPERFX) $(ASM_OBJECTS_SUPERFX) $(BUILDDIR_SUPERFX)/bank7f/apustream-asm.o
 
 # Dependencies the pattern rules below do not name (build audit 2026-09-26).
 # An asm object also depends on what its source .INCLUDEs — sm_spc.asm (the
@@ -267,6 +267,24 @@ $(BUILDDIR_LOROM)/apustream-asm.o: $(APUSTREAM_RECV_BIN)
 $(BUILDDIR_HIROM)/apustream-asm.o: $(APUSTREAM_RECV_BIN)
 $(BUILDDIR_SA1)/apustream-asm.o: $(APUSTREAM_RECV_BIN)
 $(BUILDDIR_SUPERFX)/apustream-asm.o: $(APUSTREAM_RECV_BIN)
+
+# The apustream module assembled a second time with its buffers in WRAM bank
+# $7F (APUSTREAM_BANK = 127): a project picks it with APUSTREAM_BANK := 7F
+# (make/common.mk links it instead of <flavour>/apustream-asm.o). In a
+# subfolder, so that it is no module of its own (LIB_MODULES, the label index
+# and link_modules.py read <flavour>/*.o). Its text beside it, like every
+# object (opensnes-rom place / check read the call graph from it).
+define APUSTREAM_7F_RULE
+$(1)/bank7f/apustream-asm.o: $(SRCDIR)/apustream.asm $(APUSTREAM_RECV_BIN) $(LIB_ASM_DEPS)
+	@mkdir -p $(1)/bank7f
+	@echo "[AS-$(2)] $$< (buffers in bank 7F)"
+	@$$(AS) $(3) -D APUSTREAM_BANK=127 $$(ASFLAGS) $$@ $$<
+	@cp $$< $$(@:.o=.text.asm)
+endef
+$(eval $(call APUSTREAM_7F_RULE,$(BUILDDIR_LOROM),LOROM,))
+$(eval $(call APUSTREAM_7F_RULE,$(BUILDDIR_HIROM),HIROM,-D HIROM))
+$(eval $(call APUSTREAM_7F_RULE,$(BUILDDIR_SA1),SA1,-D SA1))
+$(eval $(call APUSTREAM_7F_RULE,$(BUILDDIR_SUPERFX),SUPERFX,-D SUPERFX))
 
 $(BUILDDIR_LOROM)/audio_blob-asm.o: $(DRIVER_BIN)
 $(BUILDDIR_HIROM)/audio_blob-asm.o: $(DRIVER_BIN)

@@ -144,7 +144,9 @@ free bytes.
 
 A bulk buffer may also live in bank $7F: declare it in your assembly with
 `.RAMSECTION "x" BANK $7F SLOT 3` and in C as `extern FAR u16 x[];`. The
-library places nothing in $7F. The compiler follows the 24-bit address for
+library places nothing in $7F unless the project asks it to:
+`APUSTREAM_BANK := 7F` moves the `apustream` module's 6 KB there, in the same
+slot, and the linker keeps them apart from yours. The compiler follows the 24-bit address for
 the direct symbol, `x[i]`, a run-time `FAR` pointer and a pointer passed to a
 function, up to an offset above $8000 in the bank, and `memcpy` / `memset`
 (`<snes/string.h>`) write into it; a `$7E` and a `$7F` object read in one

@@ -78,6 +78,7 @@ A cartridge carries one coprocessor: setting two of these is refused.
 | `SOUNDBANK_SRC` | (none) | Impulse Tracker `.it` files that make up the soundbank |
 | `SOUNDBANK_OUT` | `soundbank` | Base name of the generated soundbank files |
 | `SOUNDBANK_BANK` | `1` | ROM bank passed to `opensnes-music bank --bank` for the soundbank data |
+| `APUSTREAM_BANK` | `7E` | WRAM bank of the `apustream` module's buffers (about 6 KB: its HDMA tables, queue and state, `snes/apustream.h`): `7E` puts them above `$2000` in bank `$7E`, `7F` in bank `$7F`, beside your own `$7F` buffers (the linker keeps them apart). The library ships the module assembled for each bank; the link takes the one named. Any other value stops the build |
 
 ## What a change rebuilds
 

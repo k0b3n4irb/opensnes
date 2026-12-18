@@ -274,6 +274,15 @@ endif
 # are resolved (below): a module that queues (tilering) brings it in.
 VRAM_QUEUE_MAX ?= 32
 
+# The WRAM bank of the apustream module's buffers (snes/apustream.h, about
+# 6 KB): 7E (the default, above $2000) or 7F. The library ships the module
+# assembled for each (lib/build/<flavour>/bank7f/apustream-asm.o for 7F); the
+# link takes the one asked for.
+APUSTREAM_BANK ?= 7E
+ifeq ($(filter 7E 7F,$(APUSTREAM_BANK)),)
+$(error APUSTREAM_BANK=$(APUSTREAM_BANK): the apustream buffers go to WRAM bank 7E or 7F)
+endif
+
 # Assembler flags
 ASFLAGS := -D VRAM_QUEUE_MAX_VAL=$(VRAM_QUEUE_MAX) -D ROM_BANKS_VAL=$(ROM_BANKS) -D 'ASSET_BANKS_VAL="$(ASSET_BANKS_RANGE)"' $(if $(filter 1,$(USE_HIROM)),-D HIROM) $(if $(filter 1,$(USE_SA1)),-D SA1) $(if $(filter 1,$(USE_SUPERFX)),-D SUPERFX) $(if $(filter 1,$(USE_DSP1)),-D DSP1) $(if $(filter 1,$(USE_FASTROM)),-D FASTROM)
 ifneq ($(shell [ $(RAM_CODE_SIZE) -ge 0 ] && [ $(RAM_CODE_SIZE) -le 16384 ] && echo ok),ok)
@@ -371,6 +380,9 @@ endif
 #------------------------------------------------------------------------------
 
 LIB_OBJS := $(foreach mod,$(LIB_MODULES),$(wildcard $(LIBDIR)/$(mod).o) $(wildcard $(LIBDIR)/$(mod)-asm.o))
+ifeq ($(APUSTREAM_BANK),7F)
+LIB_OBJS := $(patsubst $(LIBDIR)/apustream-asm.o,$(LIBDIR)/bank7f/apustream-asm.o,$(LIB_OBJS))
+endif
 # A module name that matches no object is an error, not a silent omission
 # (until 2026-09-26 `LIB_MODULES := consol dma` linked dma alone and the typo
 # surfaced as an "unknown symbol" from wlalink). superfx gets its own reason:
@@ -666,7 +678,7 @@ endif
 # when that text changes, so a rebuild with the same knobs stays a no-op.
 _CONFIG_TEXT := [cc $(COMPILER_ID)] $(CARTRIDGETYPE) $(ROMSIZE) $(SRAMSIZE) $(GSU_RAM_SIZE_VAL) $(COUNTRY_VAL) \
   [$(ROM_NAME)] [$(ASFLAGS)] [$(CFLAGS)] [$(LIB_MODULES)] [$(LIBDIR)] \
-  [$(USE_SNESMOD) $(SOUNDBANK_BANK)]
+  [$(USE_SNESMOD) $(SOUNDBANK_BANK)] [apustream $(APUSTREAM_BANK)]
 .opensnes_config: FORCE
 	@printf '%s\n' '$(subst ','"'"',$(_CONFIG_TEXT))' > $@.tmp
 	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi

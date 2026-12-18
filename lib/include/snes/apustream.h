@@ -126,6 +126,16 @@
  * rows are lost (they come again next frame), which is why the throughput
  * depends on where the tick falls in the frame.
  *
+ * ## Its RAM
+ *
+ * The module keeps its HDMA tables, its queue and its state, about 6 KB, in
+ * one WRAM bank, none in the C band below $2000: $7E above $2000 by default,
+ * or $7F with `APUSTREAM_BANK := 7F` in the project's Makefile (the library
+ * ships the module assembled for each bank; the link takes the one named).
+ * In $7F it is placed like a project's own $7F buffers (`.RAMSECTION ...
+ * BANK $7F SLOT 3`) and the linker keeps the two apart. The calls and their
+ * costs do not change with the bank.
+ *
  * @warning While the stream runs, the APU ports $2140-$2143 belong to it:
  *   no apuUpload(), no other driver command. HDMA channels 0 and 7 are
  *   refused (the NMI's DMA uses them). APU RAM $0000-$02FF must not be a

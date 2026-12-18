@@ -74,9 +74,14 @@
 ; when they pass $8000; the receiver sees only their low 6 bits (tags), so a
 ; table holds at most 62 entries (the window stays under 64).
 ;
-; RAM: everything in bank $7E above $2000 (the tables 3 x 3 x 376 bytes, the
-; queue, the state): nothing in the C band below $2000. The routines set the
-; data bank to $7E; registers are written with long addresses.
+; RAM: everything in one WRAM bank, APUSTREAM_BANK (the tables 3 x 3 x 376
+; bytes, the queue, the state): $7E above $2000 by default, nothing in the C
+; band below $2000. The library also ships this module assembled with
+; APUSTREAM_BANK = $7F (lib/build/<flavour>/bank7f/apustream-asm.o), which a
+; project links with APUSTREAM_BANK := 7F (make/common.mk); there it takes
+; SLOT 3, the whole bank, like a project's own $7F buffers (far_ram.md), so
+; the linker keeps them apart. The routines set the data bank to
+; APUSTREAM_BANK; registers are written with long addresses.
 ;
 ; Calling convention (cc65816): arguments pushed left to right, 2 bytes for
 ; an integer, 4 for a pointer. tcc__r0 and the tcc__lf block are a callee's
@@ -177,7 +182,19 @@
 .DEFINE v_t2    tcc__lf+36
 .DEFINE v_ln    tcc__lf+38
 
-.RAMSECTION ".apustream_tables" BANK $7E SLOT 2
+.IFNDEF APUSTREAM_BANK
+.DEFINE APUSTREAM_BANK $7E
+.ENDIF
+.IF APUSTREAM_BANK == $7E
+.DEFINE AS_SLOT 2
+.ELIF APUSTREAM_BANK == $7F
+.DEFINE AS_SLOT 3
+.ELSE
+.FAIL "APUSTREAM_BANK must be $7E or $7F"
+.ENDIF
+.DEFINE AS_DBR APUSTREAM_BANK * $101   ; pea AS_DBR, plb, plb: DBR = the bank
+
+.RAMSECTION ".apustream_tables" BANK APUSTREAM_BANK SLOT AS_SLOT
     as_t1:      dsb 3*TB        ; pairs channel, three regions
     as_t2:      dsb 3*TB        ; singles channel
     as_t3:      dsb 3*TB        ; number channel
@@ -188,7 +205,7 @@
     as_empty0:  dsb 1           ; 0: an empty table (a frame that leaves an order on the ports)
 .ENDS
 
-.RAMSECTION ".apustream_queue" BANK $7E SLOT 2
+.RAMSECTION ".apustream_queue" BANK APUSTREAM_BANK SLOT AS_SLOT
     as_qhdr:    dsb 2*QN        ; header record address (bank: as_qbank)
     as_qsrc:    dsb 2*QN        ; data address
     as_qs2:     dsb 2*QN        ; data + 2m: the singles
@@ -200,7 +217,7 @@
     as_qdone:   dsb QN          ; 0 pending, 1 done, 2 in the window (build only)
 .ENDS
 
-.RAMSECTION ".apustream_state" BANK $7E SLOT 2
+.RAMSECTION ".apustream_state" BANK APUSTREAM_BANK SLOT AS_SLOT
     as_on:      dsb 2           ; 1 between apuStreamInit and apuStreamStop
     as_hen:     dsb 2           ; HDMA switched on (at the first commit)
     as_mask:    dsb 2           ; HDMAEN bits of the three channels
@@ -323,13 +340,13 @@ apustream_recv:
 apustream_recv_end:
 .ENDS
 
-.MACRO AS_ENTER                 ; php, phb, 16-bit, DBR = $7E
+.MACRO AS_ENTER                 ; php, phb, 16-bit, DBR = APUSTREAM_BANK
     php
     phb
     rep #$30
     .ACCU 16
     .INDEX 16
-    pea $7E7E
+    pea AS_DBR
     plb
     plb
 .ENDM
@@ -366,7 +383,7 @@ apuStreamInit:
     sta.b tcc__r0
     lda 8,s                     ; config bank
     sta.b tcc__r0+2
-    pea $7E7E
+    pea AS_DBR
     plb
     plb
     stz.w as_on
@@ -500,27 +517,27 @@ apuStreamInit:
     jmp @ret
 +
     .ACCU 8
-    ; ---- the three channels: indirect, tables in bank $7E
+    ; ---- the three channels: indirect, tables in bank APUSTREAM_BANK
     ldx.w co_p
     lda #$41                    ; indirect, mode 1 (two registers)
     sta.l $004300,x
     lda #$40                    ; $2140-41
     sta.l $004301,x
-    lda #$7E
+    lda #APUSTREAM_BANK
     sta.l $004304,x
     ldx.w co_s
     lda #$40                    ; indirect, mode 0
     sta.l $004300,x
     lda #$42
     sta.l $004301,x
-    lda #$7E
+    lda #APUSTREAM_BANK
     sta.l $004304,x
     ldx.w co_n
     lda #$40
     sta.l $004300,x
     lda #$43
     sta.l $004301,x
-    lda #$7E
+    lda #APUSTREAM_BANK
     sta.l $004304,x
     lda #:as_seq63
     sta.l $004307,x             ; the numbers' bank, for good
@@ -2001,7 +2018,7 @@ rmfast:
     rts
 
 ;------------------------------------------------------------------------------
-; The vblank part's order steps (16-bit, DBR = $7E; they leave IRQs masked,
+; The vblank part's order steps (16-bit, DBR = APUSTREAM_BANK; they leave IRQs masked,
 ; the caller's plp gives I back). The head order, once written, stays the
 ; head until bit 6 of the receiver's $F7 moves off o_par: taken, dropped.
 ; ord, first thing in the vblank part: the head order taken, the next one is
@@ -2445,7 +2462,7 @@ apuStreamPush:
     sta.b tcc__r0
     lda 10,s                    ; entry bank
     sta.b tcc__r0+2
-    pea $7E7E
+    pea AS_DBR
     plb
     plb
     ldy #5
@@ -2526,7 +2543,7 @@ apuStreamDone:
     .ACCU 16
     .INDEX 16
     lda 6,s                     ; ticket
-    pea $7E7E
+    pea AS_DBR
     plb
     plb
     sta v_tmp
@@ -2601,7 +2618,7 @@ apuStreamGetStats:
     sta.b tcc__r0
     lda 8,s                     ; out bank
     sta.b tcc__r0+2
-    pea $7E7E
+    pea AS_DBR
     plb
     plb
     lda.w as_commits
@@ -2637,7 +2654,7 @@ apuStreamOrder:
     rep #$30
     .ACCU 16
     .INDEX 16
-    pea $7E7E
+    pea AS_DBR
     plb
     plb
     lda.w as_on

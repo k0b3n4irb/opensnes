@@ -15,7 +15,13 @@
  * r_lat[n] (orders taken in the vblank n frames after their request, from
  * the module's own counters: which of its two steps saw the acknowledge),
  * r_latmax, r_fin (frames to the end of the stream), r_pend (orders the
- * module still holds at the end), the stream's bytes and the order cells.
+ * module still holds at the end), the stream's bytes and the order cells,
+ * r_bank (the WRAM bank the module's state was linked to: $7E by default).
+ *
+ * The twin fixture ../apu_order7f builds this file with APUSTREAM_BANK := 7F
+ * and USER7F: a project buffer of its own in bank $7F (user7f.asm, SLOT 3),
+ * filled before the stream and checked after it (r_err bit 8 if the module
+ * wrote into it).
  */
 #include <snes.h>
 #include <snes/apustream.h>
@@ -29,11 +35,21 @@ static const ApuStreamConfig cfg = { 1, 2, 3, 0, 700 };
 u16 r_err, r_fin, r_done, r_pend;
 u16 r_oreq, r_ofull, r_oack, r_latmax;
 u16 r_lat[8];
-u16 r_frames;
+u16 r_frames, r_bank;
 static u16 pushed, want;
 static u16 oreqf[NORD];
 extern FAR u16 o_done, o_ack1;
 static u16 vd0, va0;
+
+#ifdef USER7F
+#define USER7F_SIZE 4096
+extern FAR u8 user7f[USER7F_SIZE];
+
+static u8 user_val(u16 i)
+{
+    return (u8)(i * 13 + 7 + (i >> 8));
+}
+#endif
 
 static u8 ord_val(u16 k)
 {
@@ -88,6 +104,10 @@ int main(void)
     u16 i;
     consoleInit();
     setScreenOn();
+#ifdef USER7F
+    for (i = 0; i < USER7F_SIZE; i++)
+        user7f[i] = user_val(i);
+#endif
     r_err = apuStreamLoadReceiver();
     if (!r_err)
         r_err = apuStreamInit(&cfg) << 4;
@@ -109,6 +129,12 @@ int main(void)
         r_pend = apuStreamOrders();
         apuStreamStop();
     }
+#ifdef USER7F
+    for (i = 0; i < USER7F_SIZE; i++)
+        if (user7f[i] != user_val(i))
+            r_err |= 0x100;
+#endif
+    r_bank = (u16)((u32)&o_done >> 16);
     r_done = 0xC0DE;
     while (1)
         WaitForVBlank();

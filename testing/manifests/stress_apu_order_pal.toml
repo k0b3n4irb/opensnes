@@ -3,10 +3,10 @@
 # none lost, the stream's bytes. Not the delay: at this ROM's tick phase the
 # receiver's 7 000-cycle tick covers the PAL vblank for the whole run (the
 # 50 Hz tick drifts half a line a frame against the picture), so the orders
-# of the one-a-frame part queue up (measured r_latmax 15, the queue full 16
-# times); the bound below only says they all arrive. The phase also puts
-# the tick over the top of the picture: the module's head hold is taken
-# (as_held 220 measured), the path of the PAL stream make tests goes through
+# of the one-a-frame part queue up (measured r_latmax 15, the queue full 13
+# times; 16 before the r_bank read moved the code); the bound below only
+# says they all arrive. The phase also puts the tick over the top of the
+# picture: the module's head hold is taken (as_held 109 measured), the path of the PAL stream make tests goes through
 # (it was the example's, testing/manifests/audio_apu_stream_pal.toml, until
 # the receiver's start moved).
 rom = "../fixtures/stress/apu_order/apu_order.sfc"
@@ -19,6 +19,7 @@ wdm_empty = true
 [asserts.values]
 r_done   = { eq = 0xC0DE, width = 2 }
 r_err    = { eq = 0, width = 2 }
+r_bank   = { eq = 0x7E, width = 2 }
 r_oreq   = { eq = 58, width = 2 }
 r_oack   = { eq = 58, width = 2 }
 r_pend   = { eq = 0, width = 2 }
