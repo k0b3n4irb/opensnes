@@ -1551,17 +1551,25 @@ def run_pinned(luna: str):
     return "pinned", (1 if msgs else 0), msgs
 
 
+# The back end's documented refusal of a function too large for it (abi.c,
+# MAX_ALLOC_TEMPS). The generator does not bound a program's size, so a seed
+# can reach it (62439634, 2238 temporaries): no miscompilation, not run.
+OVERSIZE = "is too large for the w65816 backend"
+
+
 def verdicts(cases: list, name: str, luna: str):
-    """True per case that fails. A ROM that does not finish (a program that
-    crashes takes the others with it) is run again one program at a time; a
-    program that does not finish alone fails. A build error is returned as text."""
+    """True per case that fails, None per case too large to compile. A ROM that
+    does not finish (a program that crashes takes the others with it) is run
+    again one program at a time, and so is one the back end refuses for its
+    size; a program that does not finish alone fails. Any other build error is
+    returned as text."""
     res = run_batch(cases, name, luna)
     if not isinstance(res, str):
         return [got != c.expected for c, got in zip(cases, res)]
-    if "never reached" not in res:
+    if "never reached" not in res and OVERSIZE not in res:
         return res
     if len(cases) == 1:
-        return [True]
+        return [None] if OVERSIZE in res else [True]
     out = []
     for k, c in enumerate(cases):
         one = verdicts([c], f"{name}_one{k}", luna)
@@ -1643,9 +1651,11 @@ def run_cases(cases: list, name: str, seed, luna: str, keep: bool):
     res = verdicts(cases, name, luna)
     if isinstance(res, str):
         return 2, [f"seed {seed}: {res}"]
-    msgs = []
+    msgs, skipped = [], []
     for c, bad in zip(cases, res):
-        if bad:
+        if bad is None:
+            skipped.append(f"{c.label} not run, too large for the back end")
+        elif bad:
             msgs.append(f"MISMATCH {c.label}: expected 0x{c.expected:08X} (a wrong checksum, or the program never returned)")
             small = reduce_case(c, luna, name)
             msgs.append(f"  reduced to {sum(1 for _ in stmt_paths(small.P.body))} statement(s):")
@@ -1658,7 +1668,7 @@ def run_cases(cases: list, name: str, seed, luna: str, keep: bool):
             shutil.rmtree(scratch, ignore_errors=True)
         if not msgs:
             shutil.rmtree(D.WORK / name, ignore_errors=True)
-    return (1 if msgs else 0), msgs
+    return (1 if msgs else 0), msgs + skipped
 
 
 def main() -> int:
@@ -1675,15 +1685,22 @@ def main() -> int:
         D.MAKE_ARGS.append(f"CC={Path(args.cc).resolve()}")
     seeds = D.parse_seeds(args.seeds) if args.seeds else GATE_SEEDS
     luna = find_luna()
-    worst = failed = 0
+    worst = failed = skipped = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
         for seed, code, msgs in pool.map(lambda s: run_seed(s, luna, args.keep, batches), seeds):
             worst = max(worst, code)
             failed += code != 0
             for m in msgs:
+                skipped += m.endswith("too large for the back end")
                 print(m)
     nprog = sum(len(PINNED) if x == "pinned" else PROGS_PER_ROM * len(batches) for x in seeds)
-    print(f"difftest-stmt: {len(seeds) - failed}/{len(seeds)} seeds clean, {nprog} programs")
+    print(f"difftest-stmt: {len(seeds) - failed}/{len(seeds)} seeds clean, {nprog} programs, {skipped} not run")
+    # 1 in 30,000 when this was written; many would be a compiler that grew its
+    # temporaries, or a generator that grew its programs.
+    allowed = max(1, nprog // 5000)
+    if skipped > allowed:
+        print(f"difftest-stmt: too many programs over the back end's limit ({skipped}, at most {allowed})")
+        return max(worst, 1)
     return worst
 
 
